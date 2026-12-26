@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'after_or_equal' => 'Kagua :attribute.',
+    'url' => 'Weka kiungo kinachoanza na https://',
     'accepted' => 'Tafadhali weka alama kukubali.',
     'before_or_equal' => 'Tarehe haiwezi kuwa ya mbele.',
     'current_password' => 'Nenosiri la sasa si sahihi.',
@@ -18,7 +20,7 @@ return [
     'required_without' => 'Jaza :attribute.',
     'string' => 'Kagua :attribute.',
     'attributes' => [
-        'name' => 'jina', 'phone' => 'namba ya simu', 'password' => 'nenosiri', 'region' => 'mkoa', 'church' => 'kanisa', 'amount' => 'kiasi', 'fund_id' => 'mfuko', 'method' => 'njia ya malipo',
+        'name' => 'jina', 'project_id' => 'mradi', 'nature' => 'aina', 'due_on' => 'tarehe ya mwisho', 'url' => 'kiungo', 'quantity' => 'idadi', 'outcome' => 'matokeo', 'user_id' => 'mwanachama', 'from' => 'tarehe', 'to' => 'tarehe', 'phone' => 'namba ya simu', 'password' => 'nenosiri', 'region' => 'mkoa', 'church' => 'kanisa', 'amount' => 'kiasi', 'fund_id' => 'mfuko', 'method' => 'njia ya malipo',
         'paid_on' => 'tarehe', 'payer_name' => 'jina au maelezo', 'description' => 'maelezo', 'department_id' => 'idara', 'title' => 'kichwa', 'body' => 'maelezo', 'starts_on' => 'tarehe', 'start_time' => 'muda',
         'name_sw' => 'jina', 'reason' => 'sababu', 'current_password' => 'nenosiri la sasa',
     ],

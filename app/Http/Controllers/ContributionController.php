@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\Contribution;
+use App\Models\Notice;
 use App\Services\Receipts;
 use App\Services\StateBuilder;
 use Illuminate\Http\Request;
@@ -61,6 +62,7 @@ class ContributionController extends Controller
             $row->update(['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
             $contribution->setRawAttributes($row->getAttributes(), true);
         });
+        Notice::send($contribution->user_id, 'Contribution confirmed, receipt '.$contribution->receipt_no, 'Mchango umethibitishwa, risiti '.$contribution->receipt_no, 'my-contributions');
         AuditEntry::record('Confirmed contribution', $contribution->receipt_no.', TZS '.number_format($contribution->amount));
 
         return $this->done(__('Confirmed, receipt :no', ['no' => $contribution->receipt_no]));
@@ -70,6 +72,7 @@ class ContributionController extends Controller
     {
         abort_unless($contribution->status === 'pending', 409, __('Already handled.'));
         $contribution->update(['status' => 'rejected', 'handled_by' => auth()->id()]);
+        Notice::send($contribution->user_id, 'A contribution was not confirmed. Check the reference: '.$contribution->reference, 'Mchango haukuthibitishwa. Kagua namba ya muamala: '.$contribution->reference, 'my-contributions');
         AuditEntry::record('Declined contribution', 'TZS '.number_format($contribution->amount));
 
         return $this->done(__('Declined'));

@@ -43,3 +43,5 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
     .stack td { border: 0; padding: .15rem 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); } .stack td::before { content: attr(data-label); color: var(--bs-secondary-color); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.form-check { padding-left: 2.1em; } .form-check .form-check-input { margin-left: -2.1em; margin-right: 0; }
+.btn-link { --bs-btn-color: var(--k-act); --bs-btn-hover-color: var(--k-deep); min-height: 0; }

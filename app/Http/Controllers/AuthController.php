@@ -36,7 +36,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
-            'department_id' => 'nullable|exists:departments,id', 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
+            'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
         ]);
         unset($data['agree']);
         $data['phone'] = self::uniquePhone($data['phone']);

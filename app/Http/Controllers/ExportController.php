@@ -31,8 +31,8 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded expenses');
 
-        return $this->csv('kdtc-expenses', ['Requested', 'Paid', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
-            Expense::with(['user', 'fund', 'department'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->amount, $e->status, $e->user?->name]));
+        return $this->csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
+            Expense::with(['user', 'fund', 'department', 'project'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->amount, $e->status, $e->user?->name]));
     }
 
     private function csv(string $name, array $header, iterable $rows): StreamedResponse

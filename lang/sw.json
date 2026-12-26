@@ -29,7 +29,6 @@
     "Sent for approval": "Imetumwa kuidhinishwa",
     "You cannot approve this request.": "Huwezi kuidhinisha ombi hili.",
     "Approved. The treasurer can now pay.": "Imeidhinishwa. Mhazini anaweza kulipa.",
-    "This fund does not have enough money.": "Mfuko huu hauna fedha za kutosha.",
     "Marked as paid": "Imewekwa kuwa imelipwa",
     "Activity added": "Shughuli imeongezwa",
     "Removed": "Imeondolewa",
@@ -58,5 +57,16 @@
     "Downloaded contributions": "Amepakua michango",
     "Downloaded expenses": "Amepakua matumizi",
     "Too Many Attempts.": "Umejaribu mara nyingi. Subiri kidogo kisha jaribu tena.",
-    "This action is unauthorized.": "Huna ruhusa ya kufanya hivi."
+    "This action is unauthorized.": "Huna ruhusa ya kufanya hivi.",
+    "This picture cannot be used. Choose another one.": "Picha hii haiwezi kutumika. Chagua nyingine.",
+    "Photo saved": "Picha imehifadhiwa",
+    "You already have an open pledge for this fund.": "Tayari una ahadi iliyo wazi kwa mfuko huu.",
+    "Pledge saved. Thank you.": "Ahadi imehifadhiwa. Asante.",
+    "Choose someone from this department.": "Chagua mtu kutoka idara hii.",
+    "Choose five years or less.": "Chagua kipindi kisichozidi miaka mitano.",
+    "Downloaded report": "Amepakua ripoti",
+    "Changed budget": "Amebadilisha bajeti ya",
+    "This fund does not have enough money. Choose another fund.": "Mfuko huu hauna fedha za kutosha. Chagua mfuko mwingine.",
+    "Approved own expense": "Ameidhinisha matumizi yake mwenyewe",
+    "Saved project": "Amehifadhi mradi"
 }

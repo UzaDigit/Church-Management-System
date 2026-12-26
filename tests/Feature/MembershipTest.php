@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Expense;
 use App\Models\Fund;
 use App\Models\PrayerRequest;
+use App\Models\Project;
 use App\Models\Testimony;
 use App\Models\User;
 use Database\Seeders\CoreSeeder;
@@ -112,7 +113,7 @@ class MembershipTest extends TestCase
         $leader = $this->person('leader', ['department_id' => $dept->id]);
         $admin = $this->person('admin');
         $treasurer = $this->person('treasurer');
-        $form = ['description' => 'Chairs', 'amount' => 9000, 'fund_id' => Fund::first()->id, 'department_id' => $dept->id];
+        $form = ['description' => 'Chairs', 'amount' => 9000, 'project_id' => Project::where('nature', 'operations')->value('id'), 'department_id' => $dept->id];
         $this->actingAs($this->person())->postJson('/api/expenses', $form)->assertForbidden();
         $this->actingAs($leader)->postJson('/api/expenses', ['department_id' => $dept->id + 1] + $form)->assertForbidden();
         $this->actingAs($leader)->postJson('/api/expenses', $form)->assertOk();

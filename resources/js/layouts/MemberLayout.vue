@@ -14,15 +14,20 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
     { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Activities', 'Shughuli') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
-    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }]);
+    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
+    (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
     can.value.admin && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
     can.value.staff && { to: 'departments', label: can.value.admin ? t('Departments', 'Idara') : t('My department', 'Idara yangu'), short: t('Department', 'Idara') },
     can.value.seeFinance && { to: 'finance', label: t('All contributions', 'Michango yote'), short: t('Finance', 'Fedha'), n: store.state.pending_contributions?.length },
     can.value.staff && { to: 'expenses', label: t('Expenses', 'Matumizi'), n: count(store.state.expenses, (e) => e.can_approve || e.can_pay) },
+    can.value.staff && { to: 'projects', label: t('Projects', 'Miradi') },
+    can.value.staff && { to: 'budget', label: t('Budget', 'Bajeti') },
+    (can.value.staff || can.value.assets) && { to: 'assets', label: t('Property', 'Mali za KDTC') },
     can.value.seeFinance && { to: 'reports', label: t('Reports', 'Ripoti') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
+const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
 const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', 'activities', 'departments', 'expenses'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean));
 </script>
@@ -36,13 +41,13 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
                 <RouterLink v-for="i in mine" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink>
                 <template v-if="lead.length"><small>{{ t('Leadership', 'Uongozi') }}</small><RouterLink v-for="i in lead" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></template>
             </template>
-            <small>{{ me.name }}<br>{{ ROLES[me.role]() }}</small>
+            <div class="d-flex align-items-center gap-2 px-2 pt-3"><Avatar :src="me.photo" :name="me.name" :size="42" /><small class="p-0">{{ me.name }}<br>{{ ROLES[me.role]() }}</small></div>
             <InstallApp v-slot="{ install }"><button @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
             <RouterLink to="/" active-class="" exact-active-class="">{{ t('Public page', 'Ukurasa wa umma') }}</RouterLink>
             <button @click="act('POST', 'logout')">{{ t('Log out', 'Toka') }}</button>
         </aside>
         <div class="work">
-            <header class="bar sticky-top"><button class="btn btn-sm btn-outline-light d-lg-none" @click="menu = true">{{ t('Menu', 'Menyu') }}</button><b class="flex-grow-1">{{ all.find((i) => i.to === route.name)?.label }}</b><LangSwitch /></header>
+            <header class="bar sticky-top"><button class="btn btn-sm btn-outline-light d-lg-none" @click="menu = true">{{ t('Menu', 'Menyu') }}</button><b class="flex-grow-1">{{ all.find((i) => i.to === route.name)?.label ?? t('Notices', 'Taarifa') }}</b><RouterLink v-if="ready" :to="{ name: 'notices' }" class="btn btn-sm btn-outline-light">{{ t('Notices', 'Taarifa') }}<i v-if="unread" class="ms-1">{{ unread }}</i></RouterLink><LangSwitch /></header>
             <main class="p-3 p-lg-4">
                 <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p></div></div>
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>

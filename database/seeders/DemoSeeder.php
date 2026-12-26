@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Expense;
 use App\Models\Fund;
 use App\Models\PrayerRequest;
+use App\Models\Project;
 use App\Models\Testimony;
 use App\Models\User;
 use App\Services\Receipts;
@@ -64,7 +65,7 @@ class DemoSeeder extends Seeder
             $give($members[2], 'Monthly contribution', 30000, 0, 'pending');
 
             $spend = fn (User $u, string $from, string $what, int $amount, int $daysAgo, string $status) => Expense::create([
-                'user_id' => $u->id, 'department_id' => $u->department_id, 'fund_id' => $fund[$from], 'description' => $what, 'amount' => $amount, 'requested_on' => now()->subDays($daysAgo + 2)->toDateString(), 'status' => $status,
+                'user_id' => $u->id, 'department_id' => $u->department_id, 'fund_id' => $fund[$from], 'project_id' => Project::where('nature', $from === 'Tent 2027' ? 'building' : 'operations')->value('id'), 'description' => $what, 'amount' => $amount, 'requested_on' => now()->subDays($daysAgo + 2)->toDateString(), 'status' => $status,
                 'paid_on' => $status === 'paid' ? now()->subDays($daysAgo)->toDateString() : null, 'approved_by' => $status === 'requested' ? null : $admin->id, 'paid_by' => $status === 'paid' ? $treasurer->id : null]);
             $spend($building, 'Offering', 'Kodi ya ukumbi', 350000, 120, 'paid');
             $spend($media, 'Offering', 'Vifurushi vya intaneti', 60000, 95, 'paid');

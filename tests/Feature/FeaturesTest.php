@@ -1,0 +1,233 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Activity;
+use App\Models\Centre;
+use App\Models\Contribution;
+use App\Models\Department;
+use App\Models\Expense;
+use App\Models\Fund;
+use App\Models\Notice;
+use App\Models\Project;
+use App\Models\Testimony;
+use App\Models\User;
+use Database\Seeders\CoreSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FeaturesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    // A real 1x1 JPEG
+    private const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+
+    private int $n = 100;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(CoreSeeder::class);
+        $this->withHeader('X-Locale', 'en');
+    }
+
+    private function person(string $role = 'member', array $more = []): User
+    {
+        return User::create($more + ['name' => ucfirst($role).' Person', 'phone' => '+255711000'.$this->n++, 'password' => 'secret-123', 'role' => $role, 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+    }
+
+    private function dept(string $kind): int { return Department::where('kind', $kind)->value('id'); }
+
+    public function test_photo_is_public_only_with_consent_and_after_approval(): void
+    {
+        $member = $this->person('member', ['name' => 'Neema Ally']);
+        $admin = $this->person('admin');
+        $form = ['title' => 'T', 'body' => 'B', 'category' => 'growth', 'name_display' => 'first', 'public_consent' => true, 'show_photo' => true];
+        $public = fn () => $this->getJson('/api/state')->json('state.public.testimonies.0.photo');
+        $this->actingAs($member)->postJson('/api/photo', ['image' => 'data:image/svg+xml;base64,PHN2Zz4='])->assertJsonValidationErrors('image');
+        $this->actingAs($member)->postJson('/api/photo', ['image' => self::JPEG])->assertOk();
+        $this->postJson('/api/testimonies', $form)->assertOk();
+        $t = Testimony::first();
+        $url = "/photos/testimonies/{$t->id}";
+        $this->actingAs($this->person())->get($url)->assertNotFound();
+        $this->actingAs($admin)->get($url)->assertOk();
+        $this->actingAs($admin)->postJson("/api/testimonies/{$t->id}/approve")->assertOk();
+        $this->assertNotNull($public());
+        auth()->logout();
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get("/photos/members/{$member->id}")->assertRedirect('/login');
+        $this->actingAs($this->person())->get("/photos/members/{$member->id}")->assertNotFound();
+
+        // a new photo waits for approval
+        $this->actingAs($member)->postJson('/api/photo', ['image' => self::JPEG])->assertOk();
+        $this->assertNull($public());
+        auth()->logout();
+        $this->get($url)->assertNotFound();
+        $this->actingAs($admin)->postJson("/api/testimonies/{$t->id}/photo")->assertOk();
+        $this->assertNotNull($public());
+
+        // without a name there is no photo
+        $this->actingAs($member)->putJson("/api/testimonies/{$t->id}", ['name_display' => 'anonymous'] + $form)->assertOk();
+        $this->actingAs($admin)->postJson("/api/testimonies/{$t->id}/approve")->assertOk();
+        $this->assertNull($public());
+        $this->actingAs($member)->deleteJson('/api/photo')->assertOk()->assertJsonPath('state.me.photo', null);
+    }
+
+    public function test_an_administrator_alone_may_approve_but_not_once_someone_else_can(): void
+    {
+        $admin = $this->person('admin');
+        $project = Project::where('nature', 'operations')->first();
+        $ask = fn () => $this->actingAs($admin)->postJson('/api/expenses', ['description' => 'Rent', 'amount' => 5000, 'project_id' => $project->id, 'department_id' => Department::first()->id])->assertOk();
+        $ask()->assertJsonPath('state.expenses.0.can_approve', true);
+        $first = Expense::first();
+        $this->assertSame($project->fund_id, $first->fund_id);
+        $this->postJson("/api/expenses/{$first->id}/approve")->assertOk();
+        $this->assertDatabaseHas('audit_entries', ['action' => 'Approved own expense']);
+
+        $treasurer = $this->person('treasurer', ['name' => 'Catherine']);
+        $ask()->assertJsonPath('state.expenses.0.can_approve', false)->assertJsonPath('state.expenses.0.waits_for', ['Catherine']);
+        $second = Expense::latest('id')->first();
+        $this->postJson("/api/expenses/{$second->id}/approve")->assertForbidden();
+        $this->assertSame(1, Notice::where('user_id', $treasurer->id)->where('text_en', 'like', 'Expense waiting%')->count());
+        $this->actingAs($treasurer)->postJson("/api/expenses/{$second->id}/approve")->assertOk();
+    }
+
+    public function test_expense_is_posted_to_an_open_project_and_can_be_paid_from_another_fund(): void
+    {
+        $admin = $this->person('admin');
+        $offering = Fund::where('name_en', 'Offering')->first();
+        $this->actingAs($admin)->postJson('/api/projects', ['name_sw' => 'Semina', 'nature' => 'training', 'fund_id' => Fund::first()->id, 'budget' => 100000, 'is_open' => true])->assertOk();
+        $p = Project::latest('id')->first();
+        $form = ['description' => 'Hall', 'amount' => 8000, 'project_id' => $p->id, 'department_id' => Department::first()->id];
+        $this->postJson('/api/expenses', ['project_id' => null] + $form)->assertJsonValidationErrors('project_id');
+        $this->postJson('/api/expenses', $form)->assertOk();
+        $e = Expense::first();
+        $this->postJson("/api/expenses/{$e->id}/approve")->assertOk();
+        Contribution::create(['payer_name' => 'x', 'fund_id' => $offering->id, 'amount' => 9000, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'confirmed']);
+        $this->postJson("/api/expenses/{$e->id}/pay")->assertStatus(409);
+        $this->postJson("/api/expenses/{$e->id}/pay", ['fund_id' => $offering->id])->assertOk();
+        $this->assertSame(1000, $offering->balance());
+        $row = collect($this->getJson('/api/state')->json('state.projects'))->firstWhere('id', $p->id);
+        $this->assertSame(8000, $row['spent']);
+        $this->putJson("/api/projects/{$p->id}", ['name_sw' => 'Semina', 'nature' => 'training', 'fund_id' => Fund::first()->id, 'is_open' => false])->assertOk();
+        $this->postJson('/api/expenses', $form)->assertJsonValidationErrors('project_id');
+        $this->actingAs($this->person('leader', ['department_id' => Department::first()->id]))->postJson('/api/projects', [])->assertForbidden();
+    }
+
+    public function test_class_progress_leads_to_a_certificate(): void
+    {
+        $admin = $this->person('admin');
+        [$teacher, $a, $b] = [$this->person('member', ['name' => 'Teacher']), $this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Bahati'])];
+        $this->actingAs($admin)->postJson('/api/classes', ['name' => 'Darasa 1', 'teacher_id' => $teacher->id, 'starts_on' => '2027-06-01'])->assertOk();
+        $id = $this->getJson('/api/classes')->json('classes.0.id');
+        $this->putJson("/api/classes/$id/students", ['ids' => [$a->id, $b->id]])->assertOk();
+        $this->actingAs($a)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$a->id]])->assertForbidden();
+        $this->assertSame([], $this->actingAs($a)->getJson('/api/classes')->assertJsonPath('classes.0.count', 2)->json('classes.0.students'));
+        for ($w = 1; $w <= 10; $w++) {
+            $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => $w, 'ids' => [$a->id]])->assertOk();
+        }
+        $this->assertSame(10, $a->fresh()->weeks_completed);
+        $this->assertNotNull($a->fresh()->completed_on);
+        $this->assertSame(0, $b->fresh()->weeks_completed);
+        $this->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => []])->assertOk();
+        $this->assertNull($a->fresh()->completed_on);
+        $this->assertCount(10, $this->getJson('/api/classes')->json('lessons'));
+        $this->actingAs($this->person())->getJson('/api/classes')->assertJsonCount(0, 'classes');
+    }
+
+    public function test_pledge_counts_confirmed_contributions(): void
+    {
+        $u = $this->person();
+        $fund = Fund::where('is_campaign', true)->first();
+        $form = ['fund_id' => $fund->id, 'amount' => 100000, 'due_on' => now()->addMonths(6)->toDateString()];
+        $this->actingAs($u)->postJson('/api/pledges', $form)->assertOk();
+        $this->postJson('/api/pledges', $form)->assertJsonValidationErrors('fund_id');
+        Contribution::create(['user_id' => $u->id, 'fund_id' => $fund->id, 'amount' => 30000, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'confirmed']);
+        Contribution::create(['user_id' => $u->id, 'fund_id' => $fund->id, 'amount' => 50000, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'pending']);
+        $this->getJson('/api/pledges')->assertJsonPath('0.paid', 30000);
+        $this->actingAs($this->person())->getJson('/api/pledges?all=1')->assertJsonCount(0);
+        $this->actingAs($this->person('treasurer'))->getJson('/api/pledges?all=1')->assertJsonCount(1);
+    }
+
+    public function test_care_finds_people_who_missed_three_sessions(): void
+    {
+        $welfare = $this->person('member', ['department_id' => $this->dept('welfare'), 'position' => 'assistant']);
+        [$here, $away] = [$this->person('member', ['name' => 'Here']), $this->person('member', ['name' => 'Away'])];
+        $session = \App\Models\WeeklySession::first();
+        foreach ([1, 2, 3] as $i) {
+            $day = now()->subWeeks($i)->toDateString();
+            $a = Activity::create(['title_sw' => 'S', 'title_en' => 'S', 'starts_on' => $day, 'weekly_session_id' => $session->id]);
+            $a->people()->attach([$here->id => ['attended' => true], $welfare->id => ['attended' => true]]);
+        }
+        $this->actingAs($here)->getJson('/api/care')->assertJsonCount(0, 'absent')->assertJsonCount(0, 'people');
+        $this->actingAs($welfare)->getJson('/api/care')->assertJsonPath('absent.0.name', 'Away')->assertJsonCount(1, 'absent');
+        $this->postJson('/api/care', ['user_id' => $away->id, 'reason' => 'absent', 'assigned_to' => $here->id])->assertOk();
+        $this->getJson('/api/care')->assertJsonCount(0, 'absent');
+        $id = $this->actingAs($here)->getJson('/api/care')->json('follow_ups.0.id');
+        $this->actingAs($this->person())->postJson("/api/care/$id/finish", ['outcome' => 'x'])->assertForbidden();
+        $this->actingAs($here)->postJson("/api/care/$id/finish", ['outcome' => 'Visited'])->assertOk();
+    }
+
+    public function test_tasks_assets_library_and_budget_permissions(): void
+    {
+        $media = Department::where('name_en', 'Media')->value('id');
+        $leader = $this->person('leader', ['department_id' => $media, 'position' => 'leader']);
+        $mate = $this->person('member', ['department_id' => $media]);
+        $other = $this->person();
+        $task = ['title' => 'Edit video', 'department_id' => $media, 'assigned_to' => $mate->id];
+        $this->actingAs($mate)->postJson('/api/tasks', $task)->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/tasks', ['assigned_to' => $other->id] + $task)->assertJsonValidationErrors('assigned_to');
+        $this->postJson('/api/tasks', $task)->assertOk();
+        $this->actingAs($other)->getJson('/api/tasks')->assertJsonCount(0);
+        $id = $this->actingAs($mate)->getJson('/api/tasks')->json('0.id');
+        $this->assertSame(1, $this->getJson('/api/state')->json('state.counts.tasks'));
+        $this->postJson("/api/tasks/$id/finish", ['done' => true])->assertOk()->assertJsonPath('state.counts.tasks', 0);
+
+        $asset = ['name' => 'Viti', 'quantity' => 50, 'condition' => 'good'];
+        $this->actingAs($leader)->postJson('/api/assets', $asset)->assertForbidden();
+        $builder = $this->person('member', ['department_id' => $this->dept('building'), 'position' => 'assistant']);
+        $this->actingAs($builder)->postJson('/api/assets', $asset)->assertOk();
+        $this->getJson('/api/assets')->assertJsonPath('0.quantity', 50);
+        $this->actingAs($mate)->getJson('/api/assets')->assertForbidden();
+
+        $book = ['title' => 'Wiki 1', 'url' => 'https://example.org/1', 'kind' => 'video', 'week' => 1];
+        $this->actingAs($mate)->postJson('/api/library', $book)->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/library', ['url' => 'javascript:alert(1)'] + $book)->assertJsonValidationErrors('url');
+        $this->postJson('/api/library', $book)->assertOk();
+        $this->actingAs($mate)->getJson('/api/library')->assertJsonCount(1);
+
+        $budget = ['year' => 2027, 'department_id' => $media, 'amount' => 500000];
+        $this->actingAs($leader)->putJson('/api/budgets', $budget)->assertForbidden();
+        $this->actingAs($this->person('treasurer'))->putJson('/api/budgets', $budget)->assertOk();
+        $this->actingAs($leader)->getJson('/api/budgets?year=2027')->assertJsonCount(1)->assertJsonPath('0.budget', 500000);
+    }
+
+    public function test_report_adds_up_and_names_no_giver(): void
+    {
+        $u = $this->person('member', ['name' => 'Secret Giver', 'region' => 'Mbeya']);
+        $fund = Fund::first();
+        foreach ([['2026-10-05', 1000], ['2026-11-05', 2000], ['2026-08-05', 700]] as [$day, $amount]) {
+            Contribution::create(['user_id' => $u->id, 'fund_id' => $fund->id, 'amount' => $amount, 'method' => 'M-Pesa', 'paid_on' => $day, 'status' => 'confirmed']);
+        }
+        $p = Project::first();
+        Expense::create(['department_id' => Department::first()->id, 'fund_id' => $fund->id, 'project_id' => $p->id, 'description' => 'x', 'amount' => 400, 'requested_on' => '2026-10-01', 'paid_on' => '2026-10-10', 'status' => 'paid']);
+        Centre::create(['name' => 'Kituo A']);
+        $url = '/api/report?from=2026-10-01&to=2026-11-30';
+        $this->actingAs($u)->getJson($url)->assertForbidden();
+        $r = $this->actingAs($this->person('treasurer'))->getJson($url)->assertOk();
+        $r->assertJsonPath('finance.received', 3000)->assertJsonPath('finance.spent', 400)->assertJsonPath('finance.received_before', 700)->assertJsonPath('finance.months.0', ['month' => '2026-10', 'in' => 1000, 'out' => 400])->assertJsonPath('finance.projects.0.spent', 400);
+        $this->assertStringNotContainsString('Secret Giver', $r->getContent());
+        $csv = $this->get('/export/report.csv?from=2026-10-01&to=2026-11-30')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Received TZS",3000', $csv);
+        $this->getJson('/api/report?from=2020-01-01&to=2027-01-01')->assertStatus(422);
+    }
+
+    public function test_notices_reach_the_member_and_can_be_read(): void
+    {
+        $u = $this->person('member', ['status' => 'pending']);
+        $this->actingAs($this->person('admin'))->postJson("/api/members/{$u->id}/approve")->assertOk();
+        $this->actingAs($u->fresh())->getJson('/api/state')->assertJsonPath('state.notices.0.read', false);
+        $this->postJson('/api/notices/read')->assertOk()->assertJsonPath('state.notices.0.read', true);
+    }
+}

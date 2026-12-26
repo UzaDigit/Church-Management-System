@@ -3,7 +3,7 @@ import AuthLayout from '../layouts/AuthLayout.vue';
 import { store, useForm } from '../store';
 import { REGIONS } from '../labels';
 import { t, tr } from '../i18n';
-const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, password: '', agree: false });
+const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, centre_id: null, password: '', agree: false });
 </script>
 
 <template>
@@ -18,6 +18,7 @@ const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', 
                 <div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" required /></div>
             </div>
             <FormField name="department_id" :form="form" :label="t('Department you want to serve in', 'Idara unayotaka kuhudumu')" :empty="t('Not yet', 'Bado')" :options="store.state.public.departments.map((d) => ({ value: d.id, label: tr(d) }))" />
+            <FormField v-if="store.state.public.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.public.centres.map((c) => ({ value: c.id, label: [c.name, c.region].filter(Boolean).join(', ') }))" />
             <FormField name="password" :form="form" type="password" autocomplete="new-password" minlength="8" :label="t('Password', 'Nenosiri')" :hint="t('8 characters or more', 'Herufi 8 au zaidi')" required />
             <FormField name="agree" :form="form" type="checkbox" :label="t('I agree that KDTC keeps these details to manage my membership.', 'Nakubali KDTC itunze taarifa hizi kwa ajili ya uanachama wangu.')" required />
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>

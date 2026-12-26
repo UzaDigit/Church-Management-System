@@ -10,6 +10,7 @@
 | Routes and who may use them | `routes/web.php` |
 | Permission rules | `app/Models/User.php` |
 | What each person may see | `app/Services/StateBuilder.php` |
+| Report totals | `app/Services/ReportBuilder.php` |
 | Screens | `resources/js/pages`, layout in `resources/js/layouts` |
 | Swahili server messages | `lang/sw.json`, `lang/sw/validation.php` |
 | Swahili screen text | beside the English: `t('English', 'Kiswahili')` |
@@ -30,7 +31,13 @@ Hiding a button in Vue is never the protection: the server checks each request.
 | Activities and attendance | | own department; all for Program Coordination | | all |
 | See all money and reports | | | yes | yes |
 | Confirm, record and void contributions; pay expenses | | | yes | only while there is no treasurer |
-| Approve expenses | | | only an administrator's request | yes, not their own |
+| Approve expenses | | | only an administrator's request | yes; their own only while nobody else can |
+| Projects | see | see | see | open, edit, close |
+| Classes | own | Program Coordination leader; a class's teacher marks weeks | | all |
+| Member care | given to them | Welfare leader and assistants | | all |
+| Property | | see; Building Management leader and assistants edit | see | all |
+| Tasks | own | own department | own department | all |
+| Budget | | see own department | set | set |
 | Members, testimonies, departments, funds, setup | | | | yes |
 
 ## Rules the tests protect
@@ -39,7 +46,10 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - A contribution counts only after someone other than the giver confirms it. Receipt numbers have no gaps.
 - The same transaction reference cannot be used twice for one payment method.
 - Contributions are voided, never deleted.
-- Nobody approves their own expense, and a fund cannot go below zero.
+- Every expense is posted to an open project, which decides the fund. The treasurer may pay from another fund. A fund cannot go below zero.
+- An administrator approves their own expense only while there is no other administrator or treasurer, and the audit list says so.
+- A photo appears with a testimony only if the member chose it, their name is shown and an administrator approved that exact photo. A changed photo waits for approval.
+- Reports hold totals only, never who gave what.
 - A testimony is public only with the member's consent and an administrator's approval. Editing it sends it back for approval.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.
 - Deleting an account removes the person; amounts stay in the accounts without the name.
@@ -50,6 +60,6 @@ Run them with `php artisan test`. They use an in-memory SQLite database.
 
 1. **SMS** (for example Africa's Talking): phone verification at sign-up, password reset, reminders. Today an administrator gives a temporary password.
 2. **Mobile money**: a payment aggregator with a signed callback that confirms contributions. Today members type the reference and the treasurer checks it.
-3. Church partner centres (from March 2027): a `centres` table, with members and activities linked to a centre.
-4. Photos on testimonies and announcements.
-5. Monthly PDF report for leaders.
+3. Activities, funds and reports filtered by partner centre.
+4. Move photos from the `photos` table to file storage when there are more than about 2,000.
+5. A monthly report sent to leaders by itself.

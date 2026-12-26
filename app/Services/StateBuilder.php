@@ -5,11 +5,16 @@ namespace App\Services;
 use App\Models\Activity;
 use App\Models\Announcement;
 use App\Models\AuditEntry;
+use App\Models\Centre;
 use App\Models\Contribution;
 use App\Models\Department;
 use App\Models\Expense;
+use App\Models\FollowUp;
 use App\Models\Fund;
+use App\Models\Notice;
 use App\Models\PrayerRequest;
+use App\Models\Task;
+use App\Models\Project;
 use App\Models\Testimony;
 use App\Models\User;
 use App\Models\WeeklySession;
@@ -36,6 +41,7 @@ class StateBuilder
         $state['me'] = $this->profile($user) + ['can' => [
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->isAdmin() || ($user->role === 'leader' && $user->isActive()),
+            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(),
         ], 'must_change_password' => $user->must_change_password];
 
         if (! $user->isActive() || $user->must_change_password) {
@@ -52,12 +58,20 @@ class StateBuilder
             'testimonies' => $this->testimonies($user),
             'prayers' => $this->prayers($user),
             'announcements' => $this->announcements($user),
+            'centres' => Centre::orderBy('name')->get(['id', 'name', 'church', 'region', 'contact', 'is_open']),
+            'notices' => Notice::where('user_id', $user->id)->latest('id')->limit(20)->get()
+                ->map(fn ($n) => $n->only(['id', 'text_sw', 'text_en', 'page']) + ['read' => (bool) $n->read_at, 'date' => $n->created_at->toDateString()]),
+            'counts' => [
+                'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+                'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+            ],
         ];
 
         if ($user->isStaff()) {
             $state['people'] = User::active()->orderBy('name')->get(['id', 'name']);
             $state['team'] = $user->isAdmin() ? [] : User::active()->where('department_id', $user->department_id ?? 0)->orderBy('name')->get(['id', 'name', 'phone', 'position']);
             $state['expenses'] = $this->expenses($user);
+            $state['projects'] = $this->projects();
         }
         if ($user->seesFinance()) {
             $state['pending_contributions'] = Contribution::with('user')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
@@ -81,16 +95,18 @@ class StateBuilder
             'weekly' => WeeklySession::orderBy('weekday')->get(['weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']),
             'programmes' => Activity::upcoming()->where('is_public', true)->orderBy('starts_on')->limit(12)->get()->map(fn ($a) => $this->activityBase($a)),
             'testimonies' => Testimony::with('user')->where('status', 'approved')->where('on_public_page', true)->where('public_consent', true)
-                ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString()]),
+                ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(), 'photo' => $t->photoApproved() ? $t->photoUrl() : null]),
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),
+            'centres' => Centre::where('is_open', true)->orderBy('name')->get(['id', 'name', 'church', 'region']),
         ];
     }
 
     private function profile(User $u): array
     {
-        return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on']);
+        return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on', 'centre_id', 'completed_on'])
+            + ['photo' => $u->photo_version ? "/photos/members/{$u->id}?v={$u->photo_version}" : null];
     }
 
     private function funds(User $user)
@@ -147,10 +163,11 @@ class StateBuilder
                 $mine = $t->user_id === $user->id;
                 $row = $t->only(['id', 'category', 'title', 'body', 'status', 'on_public_page']) + [
                     'mine' => $mine, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(),
+                    'photo' => $t->photoApproved() || ($t->wantsPhoto() && ($mine || $user->isAdmin())) ? $t->photoUrl() : null,
                     'amens' => $t->amens->count(), 'amened' => $t->amens->contains('id', $user->id),
                 ];
 
-                return $mine || $user->isAdmin() ? $row + $t->only(['name_display', 'public_consent']) : $row;
+                return $mine || $user->isAdmin() ? $row + $t->only(['name_display', 'public_consent', 'show_photo']) + ['photo_waiting' => $t->wantsPhoto() && ! $t->photoApproved()] : $row;
             });
     }
 
@@ -175,10 +192,25 @@ class StateBuilder
 
     private function expenses(User $user)
     {
+        $approvers = User::active()->whereIn('role', ['admin', 'treasurer'])->orderBy('name')->get(['id', 'name', 'role']);
+        $admins = $approvers->where('role', 'admin')->pluck('name')->values();
+        $others = $approvers->where('id', '!=', $user->id)->pluck('name')->values();
+
         return Expense::with('user')->when(! $user->seesFinance(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
-            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason']) + [
-                'by' => $e->user?->name, 'can_approve' => $user->mayApprove($e), 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
+            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason']) + [
+                'by' => $e->user?->name, 'mine' => $e->user_id === $user->id, 'can_approve' => $user->mayApprove($e),
+                // Who the request is waiting for, so nobody has to guess.
+                'waits_for' => $e->status === 'requested' ? ($e->user?->role === 'admin' ? $others : $admins) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
             ]);
+    }
+
+    private function projects()
+    {
+        $sums = Expense::whereIn('status', ['paid', 'approved', 'requested'])->groupBy('project_id', 'status')->selectRaw('project_id, status, sum(amount) as total')->get();
+        $of = fn ($id, $status) => (int) ($sums->first(fn ($r) => $r->project_id === $id && $r->status === $status)?->total ?? 0);
+
+        return Project::orderByDesc('is_open')->orderBy('id')->get()->map(fn ($p) => $p->only(['id', 'name_sw', 'name_en', 'nature', 'fund_id', 'budget', 'starts_on', 'ends_on', 'is_open'])
+            + ['spent' => $of($p->id, 'paid'), 'approved' => $of($p->id, 'approved'), 'requested' => $of($p->id, 'requested')]);
     }
 
     private function reports(): array

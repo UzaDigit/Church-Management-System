@@ -4,8 +4,10 @@ import { can, department, me, store } from '../store';
 import { money, t, tr } from '../i18n';
 import ActivityRow from '../components/ActivityRow.vue';
 import Announcements from '../components/Announcements.vue';
+import Certificate from '../components/Certificate.vue';
 import ContributionForm from '../components/ContributionForm.vue';
 const giving = ref(false);
+const cert = ref(false);
 const total = computed(() => store.state.my_contributions.filter((c) => c.status === 'confirmed').reduce((s, c) => s + c.amount, 0));
 const next = computed(() => store.state.activities.filter((a) => a.upcoming).slice(0, 3));
 </script>
@@ -17,10 +19,11 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
         <div class="row g-4">
             <div class="col-xl-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Coming up', 'Yanayokuja') }}</h2><ActivityRow v-for="a in next" :key="a.id" :activity="a" /><p v-if="!next.length" class="text-secondary mb-0">{{ t('Nothing planned yet.', 'Bado hakuna kilichopangwa.') }}</p></div></div></div>
             <div class="col-xl-6 d-grid gap-4 align-content-start">
-                <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2><div class="weeks"><span v-for="n in 10" :key="n" :class="{ done: n <= me.weeks_completed }">{{ n }}</span></div><p class="text-secondary mt-2 mb-0">{{ me.weeks_completed >= 10 ? t('You have completed all 10 weeks.', 'Umemaliza wiki zote 10.') : t(`${me.weeks_completed} of 10 weeks completed`, `Umemaliza wiki ${me.weeks_completed} kati ya 10`) }}</p></div></div>
+                <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2><div class="weeks"><span v-for="n in 10" :key="n" :class="{ done: n <= me.weeks_completed }">{{ n }}</span></div><button v-if="me.completed_on" class="btn btn-sm btn-gold mt-3" @click="cert = true">{{ t('My certificate', 'Cheti changu') }}</button><p class="text-secondary mt-2 mb-0">{{ me.weeks_completed >= 10 ? t('You have completed all 10 weeks.', 'Umemaliza wiki zote 10.') : t(`${me.weeks_completed} of 10 weeks completed`, `Umemaliza wiki ${me.weeks_completed} kati ya 10`) }}</p></div></div>
                 <Announcements :can-post="can.admin" />
             </div>
         </div>
+        <Certificate v-if="cert" :person="me" @close="cert = false" />
         <ContributionForm v-if="giving" @close="giving = false" />
     </div>
 </template>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
+use App\Models\Notice;
 use App\Models\Testimony;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,7 +37,8 @@ class TestimonyController extends Controller
     public function approve(Testimony $testimony)
     {
         abort_unless($testimony->status === 'pending', 409, __('Already handled.'));
-        $testimony->update(['status' => 'approved', 'on_public_page' => $testimony->public_consent]);
+        $testimony->update(['status' => 'approved', 'on_public_page' => $testimony->public_consent, 'photo_version' => $testimony->wantsPhoto() ? $testimony->user->photo_version : null]);
+        Notice::send($testimony->user_id, 'Your testimony was approved: '.$testimony->title, 'Ushuhuda wako umekubaliwa: '.$testimony->title, 'testimonies');
         AuditEntry::record('Approved testimony', $testimony->title);
 
         return $this->done($testimony->public_consent ? __('Now on the public page') : __('Now visible to members'));
@@ -46,8 +48,18 @@ class TestimonyController extends Controller
     {
         abort_unless($testimony->status === 'pending', 409, __('Already handled.'));
         $testimony->update(['status' => 'rejected']);
+        Notice::send($testimony->user_id, 'Your testimony was not published: '.$testimony->title, 'Ushuhuda wako haukuchapishwa: '.$testimony->title, 'testimonies');
 
         return $this->done(__('Declined'));
+    }
+
+    /** The member changed their photo after approval; the new one is shown only after this. */
+    public function approvePhoto(Testimony $testimony)
+    {
+        abort_unless($testimony->status === 'approved' && $testimony->wantsPhoto(), 409, __('Already handled.'));
+        $testimony->update(['photo_version' => $testimony->user->photo_version]);
+
+        return $this->done(__('Saved'));
     }
 
     public function publish(Request $request, Testimony $testimony)
@@ -70,6 +82,6 @@ class TestimonyController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate(['title' => 'required|string|max:100', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(config('kdtc.testimony_categories'))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean']);
+        return $request->validate(['title' => 'required|string|max:100', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(config('kdtc.testimony_categories'))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean', 'show_photo' => 'boolean']);
     }
 }

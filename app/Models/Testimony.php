@@ -11,7 +11,7 @@ class Testimony extends Model
 
     protected function casts(): array
     {
-        return ['public_consent' => 'boolean', 'on_public_page' => 'boolean'];
+        return ['public_consent' => 'boolean', 'on_public_page' => 'boolean', 'show_photo' => 'boolean', 'photo_version' => 'integer'];
     }
 
     public function user() { return $this->belongsTo(User::class); }
@@ -27,4 +27,18 @@ class Testimony extends Model
             default => null,
         };
     }
+
+    /** The member agreed, the name is shown and there is a photo. */
+    public function wantsPhoto(): bool
+    {
+        return $this->show_photo && $this->name_display !== 'anonymous' && (bool) $this->user?->photo_version;
+    }
+
+    /** An administrator has seen exactly this photo. A new photo must be approved again. */
+    public function photoApproved(): bool
+    {
+        return $this->wantsPhoto() && $this->photo_version === $this->user->photo_version;
+    }
+
+    public function photoUrl(): string { return "/photos/testimonies/{$this->id}?v={$this->user->photo_version}"; }
 }

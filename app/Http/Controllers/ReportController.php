@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditEntry;
+use App\Models\Budget;
+use App\Models\Department;
+use App\Models\Expense;
+use App\Services\ReportBuilder;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+
+class ReportController extends Controller
+{
+    public function show(Request $request, ReportBuilder $report)
+    {
+        return $report->build(...$this->period($request));
+    }
+
+    public function csv(Request $request, ReportBuilder $report)
+    {
+        [$from, $to] = $this->period($request);
+        AuditEntry::record('Downloaded report');
+        $rows = $report->flat($from, $to);
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            foreach ($rows as $row) {
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $row), escape: '');
+            }
+            fclose($out);
+        }, "kdtc-report-{$from->toDateString()}-{$to->toDateString()}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Budget and spending of each department in one year. */
+    public function budgets(Request $request)
+    {
+        $me = $request->user();
+        $year = (int) ($request->validate(['year' => 'nullable|integer|min:2020|max:2100'])['year'] ?? now()->year);
+        $set = Budget::where('year', $year)->pluck('amount', 'department_id');
+        $spent = Expense::where('status', 'paid')->whereBetween('paid_on', ["$year-01-01", "$year-12-31"])->groupBy('department_id')->selectRaw('department_id, sum(amount) as total')->pluck('total', 'department_id');
+
+        return Department::orderBy('id')->when(! $me->seesFinance(), fn ($q) => $q->whereKey($me->department_id ?? 0))->get()
+            ->map(fn ($d) => ['department_id' => $d->id, 'budget' => (int) ($set[$d->id] ?? 0), 'spent' => (int) ($spent[$d->id] ?? 0)]);
+    }
+
+    public function saveBudget(Request $request)
+    {
+        $data = $request->validate(['year' => 'required|integer|min:2020|max:2100', 'department_id' => 'required|exists:departments,id', 'amount' => 'required|integer|min:0|max:100000000000']);
+        Budget::updateOrCreate(['year' => $data['year'], 'department_id' => $data['department_id']], ['amount' => $data['amount']]);
+        AuditEntry::record('Changed budget', Department::find($data['department_id'])->name_sw.' '.$data['year'].', TZS '.number_format($data['amount']));
+
+        return $this->done(__('Saved'));
+    }
+
+    private function period(Request $request): array
+    {
+        $data = $request->validate(['from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from']);
+        $from = CarbonImmutable::parse($data['from']);
+        $to = CarbonImmutable::parse($data['to']);
+        if ($from->diffInDays($to) > 1900) {
+            $this->refuse('from', __('Choose five years or less.'));
+        }
+
+        return [$from, $to];
+    }
+}

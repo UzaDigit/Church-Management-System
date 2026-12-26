@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
+use App\Models\Notice;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -12,6 +13,7 @@ class MemberController extends Controller
 {
     private const RULES = [
         'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader',
+        'centre_id' => 'nullable|exists:centres,id',
         'role' => 'required|in:member,leader,treasurer,admin', 'weeks_completed' => 'required|integer|min:0|max:10',
     ];
 
@@ -21,6 +23,7 @@ class MemberController extends Controller
         $data['phone'] = AuthController::uniquePhone($data['phone']);
         $temporary = self::temporaryPassword();
         $user = User::create($data + ['password' => $temporary, 'must_change_password' => true, 'status' => 'active', 'joined_on' => now()->toDateString()]);
+        $user->setWeeks((int) $data['weeks_completed']);
         AuditEntry::record('Added member', $user->name);
 
         return $this->done(__('Member added'), ['temporary_password' => $temporary]);
@@ -34,7 +37,10 @@ class MemberController extends Controller
         }
         abort_if($member->status === 'pending', 409, __('Approve this member first.'));
 
-        $member->update($data);
+        $weeks = (int) $data['weeks_completed'];
+        unset($data['weeks_completed']);
+        $member->fill($data);
+        $member->setWeeks($weeks);
         if ($data['status'] === 'suspended') {
             AuthController::endSessions($member);
         }
@@ -48,6 +54,7 @@ class MemberController extends Controller
         abort_unless($member->status === 'pending', 409, __('Already handled.'));
         $member->update(['status' => 'active', 'joined_on' => now()->toDateString()]);
         AuditEntry::record('Approved member', $member->name);
+        Notice::send($member->id, 'Welcome to KDTC. Your membership is active.', 'Karibu KDTC. Uanachama wako umeidhinishwa.', 'home');
 
         return $this->done(__(':name is now a member', ['name' => $member->name]));
     }

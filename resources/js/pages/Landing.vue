@@ -35,7 +35,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
     <section id="testimonies" class="band dark"><div class="container-xl">
         <div class="d-flex flex-wrap justify-content-between gap-3"><h2>{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
-        <div class="tes"><article v-for="(x, i) in page.testimonies" :key="i"><h3 class="h4">{{ x.title }}</h3><p class="words mb-2">{{ x.body }}</p><footer>{{ x.name ?? t('A KDTC member', 'Mwana-KDTC') }} · {{ date(x.date) }}</footer></article></div>
+        <div class="tes"><article v-for="(x, i) in page.testimonies" :key="i"><h3 class="h4">{{ x.title }}</h3><p class="words mb-2">{{ x.body }}</p><footer class="d-flex align-items-center gap-2"><Avatar v-if="x.photo" :src="x.photo" :name="x.name" :size="56" /><span>{{ x.name ?? t('A KDTC member', 'Mwana-KDTC') }} · {{ date(x.date) }}</span></footer></article></div>
         <p v-if="!page.testimonies.length" class="mb-0">{{ t('Testimonies from members will appear here.', 'Shuhuda za wanachama zitaonekana hapa.') }}</p>
     </div></section>
 

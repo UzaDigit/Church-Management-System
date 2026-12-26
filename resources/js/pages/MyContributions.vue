@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { fund, store } from '../store';
 import { date, money, t, tr } from '../i18n';
 import ContributionForm from '../components/ContributionForm.vue';
+import Pledges from '../components/Pledges.vue';
 import Receipt from '../components/Receipt.vue';
 const giving = ref(false);
 const receipt = ref(null);
@@ -19,6 +20,7 @@ const campaign = computed(() => store.state.funds.find((f) => f.is_campaign));
             <div class="col-lg-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('What you gave to', 'Ulichochangia') }}</h2><div v-for="x in byFund" :key="x.f.id" class="list-row"><span>{{ tr(x.f) }}</span><b class="num">{{ money(x.total) }}</b></div><div class="list-row"><b>{{ t('Total', 'Jumla') }}</b><b class="num">{{ money(confirmed.reduce((s, c) => s + c.amount, 0)) }}</b></div></div></div></div>
             <div v-if="campaign" class="col-lg-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ tr(campaign) }}</h2><div class="d-flex flex-wrap justify-content-between"><b class="num">{{ money(campaign.received) }}</b><span class="text-secondary num">{{ t('of', 'kati ya') }} {{ money(campaign.goal) }}</span></div><div class="progress mt-2"><div class="progress-bar" :style="{ width: Math.min(100, (campaign.received / campaign.goal) * 100) + '%' }"></div></div></div></div></div>
         </div>
+        <Pledges />
         <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('History', 'Historia') }}</h2>
             <div v-for="c in rows" :key="c.id" class="list-row"><div><b>{{ tr(fund(c.fund_id)) }}</b><div class="small text-secondary">{{ date(c.paid_on) }} · {{ c.method }} {{ c.reference }}</div></div><b class="num">{{ money(c.amount) }}</b><button v-if="c.status === 'confirmed'" class="btn btn-sm btn-outline-primary" @click="receipt = c">{{ t('Receipt', 'Risiti') }}</button><StatusBadge v-else :status="c.status" /></div>
             <p v-if="!rows.length" class="text-secondary mb-0">{{ t('You have not contributed yet.', 'Bado hujachangia.') }}</p></div></div>

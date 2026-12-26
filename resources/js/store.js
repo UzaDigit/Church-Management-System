@@ -63,6 +63,22 @@ export async function api(method, url, body) {
 
 export const load = async () => { store.state = (await request('GET', 'state')).state; };
 
+/** Reads one page's own data; call reload() after a change. */
+export function usePage(url, first) {
+    const page = reactive({ data: first, ready: false, problem: '' });
+    let last = 0;
+    page.reload = async () => {
+        const turn = ++last;
+        try {
+            const data = await request('GET', typeof url === 'function' ? url() : url);
+            if (turn === last) { page.data = data; page.problem = ''; page.ready = true; }
+        } catch (e) { if (turn === last) page.problem = e.message; }
+    };
+    page.reload();
+    return page;
+}
+export const project = (id) => store.state.projects?.find((p) => p.id === id);
+
 /** For buttons without a form: problems appear as a message. */
 export const act = (method, url, body) => api(method, url, body).catch((e) => { say(e.message); return null; });
 

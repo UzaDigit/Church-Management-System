@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\Activity;
 use App\Models\Department;
 use App\Models\Fund;
+use App\Models\Lesson;
+use App\Models\Project;
 use App\Models\WeeklySession;
 use Illuminate\Database\Seeder;
 
@@ -15,8 +17,8 @@ class CoreSeeder extends Seeder
     {
         if (! Department::exists()) {
             foreach ([
-                ['Uratibu wa Programu', 'Program Coordination', 'programmes'], ['Utawala', 'Administration', null], ['Usimamizi wa Jengo', 'Building Management', null],
-                ['Media', 'Media', null], ['Ustawi', 'Welfare', null], ['Maombi', 'Prayer', 'prayer'], ['Fedha na Rasilimali', 'Finance and Resources', null],
+                ['Uratibu wa Programu', 'Program Coordination', 'programmes'], ['Utawala', 'Administration', null], ['Usimamizi wa Jengo', 'Building Management', 'building'],
+                ['Media', 'Media', null], ['Ustawi', 'Welfare', 'welfare'], ['Maombi', 'Prayer', 'prayer'], ['Fedha na Rasilimali', 'Finance and Resources', null],
             ] as [$sw, $en, $kind]) {
                 Department::create(['name_sw' => $sw, 'name_en' => $en, 'kind' => $kind]);
             }
@@ -28,6 +30,19 @@ class CoreSeeder extends Seeder
                 ['Kadosh Gathering', 'Kadosh Gathering', 0, false], ['Vituo vya kanisa washirika', 'Church partner centres', 0, false], ['Ustawi', 'Welfare', 0, false],
             ] as [$sw, $en, $goal, $campaign]) {
                 Fund::create(['name_sw' => $sw, 'name_en' => $en, 'goal' => $goal, 'is_campaign' => $campaign]);
+            }
+        }
+
+        self::projects();
+
+        // Safari ya Kugundua Kusudi, the ten weeks
+        if (! Lesson::exists()) {
+            foreach ([
+                ['Mimi ni nani?', 'Who am I?', 'Mwanzo 1:27'], ['Kusudi liliharibika', 'Purpose was broken', 'Isaya 53:6'], ['Kristo anaturejesha', 'Christ restores us', 'Luka 19:10'],
+                ['Deni limelipwa', 'The debt is paid', 'Yohana 19:30'], ['Mwanzo mpya', 'A new beginning', 'Warumi 6:4'], ['Huendi peke yako', 'You are not alone', 'Warumi 8:14'],
+                ['Kanuni za Ufalme', 'Kingdom principles', 'Warumi 14:17'], ['Umeitwa kwa kusudi', 'Called for a purpose', 'Waefeso 2:10'], ['Shinda vikwazo', 'Overcome obstacles', 'Waebrania 12:1–2'], ['Tazama umilele', 'Look to eternity', 'Ufunuo 21:3'],
+            ] as $i => [$sw, $en, $verse]) {
+                Lesson::create(['week' => $i + 1, 'title_sw' => $sw, 'title_en' => $en, 'verse' => $verse]);
             }
         }
 
@@ -47,6 +62,24 @@ class CoreSeeder extends Seeder
                 ['2027-12-01', 'Kadosh Gathering', 'Kadosh Gathering', 'Mkutano maalum kwa ajili ya ushirika na kujengwa kiroho', 'A gathering for fellowship and spiritual growth'],
             ] as [$date, $sw, $en, $detailsSw, $detailsEn]) {
                 Activity::create(['starts_on' => $date, 'month_only' => true, 'is_public' => true, 'title_sw' => $sw, 'title_en' => $en, 'details_sw' => $detailsSw, 'details_en' => $detailsEn, 'department_id' => $department]);
+            }
+        }
+    }
+
+    /** The first projects, each on the fund it uses. Skipped when a project exists. */
+    public static function projects(): void
+    {
+        if (Project::exists()) {
+            return;
+        }
+        $first = Fund::orderBy('id')->value('id');
+        foreach ([
+            ['Uendeshaji', 'Operations', 'operations', 'Monthly contribution', 0], ['Hema 2027', 'Tent 2027', 'building', 'Tent 2027', 30000000], ['Kadosh Gathering', 'Kadosh Gathering', 'event', 'Kadosh Gathering', 0],
+            ['Vituo vya kanisa washirika', 'Church partner centres', 'outreach', 'Church partner centres', 0], ['Ustawi wa wanachama', 'Member welfare', 'welfare', 'Welfare', 0],
+        ] as [$sw, $en, $nature, $fund, $budget]) {
+            $fundId = Fund::where('name_en', $fund)->value('id') ?? ($nature === 'operations' ? $first : null);
+            if ($fundId) {
+                Project::create(['name_sw' => $sw, 'name_en' => $en, 'nature' => $nature, 'fund_id' => $fundId, 'budget' => $budget]);
             }
         }
     }

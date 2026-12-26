@@ -2,13 +2,21 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CareController;
+use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\PhotoController;
+use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TestimonyController;
 use App\Services\StateBuilder;
 use Illuminate\Http\Request;
@@ -46,7 +54,35 @@ Route::prefix('api')->group(function () {
         Route::post('prayers/{prayer}/answered', [PrayerController::class, 'answered']);
         Route::delete('prayers/{prayer}', [PrayerController::class, 'destroy']);
 
+        Route::post('photo', [PhotoController::class, 'store'])->middleware('throttle:20,10');
+        Route::delete('photo', [PhotoController::class, 'destroy']);
+        Route::post('notices/read', [SetupController::class, 'readNotices']);
+
+        Route::get('classes', [ClassController::class, 'index']);
+        Route::post('classes', [ClassController::class, 'save']);
+        Route::put('classes/{class}', [ClassController::class, 'save']);
+        Route::put('classes/{class}/students', [ClassController::class, 'students']);
+        Route::put('classes/{class}/week', [ClassController::class, 'week']);
+
+        Route::get('pledges', [PledgeController::class, 'index']);
+        Route::post('pledges', [PledgeController::class, 'store']);
+        Route::delete('pledges/{pledge}', [PledgeController::class, 'destroy']);
+
+        Route::get('library', [LibraryController::class, 'index']);
+        Route::post('library', [LibraryController::class, 'store']);
+        Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
+
+        Route::get('tasks', [TaskController::class, 'index']);
+        Route::post('tasks', [TaskController::class, 'store']);
+        Route::post('tasks/{task}/finish', [TaskController::class, 'finish']);
+        Route::delete('tasks/{task}', [TaskController::class, 'destroy']);
+
+        Route::get('care', [CareController::class, 'index']);
+        Route::post('care', [CareController::class, 'store']);
+        Route::post('care/{follow}/finish', [CareController::class, 'finish']);
+
         Route::middleware('can:staff')->group(function () {
+            Route::get('budgets', [ReportController::class, 'budgets']);
             Route::post('announcements', [AnnouncementController::class, 'store']);
             Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy']);
             Route::post('expenses', [ExpenseController::class, 'store']);
@@ -54,7 +90,17 @@ Route::prefix('api')->group(function () {
             Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject']);
         });
 
-        Route::get('contributions', [ContributionController::class, 'index'])->middleware('can:see-finance');
+        // Checked in the controller: administrators, and the building leader and assistants.
+        Route::get('assets', [AssetController::class, 'index']);
+        Route::post('assets', [AssetController::class, 'save']);
+        Route::put('assets/{asset}', [AssetController::class, 'save']);
+        Route::delete('assets/{asset}', [AssetController::class, 'destroy']);
+
+        Route::middleware('can:see-finance')->group(function () {
+            Route::get('contributions', [ContributionController::class, 'index']);
+            Route::get('report', [ReportController::class, 'show']);
+            Route::put('budgets', [ReportController::class, 'saveBudget']);
+        });
 
         Route::middleware('can:finance')->group(function () {
             Route::post('contributions/record', [ContributionController::class, 'record']);
@@ -72,11 +118,16 @@ Route::prefix('api')->group(function () {
             Route::post('members/{member}/reset-password', [MemberController::class, 'resetPassword']);
             Route::post('testimonies/{testimony}/approve', [TestimonyController::class, 'approve']);
             Route::post('testimonies/{testimony}/reject', [TestimonyController::class, 'reject']);
+            Route::post('testimonies/{testimony}/photo', [TestimonyController::class, 'approvePhoto']);
             Route::post('testimonies/{testimony}/publish', [TestimonyController::class, 'publish']);
             Route::post('departments', [SetupController::class, 'saveDepartment']);
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
+            Route::post('projects', [SetupController::class, 'saveProject']);
+            Route::put('projects/{project}', [SetupController::class, 'saveProject']);
+            Route::post('centres', [SetupController::class, 'saveCentre']);
+            Route::put('centres/{centre}', [SetupController::class, 'saveCentre']);
             Route::put('weekly/{session}', [SetupController::class, 'weekly']);
         });
     });
@@ -85,8 +136,12 @@ Route::prefix('api')->group(function () {
 Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:admin');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
+    Route::get('report.csv', [ReportController::class, 'csv'])->middleware('can:see-finance');
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
 });
 
+Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
+Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
+
 // Every other address opens the Vue app, which draws the right screen.
-Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|up$).*');
+Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|up$).*');
