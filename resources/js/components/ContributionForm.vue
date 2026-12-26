@@ -1,0 +1,31 @@
+<script setup>
+import { store, useForm } from '../store';
+import { t, today, tr } from '../i18n';
+// record = the treasurer enters money received directly
+const props = defineProps({ record: Boolean });
+const emit = defineEmits(['close']);
+const open = store.state.funds.filter((f) => f.is_open);
+const form = useForm({ fund_id: open[0]?.id, amount: '', method: props.record ? 'Cash' : 'M-Pesa', reference: '', paid_on: today(), user_id: null, payer_name: '' });
+const send = async () => { if (await form.send('POST', props.record ? 'contributions/record' : 'contributions')) emit('close'); };
+</script>
+
+<template>
+    <AppModal :title="record ? t('Record contribution', 'Rekodi mchango') : t('Contribute', 'Changia')" @close="emit('close')">
+        <form class="d-grid gap-3" @submit.prevent="send">
+            <template v-if="record">
+                <FormField name="user_id" :form="form" :label="t('From', 'Kutoka kwa')" :empty="t('Guest or general offering', 'Mgeni au sadaka ya ibada')" :options="store.state.people.map((p) => ({ value: p.id, label: p.name }))" />
+                <FormField v-if="!form.data.user_id" name="payer_name" :form="form" :label="t('Guest name or note', 'Jina la mgeni au maelezo')" required maxlength="120" />
+            </template>
+            <p v-else class="text-secondary mb-0">{{ t('Pay first, then record it here. The treasurer confirms it and your receipt appears.', 'Lipa kwanza, kisha rekodi hapa. Mhazini atathibitisha na risiti yako itaonekana.') }}</p>
+            <FormField name="fund_id" :form="form" :label="t('For', 'Kwa ajili ya')" :options="open.map((f) => ({ value: f.id, label: tr(f) }))" required />
+            <div class="row g-3">
+                <div class="col-sm-6"><FormField name="amount" :form="form" type="number" inputmode="numeric" min="100" step="1" :label="t('Amount (TZS)', 'Kiasi (TZS)')" required /></div>
+                <div class="col-sm-6"><FormField name="paid_on" :form="form" type="date" :max="today()" :label="t('Date paid', 'Tarehe ya malipo')" required /></div>
+                <div class="col-sm-6"><FormField name="method" :form="form" :label="t('Paid by', 'Njia ya malipo')" :options="store.state.methods.map((m) => ({ value: m, label: m === 'Cash' ? t('Cash', 'Taslimu') : m === 'Bank' ? t('Bank', 'Benki') : m }))" /></div>
+                <div class="col-sm-6"><FormField name="reference" :form="form" :label="t('Transaction reference', 'Namba ya muamala')" :required="!record && form.data.method !== 'Cash'" maxlength="60" /></div>
+            </div>
+            <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
+            <button class="btn btn-primary" :disabled="form.sending">{{ record ? t('Save', 'Hifadhi') : t('Submit', 'Wasilisha') }}</button>
+        </form>
+    </AppModal>
+</template>

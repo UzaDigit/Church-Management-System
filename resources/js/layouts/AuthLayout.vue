@@ -1,0 +1,9 @@
+<script setup>
+import LangSwitch from '../components/LangSwitch.vue';
+import { t } from '../i18n';
+</script>
+
+<template>
+    <header style="background: var(--k-teal); color: var(--k-cream)"><div class="container-xl d-flex align-items-center gap-3 py-2"><RouterLink to="/"><img src="/logo.png" alt="KDTC" width="48" height="48"></RouterLink><b class="fs-4 flex-grow-1">KDTC</b><LangSwitch /><RouterLink to="/" class="btn btn-sm btn-gold">{{ t('Home', 'Mwanzo') }}</RouterLink></div></header>
+    <main class="container py-4" style="max-width: 580px"><slot /></main>
+</template>

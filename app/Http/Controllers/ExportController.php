@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditEntry;
+use App\Models\Contribution;
+use App\Models\Expense;
+use App\Models\User;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** CSV files that open in Excel. */
+class ExportController extends Controller
+{
+    public function members()
+    {
+        AuditEntry::record('Downloaded member list');
+
+        return $this->csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Joined'],
+            User::with('department')->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->role, $u->weeks_completed, $u->status, $u->joined_on]));
+    }
+
+    public function contributions()
+    {
+        AuditEntry::record('Downloaded contributions');
+
+        return $this->csv('kdtc-contributions', ['Date', 'Receipt', 'From', 'Fund', 'Amount TZS', 'Method', 'Reference', 'Status'],
+            Contribution::with(['user', 'fund'])->orderBy('id')->lazy()->map(fn ($c) => [$c->paid_on, $c->receipt_no, $c->payer(), $c->fund->name_sw, $c->amount, $c->method, $c->reference, $c->status]));
+    }
+
+    public function expenses()
+    {
+        AuditEntry::record('Downloaded expenses');
+
+        return $this->csv('kdtc-expenses', ['Requested', 'Paid', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
+            Expense::with(['user', 'fund', 'department'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->amount, $e->status, $e->user?->name]));
+    }
+
+    private function csv(string $name, array $header, iterable $rows): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($header, $rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $header, escape: '');
+            foreach ($rows as $row) {
+                // A leading =, +, - or @ would run as a formula in Excel.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $row), escape: '');
+            }
+            fclose($out);
+        }, $name.'-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+}

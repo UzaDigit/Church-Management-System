@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Providers;
+
+use App\Support\Phone;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
+        Password::defaults(fn () => Password::min(8));
+
+        Gate::define('admin', fn ($user) => $user->isAdmin());
+        Gate::define('finance', fn ($user) => $user->handlesFinance());
+        Gate::define('see-finance', fn ($user) => $user->seesFinance());
+        Gate::define('staff', fn ($user) => $user->isStaff());
+
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinutes(15, 10)->by('phone:'.Phone::normalize($request->string('phone'))),
+            Limit::perMinutes(15, 60)->by('ip:'.$request->ip()),
+        ]);
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(60)->by($request->ip()));
+    }
+}

@@ -1,0 +1,65 @@
+<script setup>
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { act, can, me, store } from '../store';
+import { ROLES } from '../labels';
+import { t } from '../i18n';
+import LangSwitch from '../components/LangSwitch.vue';
+import InstallApp from '../components/InstallApp.vue';
+import PasswordForm from '../components/PasswordForm.vue';
+const route = useRoute();
+const menu = ref(false);
+watch(() => route.fullPath, () => { menu.value = false; });
+const ready = computed(() => me.value?.status === 'active' && !me.value.must_change_password);
+const count = (rows, test) => rows?.filter(test).length ?? 0;
+const mine = computed(() => [
+    { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Activities', 'Shughuli') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
+    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }]);
+const lead = computed(() => [
+    can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
+    can.value.admin && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
+    can.value.staff && { to: 'departments', label: can.value.admin ? t('Departments', 'Idara') : t('My department', 'Idara yangu'), short: t('Department', 'Idara') },
+    can.value.seeFinance && { to: 'finance', label: t('All contributions', 'Michango yote'), short: t('Finance', 'Fedha'), n: store.state.pending_contributions?.length },
+    can.value.staff && { to: 'expenses', label: t('Expenses', 'Matumizi'), n: count(store.state.expenses, (e) => e.can_approve || e.can_pay) },
+    can.value.seeFinance && { to: 'reports', label: t('Reports', 'Ripoti') },
+    can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
+const all = computed(() => [...mine.value, ...lead.value]);
+const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', 'activities', 'departments', 'expenses'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean));
+</script>
+
+<template>
+    <div v-if="me" class="shell">
+        <aside class="side" :class="{ open: menu }">
+            <div class="d-flex align-items-center gap-2 mb-2 px-2"><img src="/logo.png" alt="" width="48" height="48"><b class="fs-4 flex-grow-1">KDTC</b><button class="btn btn-sm btn-gold d-lg-none" @click="menu = false">{{ t('Close', 'Funga') }}</button></div>
+            <template v-if="ready">
+                <small>{{ t('My account', 'Akaunti yangu') }}</small>
+                <RouterLink v-for="i in mine" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink>
+                <template v-if="lead.length"><small>{{ t('Leadership', 'Uongozi') }}</small><RouterLink v-for="i in lead" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></template>
+            </template>
+            <small>{{ me.name }}<br>{{ ROLES[me.role]() }}</small>
+            <InstallApp v-slot="{ install }"><button @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
+            <RouterLink to="/" active-class="" exact-active-class="">{{ t('Public page', 'Ukurasa wa umma') }}</RouterLink>
+            <button @click="act('POST', 'logout')">{{ t('Log out', 'Toka') }}</button>
+        </aside>
+        <div class="work">
+            <header class="bar sticky-top"><button class="btn btn-sm btn-outline-light d-lg-none" @click="menu = true">{{ t('Menu', 'Menyu') }}</button><b class="flex-grow-1">{{ all.find((i) => i.to === route.name)?.label }}</b><LangSwitch /></header>
+            <main class="p-3 p-lg-4">
+                <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p></div></div>
+                <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
+                <RouterView v-else />
+            </main>
+        </div>
+        <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.short ?? i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></nav>
+    </div>
+</template>
+
+<style scoped>
+.shell { min-height: 100vh; } .work { min-width: 0; } main { max-width: 1180px; padding-bottom: 96px !important; }
+.side { display: none; flex-direction: column; gap: 2px; padding: 1rem .75rem; background: var(--k-teal); color: var(--k-cream); } .side.open { display: flex; position: fixed; inset: 0; z-index: 1040; overflow: auto; }
+.side small { padding: .85rem .65rem .25rem; color: #A9C6C1; } .side > a, .side > button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: .4rem .65rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; text-align: left; } .side > a:hover, .side > button:hover { background: #28505c; } .side .on, .side .on:hover { background: var(--k-gold); color: var(--k-deep); }
+i { font-style: normal; background: var(--k-gold); color: var(--k-deep); border-radius: 12px; padding: 0 8px; font-size: .85rem; } .side .on i { background: var(--k-deep); color: #fff; }
+.bar { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; background: var(--k-teal); color: var(--k-cream); font-size: 1.15rem; }
+.tabs { position: fixed; inset: auto 0 0; z-index: 1030; display: flex; background: #fffdf7; border-top: 1px solid var(--bs-border-color); } .tabs a { flex: 1; min-width: 0; min-height: 58px; display: flex; gap: 4px; align-items: center; justify-content: center; border-top: 4px solid transparent; color: #4B656C; font-size: .9rem; font-weight: 700; text-decoration: none; text-align: center; } .tabs .on { color: var(--k-deep); border-color: var(--k-gold); }
+@media (min-width: 992px) { .shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); } .side, .side.open { display: flex; position: sticky; top: 0; inset: auto; height: 100vh; overflow: auto; } }
+@media print { .side, .bar, .tabs { display: none !important; } }
+</style>

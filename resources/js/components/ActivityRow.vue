@@ -1,0 +1,41 @@
+<script setup>
+import { computed, ref } from 'vue';
+import { act, ask, department, store } from '../store';
+import { clock, date, t, tr, weekday } from '../i18n';
+const props = defineProps({ activity: Object });
+const a = computed(() => props.activity);
+const open = ref(false);
+const ids = ref([]);
+const showAttendance = () => { ids.value = [...a.value.attended_ids]; open.value = true; };
+const saveAttendance = async () => { if (await act('POST', `activities/${a.value.id}/attendance`, { ids: ids.value })) open.value = false; };
+const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe shughuli hii?'))) act('DELETE', `activities/${a.value.id}`); };
+</script>
+
+<template>
+    <div class="list-row">
+        <div>
+            <b>{{ tr(a, 'title') }}</b>
+            <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
+            <div class="small words">{{ tr(a, 'details') }}</div>
+            <div v-if="a.upcoming && a.going_count" class="small text-secondary">{{ a.going_count }} {{ t('attending', 'watahudhuria') }}</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button v-if="a.upcoming" class="btn btn-sm" :class="a.going ? 'btn-primary' : 'btn-outline-primary'" :disabled="store.busy" @click="act('POST', `activities/${a.id}/going`, { going: !a.going })">{{ a.going ? '✓ ' : '' }}{{ t('I will attend', 'Nitahudhuria') }}</button>
+            <span v-else-if="a.attended" class="badge b-ok align-self-center">{{ t('You attended', 'Ulihudhuria') }}</span>
+            <template v-if="a.can_manage">
+                <button v-if="!a.month_only" class="btn btn-sm btn-outline-primary" @click="showAttendance">{{ t('Attendance', 'Mahudhurio') }}</button>
+                <button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Remove', 'Ondoa') }}</button>
+            </template>
+        </div>
+        <AppModal v-if="open" :title="t('Attendance', 'Mahudhurio') + ': ' + tr(a, 'title')" @close="open = false">
+            <form @submit.prevent="saveAttendance">
+                <p class="text-secondary">{{ date(a.starts_on) }} · {{ ids.length }} {{ t('marked', 'wamewekwa alama') }}</p>
+                <div v-for="p in store.state.people" :key="p.id" class="form-check py-1">
+                    <input :id="'p' + p.id" v-model="ids" type="checkbox" class="form-check-input" :value="p.id">
+                    <label :for="'p' + p.id" class="form-check-label">{{ p.name }} <span v-if="a.going_ids.includes(p.id)" class="badge b-plain">{{ t('said yes', 'alithibitisha') }}</span></label>
+                </div>
+                <button class="btn btn-primary mt-3" :disabled="store.busy">{{ t('Save', 'Hifadhi') }}</button>
+            </form>
+        </AppModal>
+    </div>
+</template>

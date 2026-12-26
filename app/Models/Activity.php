@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Activity extends Model
+{
+    // Controllers only pass validated or fixed values.
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['month_only' => 'boolean', 'is_public' => 'boolean', 'cancelled' => 'boolean'];
+    }
+
+    public function people() { return $this->belongsToMany(User::class)->withPivot('going', 'attended'); }
+
+    /** The day it is over: month-only activities last until the month ends. */
+    public function scopeUpcoming($query)
+    {
+        return $query->where('cancelled', false)->where(fn ($q) => $q
+            ->where('starts_on', '>=', now()->toDateString())
+            ->orWhere(fn ($q) => $q->where('month_only', true)->where('starts_on', '>=', now()->startOfMonth()->toDateString())));
+    }
+}

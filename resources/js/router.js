@@ -1,0 +1,46 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import { store } from './store';
+import Landing from './pages/Landing.vue';
+import Login from './pages/Login.vue';
+import MemberLayout from './layouts/MemberLayout.vue';
+
+const page = (path, name, component, needs) => ({ path, name, component, meta: { needs } });
+
+const router = createRouter({
+    history: createWebHistory(),
+    scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash, top: 70 } : { top: 0 }),
+    routes: [
+        { path: '/', name: 'landing', component: Landing },
+        { path: '/login', name: 'login', component: Login, meta: { guest: true } },
+        { path: '/register', name: 'register', component: () => import('./pages/Register.vue'), meta: { guest: true } },
+        {
+            path: '/app', component: MemberLayout, meta: { auth: true },
+            children: [
+                page('', 'home', () => import('./pages/Dashboard.vue')),
+                page('activities', 'activities', () => import('./pages/Activities.vue')),
+                page('my-contributions', 'my-contributions', () => import('./pages/MyContributions.vue')),
+                page('testimonies', 'testimonies', () => import('./pages/Testimonies.vue')),
+                page('prayer', 'prayer', () => import('./pages/Prayer.vue')),
+                page('profile', 'profile', () => import('./pages/Profile.vue')),
+                page('overview', 'overview', () => import('./pages/Overview.vue'), 'admin'),
+                page('members', 'members', () => import('./pages/Members.vue'), 'admin'),
+                page('departments', 'departments', () => import('./pages/Departments.vue'), 'staff'),
+                page('finance', 'finance', () => import('./pages/Finance.vue'), 'seeFinance'),
+                page('expenses', 'expenses', () => import('./pages/Expenses.vue'), 'staff'),
+                page('reports', 'reports', () => import('./pages/Reports.vue'), 'seeFinance'),
+                page('setup', 'setup', () => import('./pages/Setup.vue'), 'admin'),
+            ],
+        },
+        { path: '/:any(.*)*', redirect: '/' },
+    ],
+});
+
+// The server checks every request itself; this only sends people to a screen they can use.
+router.beforeEach((to) => {
+    const me = store.state?.me;
+    if (to.matched.some((r) => r.meta.auth) && !me) return { name: 'login' };
+    if (to.meta.guest && me) return { name: 'home' };
+    if (to.meta.needs && !me?.can[to.meta.needs]) return { name: 'home' };
+});
+
+export default router;

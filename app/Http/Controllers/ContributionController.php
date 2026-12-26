@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditEntry;
+use App\Models\Contribution;
+use App\Services\Receipts;
+use App\Services\StateBuilder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class ContributionController extends Controller
+{
+    /** Confirmed, declined and voided contributions, newest first (treasurer and administrators). */
+    public function index(Request $request, StateBuilder $state)
+    {
+        $request->validate(['fund' => 'nullable|integer', 'q' => 'nullable|string|max:80']);
+        $page = Contribution::with('user')->where('status', '!=', 'pending')
+            ->when($request->fund, fn ($q, $id) => $q->where('fund_id', $id))
+            ->when($request->q, function ($q, $text) {
+                $like = '%'.mb_strtolower($text).'%';
+                $q->where(fn ($q) => $q->whereRaw('lower(payer_name) like ?', [$like])->orWhereRaw('lower(reference) like ?', [$like])
+                    ->orWhereRaw('lower(receipt_no) like ?', [$like])->orWhereHas('user', fn ($u) => $u->whereRaw('lower(name) like ?', [$like])));
+            })->orderByDesc('paid_on')->orderByDesc('id')->paginate(20);
+
+        return ['rows' => $page->getCollection()->map(fn ($c) => $state->contribution($c, $request->user())), 'more' => $page->hasMorePages(), 'total' => $page->total()];
+    }
+
+    /** A member records money already sent; the treasurer confirms it. */
+    public function store(Request $request)
+    {
+        $data = $this->validated($request);
+        if ($data['method'] !== 'Cash' && blank($data['reference'] ?? null)) {
+            $this->refuse('reference', __('Add the transaction reference.'));
+        }
+        Contribution::create($data + ['user_id' => $request->user()->id, 'status' => 'pending']);
+
+        return $this->done(__('Sent to the treasurer to confirm'));
+    }
+
+    /** The treasurer records money received directly, for a member or a guest. */
+    public function record(Request $request, Receipts $receipts)
+    {
+        $data = $this->validated($request) + $request->validate(['user_id' => 'nullable|exists:users,id', 'payer_name' => 'nullable|required_without:user_id|string|max:120']);
+        if (($data['user_id'] ?? null) == $request->user()->id) {
+            $this->refuse('user_id', __('Someone else must confirm your own contribution.'));
+        }
+        $row = DB::transaction(fn () => Contribution::create($data + ['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]));
+        AuditEntry::record('Recorded contribution', $row->receipt_no.', TZS '.number_format($row->amount));
+
+        return $this->done(__('Saved, receipt :no', ['no' => $row->receipt_no]));
+    }
+
+    public function confirm(Request $request, Contribution $contribution, Receipts $receipts)
+    {
+        abort_if($contribution->user_id === $request->user()->id, 403, __('Someone else must confirm your own contribution.'));
+        DB::transaction(function () use ($contribution, $receipts, $request) {
+            $row = Contribution::lockForUpdate()->findOrFail($contribution->id);
+            abort_unless($row->status === 'pending', 409, __('Already handled.'));
+            $row->update(['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
+            $contribution->setRawAttributes($row->getAttributes(), true);
+        });
+        AuditEntry::record('Confirmed contribution', $contribution->receipt_no.', TZS '.number_format($contribution->amount));
+
+        return $this->done(__('Confirmed, receipt :no', ['no' => $contribution->receipt_no]));
+    }
+
+    public function reject(Contribution $contribution)
+    {
+        abort_unless($contribution->status === 'pending', 409, __('Already handled.'));
+        $contribution->update(['status' => 'rejected', 'handled_by' => auth()->id()]);
+        AuditEntry::record('Declined contribution', 'TZS '.number_format($contribution->amount));
+
+        return $this->done(__('Declined'));
+    }
+
+    /** Never deleted: a mistake is voided and stays on record. */
+    public function void(Contribution $contribution)
+    {
+        DB::transaction(function () use ($contribution) {
+            $fund = $contribution->fund()->lockForUpdate()->first();
+            $row = Contribution::lockForUpdate()->findOrFail($contribution->id);
+            abort_unless($row->status === 'confirmed', 409, __('Already handled.'));
+            abort_if($fund->balance() < $row->amount, 409, __('This money was already spent, so it cannot be voided.'));
+            $row->update(['status' => 'voided', 'handled_by' => auth()->id()]);
+        });
+        AuditEntry::record('Voided contribution', $contribution->receipt_no);
+
+        return $this->done(__('Voided'));
+    }
+
+    private function validated(Request $request): array
+    {
+        $data = $request->validate([
+            'fund_id' => ['required', Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
+            'method' => ['required', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
+            'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today',
+        ]);
+        $data['reference'] = filled($data['reference'] ?? null) ? mb_strtoupper(trim($data['reference'])) : null;
+        if ($data['reference'] && Contribution::where('method', $data['method'])->where('reference', $data['reference'])->whereIn('status', ['pending', 'confirmed'])->exists()) {
+            $this->refuse('reference', __('This transaction reference was already used.'));
+        }
+
+        return $data;
+    }
+}

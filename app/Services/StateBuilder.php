@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Activity;
+use App\Models\Announcement;
+use App\Models\AuditEntry;
+use App\Models\Contribution;
+use App\Models\Department;
+use App\Models\Expense;
+use App\Models\Fund;
+use App\Models\PrayerRequest;
+use App\Models\Testimony;
+use App\Models\User;
+use App\Models\WeeklySession;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Builds what one person may see. Everything the screens show comes from here,
+ * so this is the one place that decides which data leaves the server.
+ */
+class StateBuilder
+{
+    public function __construct(private WeeklySchedule $schedule) {}
+
+    public function for(?User $user): array
+    {
+        $this->schedule->ensure();
+        $state = ['demo' => config('kdtc.demo'), 'public' => $this->publicPage(), 'me' => null];
+
+        if (! $user) {
+            return $state;
+        }
+
+        $user = $user->fresh('department');
+        $state['me'] = $this->profile($user) + ['can' => [
+            'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
+            'staff' => $user->isStaff(), 'activities' => $user->isAdmin() || ($user->role === 'leader' && $user->isActive()),
+        ], 'must_change_password' => $user->must_change_password];
+
+        if (! $user->isActive() || $user->must_change_password) {
+            return $state;
+        }
+
+        $state += [
+            'methods' => config('kdtc.payment_methods'),
+            'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en', 'kind']),
+            'funds' => $this->funds($user),
+            'my_contributions' => $user->contributions()->orderByDesc('paid_on')->orderByDesc('id')->get()->map(fn ($c) => $this->contribution($c, $user)),
+            'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
+            'activities' => $this->activities($user),
+            'testimonies' => $this->testimonies($user),
+            'prayers' => $this->prayers($user),
+            'announcements' => $this->announcements($user),
+        ];
+
+        if ($user->isStaff()) {
+            $state['people'] = User::active()->orderBy('name')->get(['id', 'name']);
+            $state['team'] = $user->isAdmin() ? [] : User::active()->where('department_id', $user->department_id ?? 0)->orderBy('name')->get(['id', 'name', 'phone', 'position']);
+            $state['expenses'] = $this->expenses($user);
+        }
+        if ($user->seesFinance()) {
+            $state['pending_contributions'] = Contribution::with('user')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
+            $state['reports'] = $this->reports();
+        }
+        if ($user->isAdmin()) {
+            $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u));
+            $state['weekly'] = WeeklySession::orderBy('weekday')->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en']);
+            $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
+                ->map(fn ($a) => ['id' => $a->id, 'action' => __($a->action), 'subject' => $a->subject, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')]);
+        }
+
+        return $state;
+    }
+
+    public function publicPage(): array
+    {
+        $campaign = Fund::where('is_campaign', true)->where('is_open', true)->first();
+
+        return [
+            'weekly' => WeeklySession::orderBy('weekday')->get(['weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']),
+            'programmes' => Activity::upcoming()->where('is_public', true)->orderBy('starts_on')->limit(12)->get()->map(fn ($a) => $this->activityBase($a)),
+            'testimonies' => Testimony::with('user')->where('status', 'approved')->where('on_public_page', true)->where('public_consent', true)
+                ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString()]),
+            'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
+                'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
+            'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),
+        ];
+    }
+
+    private function profile(User $u): array
+    {
+        return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on']);
+    }
+
+    private function funds(User $user)
+    {
+        $in = Contribution::where('status', 'confirmed')->groupBy('fund_id')->selectRaw('fund_id, sum(amount) as total')->pluck('total', 'fund_id');
+        $out = Expense::where('status', 'paid')->groupBy('fund_id')->selectRaw('fund_id, sum(amount) as total')->pluck('total', 'fund_id');
+
+        return Fund::orderBy('id')->get()->map(function (Fund $f) use ($in, $out, $user) {
+            $row = $f->only(['id', 'name_sw', 'name_en', 'goal', 'is_campaign', 'is_open']);
+            if ($user->isStaff() || $f->is_campaign) {
+                $row['received'] = (int) ($in[$f->id] ?? 0);
+            }
+            if ($user->isStaff()) {
+                $row['balance'] = (int) ($in[$f->id] ?? 0) - (int) ($out[$f->id] ?? 0);
+            }
+
+            return $row;
+        });
+    }
+
+    public function contribution(Contribution $c, User $viewer): array
+    {
+        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no'])
+            + ['payer' => $c->payer(), 'mine' => $c->user_id === $viewer->id];
+    }
+
+    private function activityBase(Activity $a): array
+    {
+        return $a->only(['id', 'title_sw', 'title_en', 'details_sw', 'details_en', 'starts_on', 'month_only', 'start_time', 'department_id']);
+    }
+
+    private function activities(User $user)
+    {
+        return Activity::with('people:id')->where('cancelled', false)
+            ->where('starts_on', '>=', now()->subDays(60)->toDateString())->orderBy('starts_on')->get()
+            ->map(function (Activity $a) use ($user) {
+                $going = $a->people->where('pivot.going', true)->pluck('id');
+                $attended = $a->people->where('pivot.attended', true)->pluck('id');
+                $manage = $user->managesActivitiesOf($a->department_id);
+                $upcoming = $a->month_only ? substr($a->starts_on, 0, 7) >= now()->format('Y-m') : $a->starts_on >= now()->toDateString();
+
+                return $this->activityBase($a) + [
+                    'upcoming' => $upcoming, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id),
+                    'going_count' => $going->count(), 'can_manage' => $manage,
+                ] + ($manage ? ['going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+            });
+    }
+
+    private function testimonies(User $user)
+    {
+        return Testimony::with(['user', 'amens:id'])->latest('id')
+            ->when(! $user->isAdmin(), fn ($q) => $q->where(fn ($q) => $q->where('status', 'approved')->orWhere('user_id', $user->id)))
+            ->limit(200)->get()->map(function (Testimony $t) use ($user) {
+                $mine = $t->user_id === $user->id;
+                $row = $t->only(['id', 'category', 'title', 'body', 'status', 'on_public_page']) + [
+                    'mine' => $mine, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(),
+                    'amens' => $t->amens->count(), 'amened' => $t->amens->contains('id', $user->id),
+                ];
+
+                return $mine || $user->isAdmin() ? $row + $t->only(['name_display', 'public_consent']) : $row;
+            });
+    }
+
+    private function prayers(User $user)
+    {
+        return PrayerRequest::with(['user', 'praying:id'])->latest('id')
+            ->when(! $user->seesTeamPrayers(), fn ($q) => $q->where(fn ($q) => $q->where('visibility', 'all')->orWhere('user_id', $user->id)))
+            ->limit(200)->get()->map(fn (PrayerRequest $p) => $p->only(['id', 'body', 'visibility', 'answered']) + [
+                'name' => $p->user?->name, 'mine' => $p->user_id === $user->id, 'date' => $p->created_at->toDateString(),
+                'count' => $p->praying->count(), 'praying' => $p->praying->contains('id', $user->id),
+            ]);
+    }
+
+    private function announcements(User $user)
+    {
+        return Announcement::with('user:id,name')->latest('id')
+            ->when(! $user->isAdmin(), fn ($q) => $q->where(fn ($q) => $q->whereNull('department_id')->orWhere('department_id', $user->department_id ?? 0)))
+            ->limit(20)->get()->map(fn ($a) => $a->only(['id', 'title', 'body', 'department_id']) + [
+                'date' => $a->created_at->toDateString(), 'can_delete' => $user->isAdmin() || $a->user_id === $user->id,
+            ]);
+    }
+
+    private function expenses(User $user)
+    {
+        return Expense::with('user')->when(! $user->seesFinance(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
+            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason']) + [
+                'by' => $e->user?->name, 'can_approve' => $user->mayApprove($e), 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
+            ]);
+    }
+
+    private function reports(): array
+    {
+        $since = now()->startOfMonth()->subMonths(5);
+        $sumByMonth = fn ($query) => $query->where('paid_on', '>=', $since->toDateString())->groupBy('paid_on')
+            ->selectRaw('paid_on, sum(amount) as total')->get()->groupBy(fn ($r) => substr($r->paid_on, 0, 7))->map(fn ($g) => (int) $g->sum('total'));
+        $in = $sumByMonth(Contribution::where('status', 'confirmed'));
+        $out = $sumByMonth(Expense::where('status', 'paid'));
+        $months = collect(range(0, 5))->map(fn ($i) => $since->copy()->addMonths($i)->format('Y-m'));
+
+        return [
+            'months' => $months->map(fn ($m) => ['month' => $m, 'in' => $in[$m] ?? 0, 'out' => $out[$m] ?? 0]),
+            'received' => (int) Contribution::where('status', 'confirmed')->sum('amount'),
+            'spent' => (int) Expense::where('status', 'paid')->sum('amount'),
+            'by_department' => Expense::where('status', 'paid')->groupBy('department_id')->selectRaw('department_id, sum(amount) as total')->get()
+                ->map(fn ($r) => ['department_id' => $r->department_id, 'total' => (int) $r->total])->sortByDesc('total')->values(),
+            'attendance' => Activity::withCount(['people as attended' => fn ($q) => $q->where('activity_user.attended', true)])
+                ->where('starts_on', '<=', now()->toDateString())->where('month_only', false)->where('cancelled', false)->latest('starts_on')->limit(30)->get()
+                ->where('attended', '>', 0)->take(8)->reverse()->values()->map(fn ($a) => $a->only(['title_sw', 'title_en', 'starts_on', 'attended'])),
+            'members' => ['active' => User::active()->count(), 'pending' => User::where('status', 'pending')->count(), 'completed' => User::active()->where('weeks_completed', '>=', 10)->count()],
+        ];
+    }
+}

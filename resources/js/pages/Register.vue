@@ -1,0 +1,28 @@
+<script setup>
+import AuthLayout from '../layouts/AuthLayout.vue';
+import { store, useForm } from '../store';
+import { REGIONS } from '../labels';
+import { t, tr } from '../i18n';
+const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, password: '', agree: false });
+</script>
+
+<template>
+    <AuthLayout>
+        <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1>
+        <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="form.send('POST', 'register')">
+            <FormField name="name" :form="form" autocomplete="name" :label="t('Full name', 'Jina kamili')" required />
+            <div class="row g-3">
+                <div class="col-sm-6"><FormField name="phone" :form="form" type="tel" autocomplete="tel" placeholder="07XX XXX XXX" :label="t('Phone number', 'Namba ya simu')" required /></div>
+                <div class="col-sm-6"><FormField name="email" :form="form" type="email" autocomplete="email" :label="t('Email (optional)', 'Barua pepe (si lazima)')" /></div>
+                <div class="col-sm-6"><FormField name="region" :form="form" :label="t('Region', 'Mkoa')" :options="REGIONS.map((r) => ({ value: r, label: r }))" /></div>
+                <div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" required /></div>
+            </div>
+            <FormField name="department_id" :form="form" :label="t('Department you want to serve in', 'Idara unayotaka kuhudumu')" :empty="t('Not yet', 'Bado')" :options="store.state.public.departments.map((d) => ({ value: d.id, label: tr(d) }))" />
+            <FormField name="password" :form="form" type="password" autocomplete="new-password" minlength="8" :label="t('Password', 'Nenosiri')" :hint="t('8 characters or more', 'Herufi 8 au zaidi')" required />
+            <FormField name="agree" :form="form" type="checkbox" :label="t('I agree that KDTC keeps these details to manage my membership.', 'Nakubali KDTC itunze taarifa hizi kwa ajili ya uanachama wangu.')" required />
+            <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
+            <button class="btn btn-primary" :disabled="form.sending">{{ t('Register', 'Jisajili') }}</button>
+            <p class="mb-0">{{ t('Already a member?', 'Tayari ni mwanachama?') }} <RouterLink to="/login">{{ t('Log in', 'Ingia') }}</RouterLink></p>
+        </form></div></div>
+    </AuthLayout>
+</template>

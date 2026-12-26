@@ -1,0 +1,243 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contribution;
+use App\Models\Department;
+use App\Models\Expense;
+use App\Models\Fund;
+use App\Models\PrayerRequest;
+use App\Models\Testimony;
+use App\Models\User;
+use Database\Seeders\CoreSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MembershipTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 100;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(CoreSeeder::class);
+        $this->withHeader('X-Locale', 'en');
+    }
+
+    private function person(string $role = 'member', array $more = []): User
+    {
+        return User::create($more + ['name' => ucfirst($role).' Person', 'phone' => '+255711000'.$this->n++, 'password' => 'secret-123', 'role' => $role, 'status' => 'active', 'position' => 'member'])->fresh();
+    }
+
+    private function give(User $u, int $amount = 5000, array $more = [])
+    {
+        return $this->actingAs($u)->postJson('/api/contributions', $more + ['fund_id' => Fund::first()->id, 'amount' => $amount, 'method' => 'M-Pesa', 'reference' => 'ref'.$this->n++, 'paid_on' => now()->toDateString()]);
+    }
+
+    public function test_a_visitor_sees_only_the_public_page(): void
+    {
+        $this->person('admin');
+        $state = $this->getJson('/api/state')->assertOk()->json('state');
+        $this->assertNull($state['me']);
+        $this->assertSame(['demo', 'public', 'me'], array_keys($state));
+        $this->assertStringNotContainsString('+255711', json_encode($state));
+        foreach (['members', 'contributions', 'testimonies'] as $url) {
+            $this->postJson("/api/{$url}", [])->assertUnauthorized();
+        }
+        $this->get('/export/members.csv')->assertRedirect('/login');
+    }
+
+    public function test_registration_waits_for_approval(): void
+    {
+        $form = ['name' => 'Asha', 'phone' => '0712 345 678', 'region' => 'Mbeya', 'church' => 'X', 'password' => 'my-password', 'agree' => true, 'role' => 'admin', 'status' => 'active'];
+        $this->postJson('/api/register', $form)->assertOk()->assertJsonPath('state.me.status', 'pending')->assertJsonPath('state.me.role', 'member')->assertJsonMissingPath('state.testimonies');
+        $asha = User::where('phone', '+255712345678')->firstOrFail();
+        $this->give($asha)->assertForbidden();
+        $this->actingAs($this->person('admin'))->postJson("/api/members/{$asha->id}/approve")->assertOk();
+        $this->give($asha->fresh())->assertOk();
+        auth()->logout();
+        $this->postJson('/api/register', $form)->assertJsonValidationErrors('phone');
+    }
+
+    public function test_login_checks_password_and_suspension(): void
+    {
+        $u = $this->person();
+        $this->postJson('/api/login', ['phone' => $u->phone, 'password' => 'wrong'])->assertJsonValidationErrors('password');
+        $this->postJson('/api/login', ['phone' => str_replace('+255', '0', $u->phone), 'password' => 'secret-123'])->assertOk()->assertJsonPath('state.me.id', $u->id);
+        auth()->logout();
+        $u->update(['status' => 'suspended']);
+        $this->postJson('/api/login', ['phone' => $u->phone, 'password' => 'secret-123'])->assertJsonValidationErrors('phone');
+        $this->assertGuest();
+        for ($i = 0; $i < 10; $i++) {
+            $last = $this->postJson('/api/login', ['phone' => $u->phone, 'password' => 'wrong']);
+        }
+        $last->assertStatus(429);
+    }
+
+    public function test_demo_login_is_off_by_default(): void
+    {
+        $this->person('admin');
+        $this->postJson('/api/demo', ['role' => 'admin'])->assertNotFound();
+    }
+
+    public function test_treasurer_confirms_and_money_adds_up(): void
+    {
+        $member = $this->person();
+        $treasurer = $this->person('treasurer');
+        $admin = $this->person('admin');
+        $this->give($member, 5000, ['reference' => 'abc1'])->assertOk();
+        $this->give($member, 5000, ['reference' => 'ABC1'])->assertJsonValidationErrors('reference');
+        $c = Contribution::first();
+        $this->actingAs($member)->postJson("/api/contributions/{$c->id}/confirm")->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/contributions/{$c->id}/confirm")->assertForbidden(); // a treasurer exists
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$c->id}/confirm")->assertOk();
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$c->id}/confirm")->assertStatus(409);
+        $this->assertSame('KDTC-00001', $c->fresh()->receipt_no);
+        $this->assertSame(5000, Fund::first()->balance());
+
+        $this->give($treasurer)->assertOk();
+        $own = Contribution::latest('id')->first();
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$own->id}/confirm")->assertForbidden();
+        $this->actingAs($treasurer)->postJson('/api/contributions/record', ['payer_name' => 'Sadaka', 'fund_id' => Fund::first()->id, 'amount' => 7000, 'method' => 'Cash', 'paid_on' => now()->toDateString()])->assertOk();
+        $this->assertSame(12000, Fund::first()->balance());
+        $this->actingAs($treasurer)->getJson('/api/contributions?q=sadaka')->assertOk()->assertJsonPath('total', 1);
+        $this->actingAs($member)->getJson('/api/contributions')->assertForbidden();
+    }
+
+    public function test_expense_needs_two_people_and_enough_money(): void
+    {
+        $dept = Department::first();
+        $leader = $this->person('leader', ['department_id' => $dept->id]);
+        $admin = $this->person('admin');
+        $treasurer = $this->person('treasurer');
+        $form = ['description' => 'Chairs', 'amount' => 9000, 'fund_id' => Fund::first()->id, 'department_id' => $dept->id];
+        $this->actingAs($this->person())->postJson('/api/expenses', $form)->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/expenses', ['department_id' => $dept->id + 1] + $form)->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/expenses', $form)->assertOk();
+        $e = Expense::first();
+        foreach ([$leader, $treasurer] as $u) {
+            $this->actingAs($u)->postJson("/api/expenses/{$e->id}/approve")->assertForbidden();
+        }
+        $this->actingAs($admin)->postJson("/api/expenses/{$e->id}/approve")->assertOk();
+        $this->actingAs($admin)->postJson("/api/expenses/{$e->id}/pay")->assertForbidden();
+        $this->actingAs($treasurer)->postJson("/api/expenses/{$e->id}/pay")->assertStatus(409);
+        $this->actingAs($treasurer)->postJson('/api/contributions/record', ['payer_name' => 'Gift', 'fund_id' => Fund::first()->id, 'amount' => 10000, 'method' => 'Cash', 'paid_on' => now()->toDateString()])->assertOk();
+        $this->actingAs($treasurer)->postJson("/api/expenses/{$e->id}/pay")->assertOk()->assertJsonPath('state.reports.spent', 9000);
+        $this->assertSame(1000, Fund::first()->balance());
+        $this->actingAs($treasurer)->postJson('/api/contributions/'.Contribution::first()->id.'/void')->assertStatus(409);
+
+        $this->actingAs($admin)->postJson('/api/expenses', $form)->assertOk();
+        $own = Expense::latest('id')->first();
+        $this->actingAs($admin)->postJson("/api/expenses/{$own->id}/approve")->assertForbidden();
+        $this->actingAs($treasurer)->postJson("/api/expenses/{$own->id}/approve")->assertOk();
+    }
+
+    public function test_testimony_needs_approval_and_consent_before_it_is_public(): void
+    {
+        $member = $this->person('member', ['name' => 'Eng. Juma Hamisi']);
+        $admin = $this->person('admin');
+        $form = ['title' => 'Healed', 'body' => 'God is good', 'category' => 'healing', 'name_display' => 'first', 'public_consent' => true];
+        $public = fn () => $this->getJson('/api/state')->json('state.public.testimonies');
+        $this->actingAs($member)->postJson('/api/testimonies', $form + ['status' => 'approved', 'on_public_page' => true])->assertOk();
+        $this->assertSame([], $public());
+        $x = Testimony::first();
+        $this->actingAs($member)->postJson("/api/testimonies/{$x->id}/approve")->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/testimonies/{$x->id}/approve")->assertOk();
+        $this->assertSame('Juma', $public()[0]['name']);
+        $this->actingAs($member)->putJson("/api/testimonies/{$x->id}", ['name_display' => 'anonymous', 'public_consent' => false] + $form)->assertOk();
+        $this->assertSame([], $public());
+        $this->actingAs($admin)->postJson("/api/testimonies/{$x->id}/approve")->assertOk();
+        $this->assertSame([], $public());
+        $this->actingAs($admin)->postJson("/api/testimonies/{$x->id}/publish", ['show' => true])->assertStatus(409);
+        $seen = $this->actingAs($this->person())->getJson('/api/state')->json('state.testimonies.0');
+        $this->assertNull($seen['name']);
+        $this->assertStringNotContainsString('Juma', json_encode($seen));
+    }
+
+    public function test_team_prayers_stay_with_the_prayer_team(): void
+    {
+        PrayerRequest::create(['user_id' => $this->person()->id, 'body' => 'private', 'visibility' => 'team']);
+        $prayer = Department::where('kind', 'prayer')->value('id');
+        $count = fn (User $u) => count($this->actingAs($u)->getJson('/api/state')->json('state.prayers'));
+        $this->assertSame(0, $count($this->person()));
+        $this->assertSame(0, $count($this->person('member', ['department_id' => $prayer])));
+        $this->assertSame(1, $count($this->person('member', ['department_id' => $prayer, 'position' => 'assistant'])));
+        $this->assertSame(1, $count($this->person('admin')));
+    }
+
+    public function test_a_member_state_holds_no_one_elses_details(): void
+    {
+        $other = $this->person('member', ['phone' => '+255799999999', 'church' => 'SecretChurch']);
+        $this->give($other, 987654);
+        $json = $this->actingAs($this->person())->getJson('/api/state')->getContent();
+        foreach (['799999999', 'SecretChurch', '987654'] as $secret) {
+            $this->assertStringNotContainsString($secret, $json);
+        }
+        $this->actingAs($this->person('leader'))->getJson('/api/state')->assertJsonMissingPath('state.members')->assertJsonMissingPath('state.reports');
+    }
+
+    public function test_only_administrators_manage_members(): void
+    {
+        $admin = $this->person('admin');
+        $u = $this->person();
+        $form = ['department_id' => null, 'position' => 'member', 'role' => 'admin', 'weeks_completed' => 3, 'status' => 'active'];
+        foreach (['member', 'leader', 'treasurer'] as $role) {
+            $this->actingAs($this->person($role))->putJson("/api/members/{$u->id}", $form)->assertForbidden();
+        }
+        $this->actingAs($admin)->putJson("/api/members/{$admin->id}", ['role' => 'member'] + $form)->assertJsonValidationErrors('role');
+        $password = $this->actingAs($admin)->postJson("/api/members/{$u->id}/reset-password")->assertOk()->json('temporary_password');
+        auth()->logout();
+        $this->postJson('/api/login', ['phone' => $u->phone, 'password' => $password])->assertOk()->assertJsonPath('state.me.must_change_password', true)->assertJsonMissingPath('state.testimonies');
+        $this->give($u->fresh())->assertForbidden();
+        $this->putJson('/api/password', ['current_password' => $password, 'password' => 'brand-new-1'])->assertOk()->assertJsonPath('state.me.must_change_password', false);
+    }
+
+    public function test_activities_attendance_and_weekly_schedule(): void
+    {
+        $leader = $this->person('leader', ['department_id' => Department::whereNull('kind')->value('id')]);
+        $list = $this->actingAs($leader)->getJson('/api/state')->json('state.activities');
+        $weekly = collect($list)->where('month_only', false);
+        $this->assertCount(8, $weekly);
+        $id = $weekly->first()['id'];
+        $this->postJson("/api/activities/{$id}/going", ['going' => true])->assertOk();
+        $this->postJson("/api/activities/{$id}/attendance", ['ids' => [$leader->id]])->assertForbidden();
+        $admin = $this->person('admin');
+        $this->actingAs($admin)->postJson("/api/activities/{$id}/attendance", ['ids' => [$leader->id]])->assertOk();
+        $this->actingAs($leader)->getJson('/api/state')->assertJsonPath('state.my_attendance', 1);
+        $this->actingAs($admin)->deleteJson("/api/activities/{$id}")->assertOk();
+        cache()->flush();
+        $after = collect($this->getJson('/api/state')->json('state.activities'))->where('month_only', false);
+        $this->assertCount(7, $after);
+        $session = \App\Models\WeeklySession::where('weekday', 4)->first();
+        $this->putJson("/api/weekly/{$session->id}", ['start_time' => '20:00'])->assertOk()->assertJsonPath('state.public.weekly.1.start_time', '20:00');
+    }
+
+    public function test_deleting_an_account_keeps_the_money_record(): void
+    {
+        $u = $this->person();
+        $this->give($u, 4000);
+        $this->actingAs($u)->deleteJson('/api/account', ['current_password' => 'nope'])->assertJsonValidationErrors('current_password');
+        $this->actingAs($u)->deleteJson('/api/account', ['current_password' => 'secret-123'])->assertOk()->assertJsonPath('state.me', null);
+        $this->assertDatabaseMissing('users', ['id' => $u->id]);
+        $this->assertDatabaseHas('contributions', ['user_id' => null, 'amount' => 4000, 'payer_name' => 'Former member']);
+    }
+
+    public function test_csv_export_neutralises_formulas(): void
+    {
+        $this->person('member', ['name' => '=HYPERLINK("x")']);
+        $csv = $this->actingAs($this->person('admin'))->get('/export/members.csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->actingAs($this->person('treasurer'))->get('/export/contributions.csv')->assertOk();
+        $this->actingAs($this->person('leader'))->get('/export/contributions.csv')->assertForbidden();
+    }
+
+    public function test_first_administrator_command(): void
+    {
+        $this->artisan('kdtc:admin', ['--phone' => '0755123456', '--password' => 'long-enough', '--name' => 'Eng. Test'])->assertSuccessful();
+        $this->artisan('kdtc:admin', ['--if-missing' => true])->assertSuccessful();
+        $this->assertTrue(User::where('phone', '+255755123456')->first()->isAdmin());
+        $this->assertSame(1, User::count());
+    }
+}
