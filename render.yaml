@@ -6,7 +6,7 @@ services:
     name: kdtc
     runtime: docker
     plan: free
-    region: frankfurt
+    region: ohio            # same place as the Neon database; a distant database makes every page slow
     healthCheckPath: /up
     envVars:
       - { key: APP_NAME, value: KDTC }
