@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue';
 import Modal from 'bootstrap/js/dist/modal';
 import { t } from '../i18n';
 // Shown while it is in the page: <AppModal v-if="open" @close="open = false">
@@ -8,13 +8,14 @@ const emit = defineEmits(['close']);
 const el = ref(null);
 let modal;
 onMounted(() => { modal = new Modal(el.value); el.value.addEventListener('hidden.bs.modal', () => emit('close')); modal.show(); });
-onBeforeUnmount(() => {
-    modal.dispose();
-    if (!document.querySelector('.modal.show')) {
-        document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove());
-        document.body.classList.remove('modal-open');
-        document.body.removeAttribute('style');
-    }
+onBeforeUnmount(() => modal.dispose());
+// After the window has left the page: unlock scrolling, unless another window is still open.
+onUnmounted(() => {
+    if (document.querySelector('.modal')) return;
+    document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
 });
 </script>
 

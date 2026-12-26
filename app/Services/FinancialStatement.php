@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Contribution;
+use App\Models\Expense;
+use App\Models\Fund;
+use App\Models\Project;
+use Carbon\CarbonImmutable;
+
+/** Income and expenditure for a month, quarter, half year or year, on a cash basis: confirmed contributions and paid expenses. */
+class FinancialStatement
+{
+    public const MONTHS = ['month' => 1, 'quarter' => 3, 'half' => 6, 'year' => 12];
+
+    public function period(string $type, int $year, int $number): array
+    {
+        $length = self::MONTHS[$type];
+        $from = CarbonImmutable::create($year, 1, 1)->addMonths(($number - 1) * $length);
+
+        return [$from, $from->addMonths($length)->subDay()];
+    }
+
+    public function build(string $type, int $year, int $number): array
+    {
+        [$from, $to] = $this->period($type, $year, $number);
+        $before = [$from->subMonths(self::MONTHS[$type]), $from->subDay()];
+        $in = fn ($a, $b, $by) => $this->sums(Contribution::where('status', 'confirmed'), $a, $b, $by);
+        $out = fn ($a, $b, $by) => $this->sums(Expense::where('status', 'paid'), $a, $b, $by);
+        $start = CarbonImmutable::create(1970, 1, 1);
+
+        [$income, $incomeBefore, $openIn] = [$in($from, $to, 'fund_id'), $in(...$before, by: 'fund_id'), $in($start, $from->subDay(), 'fund_id')];
+        [$paid, $openOut] = [$out($from, $to, 'fund_id'), $out($start, $from->subDay(), 'fund_id')];
+        [$spent, $spentBefore] = [$out($from, $to, 'project_id'), $out(...$before, by: 'project_id')];
+
+        $funds = Fund::orderBy('id')->get()->map(function ($f) use ($income, $incomeBefore, $openIn, $paid, $openOut) {
+            $opening = ($openIn[$f->id] ?? 0) - ($openOut[$f->id] ?? 0);
+
+            return $f->only(['name_sw', 'name_en']) + ['opening' => $opening, 'in' => $income[$f->id] ?? 0, 'out' => $paid[$f->id] ?? 0, 'closing' => $opening + ($income[$f->id] ?? 0) - ($paid[$f->id] ?? 0), 'in_before' => $incomeBefore[$f->id] ?? 0];
+        });
+        $projects = Project::orderBy('id')->get()->map(fn ($p) => $p->only(['name_sw', 'name_en', 'nature']) + ['out' => $spent[$p->id] ?? 0, 'out_before' => $spentBefore[$p->id] ?? 0])
+            // Expenses from before projects existed
+            ->push(['name_sw' => 'Bila mradi', 'name_en' => 'No project', 'nature' => 'other', 'out' => $spent[''] ?? 0, 'out_before' => $spentBefore[''] ?? 0])
+            ->filter(fn ($p) => $p['out'] || $p['out_before'])->values();
+
+        $months = collect();
+        for ($m = $from; $m <= $to; $m = $m->addMonth()) {
+            $end = $m->endOfMonth();
+            $months->push(['month' => $m->format('Y-m'), 'in' => array_sum($in($m, $end, 'fund_id')), 'out' => array_sum($out($m, $end, 'fund_id'))]);
+        }
+
+        return [
+            'type' => $type, 'year' => $year, 'number' => $number, 'from' => $from->toDateString(), 'to' => $to->toDateString(), 'before' => [$before[0]->toDateString(), $before[1]->toDateString()],
+            'finished' => $to->toDateString() < now()->toDateString(), 'made_on' => now()->toDateString(),
+            'opening' => $funds->sum('opening'), 'income' => $funds->sum('in'), 'income_before' => $funds->sum('in_before'),
+            'spent' => $funds->sum('out'), 'spent_before' => array_sum($spentBefore), 'closing' => $funds->sum('closing'),
+            'funds' => $funds, 'projects' => $projects, 'months' => $months,
+            'waiting' => ['count' => Contribution::where('status', 'pending')->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->count(), 'amount' => (int) Contribution::where('status', 'pending')->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->sum('amount')],
+            'unpaid' => ['count' => Expense::where('status', 'approved')->count(), 'amount' => (int) Expense::where('status', 'approved')->sum('amount')],
+        ];
+    }
+
+    private function sums($query, CarbonImmutable $from, CarbonImmutable $to, string $by): array
+    {
+        return $query->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->groupBy($by)->selectRaw("$by, sum(amount) as total")
+            ->pluck('total', $by)->map(fn ($v) => (int) $v)->all();
+    }
+
+    public function rows(array $s): array
+    {
+        $rows = [['KDTC', 'Ripoti ya fedha', $s['from'], $s['to']], [], ['Salio la kuanzia', '', $s['opening']], [], ['MAPATO', 'Mfuko', 'Kipindi hiki', 'Kipindi kilichopita']];
+        foreach ($s['funds'] as $f) { $rows[] = ['', $f['name_sw'], $f['in'], $f['in_before']]; }
+        $rows = [...$rows, ['', 'Jumla ya mapato', $s['income'], $s['income_before']], [], ['MATUMIZI', 'Mradi', 'Kipindi hiki', 'Kipindi kilichopita']];
+        foreach ($s['projects'] as $p) { $rows[] = ['', $p['name_sw'], $p['out'], $p['out_before']]; }
+        $rows = [...$rows, ['', 'Jumla ya matumizi', $s['spent'], $s['spent_before']], [], ['Ziada au upungufu', '', $s['income'] - $s['spent']], ['Salio la kufunga', '', $s['closing']], [], ['MIFUKO', 'Mfuko', 'Salio la kuanzia', 'Mapato', 'Matumizi', 'Salio la kufunga']];
+        foreach ($s['funds'] as $f) { $rows[] = ['', $f['name_sw'], $f['opening'], $f['in'], $f['out'], $f['closing']]; }
+        $rows = [...$rows, [], ['MIEZI', 'Mwezi', 'Mapato', 'Matumizi']];
+        foreach ($s['months'] as $m) { $rows[] = ['', $m['month'], $m['in'], $m['out']]; }
+
+        return $rows;
+    }
+}

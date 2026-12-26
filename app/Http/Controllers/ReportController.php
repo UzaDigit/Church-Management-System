@@ -6,6 +6,7 @@ use App\Models\AuditEntry;
 use App\Models\Budget;
 use App\Models\Department;
 use App\Models\Expense;
+use App\Services\FinancialStatement;
 use App\Services\ReportBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -21,8 +22,34 @@ class ReportController extends Controller
     {
         [$from, $to] = $this->period($request);
         AuditEntry::record('Downloaded report');
-        $rows = $report->flat($from, $to);
 
+        return $this->download($report->flat($from, $to), "kdtc-report-{$from->toDateString()}-{$to->toDateString()}");
+    }
+
+    /** Monthly, quarterly, half-year and yearly financial report. */
+    public function statement(Request $request, FinancialStatement $statement)
+    {
+        return $statement->build(...$this->chosen($request));
+    }
+
+    public function statementCsv(Request $request, FinancialStatement $statement)
+    {
+        $data = $statement->build(...$this->chosen($request));
+        AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
+
+        return $this->download($statement->rows($data), "kdtc-fedha-{$data['from']}-{$data['to']}");
+    }
+
+    private function chosen(Request $request): array
+    {
+        $data = $request->validate(['type' => 'required|in:month,quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:12']);
+        abort_if($data['number'] > 12 / FinancialStatement::MONTHS[$data['type']], 422);
+
+        return [$data['type'], (int) $data['year'], (int) $data['number']];
+    }
+
+    private function download(array $rows, string $name)
+    {
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
@@ -30,7 +57,7 @@ class ReportController extends Controller
                 fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $row), escape: '');
             }
             fclose($out);
-        }, "kdtc-report-{$from->toDateString()}-{$to->toDateString()}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $name.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** Budget and spending of each department in one year. */

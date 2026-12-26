@@ -10,7 +10,10 @@
 | Routes and who may use them | `routes/web.php` |
 | Permission rules | `app/Models/User.php` |
 | What each person may see | `app/Services/StateBuilder.php` |
-| Report totals | `app/Services/ReportBuilder.php` |
+| Analytics totals | `app/Services/ReportBuilder.php` |
+| Monthly, quarterly, half-year and yearly financial report | `app/Services/FinancialStatement.php` |
+| Spiritual growth statements | `config/growth.php` (keep the keys when changing words) |
+| Growth steps and group averages | `app/Services/Growth.php` |
 | Screens | `resources/js/pages`, layout in `resources/js/layouts` |
 | Swahili server messages | `lang/sw.json`, `lang/sw/validation.php` |
 | Swahili screen text | beside the English: `t('English', 'Kiswahili')` |
@@ -50,6 +53,8 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - An administrator approves their own expense only while there is no other administrator or treasurer, and the audit list says so.
 - A photo appears with a testimony only if the member chose it, their name is shown and an administrator approved that exact photo. A changed photo waits for approval.
 - Reports hold totals only, never who gave what.
+- Financial reports are on a cash basis and follow the calendar year. Closing balance = opening + confirmed contributions - paid expenses, for each fund.
+- Growth self-check answers belong to the member. Leaders get averages of five people or more; a class teacher sees one only if the student shares it. Contributions are never part of growth.
 - A testimony is public only with the member's consent and an administrator's approval. Editing it sends it back for approval.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.
 - Deleting an account removes the person; amounts stay in the accounts without the name.

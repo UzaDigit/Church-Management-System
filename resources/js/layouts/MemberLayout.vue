@@ -14,7 +14,7 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
     { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Activities', 'Shughuli') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
-    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
+    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
     (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
@@ -25,7 +25,8 @@ const lead = computed(() => [
     can.value.staff && { to: 'projects', label: t('Projects', 'Miradi') },
     can.value.staff && { to: 'budget', label: t('Budget', 'Bajeti') },
     (can.value.staff || can.value.assets) && { to: 'assets', label: t('Property', 'Mali za KDTC') },
-    can.value.seeFinance && { to: 'reports', label: t('Reports', 'Ripoti') },
+    can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
+    can.value.seeFinance && { to: 'reports', label: t('Analytics', 'Takwimu') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);

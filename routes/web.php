@@ -9,6 +9,7 @@ use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\GrowthController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\PhotoController;
@@ -68,6 +69,10 @@ Route::prefix('api')->group(function () {
         Route::post('pledges', [PledgeController::class, 'store']);
         Route::delete('pledges/{pledge}', [PledgeController::class, 'destroy']);
 
+        Route::get('growth', [GrowthController::class, 'index']);
+        Route::post('growth', [GrowthController::class, 'store']);
+        Route::delete('growth/{check}', [GrowthController::class, 'destroy']);
+
         Route::get('library', [LibraryController::class, 'index']);
         Route::post('library', [LibraryController::class, 'store']);
         Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
@@ -98,6 +103,7 @@ Route::prefix('api')->group(function () {
 
         Route::middleware('can:see-finance')->group(function () {
             Route::get('contributions', [ContributionController::class, 'index']);
+            Route::get('statement', [ReportController::class, 'statement']);
             Route::get('report', [ReportController::class, 'show']);
             Route::put('budgets', [ReportController::class, 'saveBudget']);
         });
@@ -136,6 +142,7 @@ Route::prefix('api')->group(function () {
 Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:admin');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
+    Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
     Route::get('report.csv', [ReportController::class, 'csv'])->middleware('can:see-finance');
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
 });

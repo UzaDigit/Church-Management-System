@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 class StateBuilder
 {
-    public function __construct(private WeeklySchedule $schedule) {}
+    public function __construct(private WeeklySchedule $schedule, private Growth $growth) {}
 
     public function for(?User $user): array
     {
@@ -63,6 +63,7 @@ class StateBuilder
                 ->map(fn ($n) => $n->only(['id', 'text_sw', 'text_en', 'page']) + ['read' => (bool) $n->read_at, 'date' => $n->created_at->toDateString()]),
             'counts' => [
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+                'growth' => $this->growth->isDue($user) ? 1 : 0,
                 'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
             ],
         ];

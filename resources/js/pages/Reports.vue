@@ -24,7 +24,7 @@ const print = () => window.print();
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Reports', 'Ripoti') }}</h1><div class="d-flex flex-wrap gap-2 d-print-none"><a class="btn btn-outline-primary" :href="`/export/report.csv?${query}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a><button class="btn btn-outline-primary" @click="print">{{ t('Print or save as PDF', 'Chapisha au hifadhi PDF') }}</button></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Analytics', 'Takwimu') }}</h1><div class="d-flex flex-wrap gap-2 d-print-none"><a class="btn btn-outline-primary" :href="`/export/report.csv?${query}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a><button class="btn btn-outline-primary" @click="print">{{ t('Print or save as PDF', 'Chapisha au hifadhi PDF') }}</button></div></div>
         <div class="d-print-none d-grid gap-2"><div class="d-flex flex-wrap gap-2"><button v-for="[name, start] in presets" :key="start + name" class="btn btn-sm" :class="from === start && to === today() ? 'btn-dark' : 'btn-outline-primary'" @click="from = start; to = today()">{{ name }}</button></div><div class="d-flex flex-wrap gap-2 align-items-center"><input v-model="from" type="date" class="form-control w-auto" :max="to" :aria-label="t('From', 'Kuanzia')"><span>{{ t('to', 'hadi') }}</span><input v-model="to" type="date" class="form-control w-auto" :min="from" :aria-label="t('To', 'Hadi')"></div></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="page.data">

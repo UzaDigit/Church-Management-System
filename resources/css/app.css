@@ -45,3 +45,11 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .form-check { padding-left: 2.1em; } .form-check .form-check-input { margin-left: -2.1em; margin-right: 0; }
 .btn-link { --bs-btn-color: var(--k-act); --bs-btn-hover-color: var(--k-deep); min-height: 0; }
+@page { margin: 14mm; }
+@media print {
+    body { background: #fff; } main { padding: 0 !important; max-width: none !important; } .card { break-inside: avoid; border-color: #ccc; } .kpis, .cert, .progress, .track, .plot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .toast-note { display: none; }
+    .card { --bs-card-bg: #fff; }
+    /* An open receipt or certificate prints alone. */
+    body.modal-open > *:not(.modal) { display: none !important; } .modal { position: static !important; } .modal-dialog { max-width: none; margin: 0; } .modal-header, .modal-backdrop { display: none !important; } .modal-content { border: 0; }
+}

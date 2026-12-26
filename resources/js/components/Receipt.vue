@@ -15,7 +15,3 @@ const print = () => window.print();
         <button class="btn btn-primary mt-3 d-print-none" @click="print">{{ t('Print or save as PDF', 'Chapisha au hifadhi PDF') }}</button>
     </AppModal>
 </template>
-
-<style>
-@media print { body > *:not(.modal) { display: none !important; } .modal { position: static !important; } .modal-header, .modal-backdrop { display: none !important; } .modal-content { border: 0; } }
-</style>
