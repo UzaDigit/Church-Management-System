@@ -69,7 +69,7 @@ class ClassController extends Controller
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
         if ($teach || ($w->isActive() && $enrolled)) {
-            $row += ['notes' => $w->notes, 'materials' => $w->resources->map(fn (Resource $r) => $r->present())->values()];
+            $row += ['notes' => $w->notes, 'notes_en' => $w->notes_en, 'materials' => $w->resources->map(fn (Resource $r) => $r->present())->values()];
         }
 
         return $teach ? $row + ['id' => $w->id, 'notes_private' => $w->notes_private, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
@@ -139,7 +139,7 @@ class ClassController extends Controller
             unset($data['lessons'], $data['every']);
         }
         $extra = $class->weeks()->where('week', '>', $data['lessons'] ?? $class->lessons);
-        if ((clone $extra)->where(fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at')->orWhere('held_on', '<', now()->toDateString())->orWhereHas('resources')->orWhereNotNull('notes'))->exists()) {
+        if ((clone $extra)->where(fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at')->orWhere('held_on', '<', now()->toDateString())->orWhereHas('resources')->orWhereNotNull('notes')->orWhereNotNull('notes_en'))->exists()) {
             $this->refuse('lessons', __('Some of the last lessons were already held or have notes. They cannot be taken away.'));
         }
         DB::transaction(function () use ($class, $data, $extra) {
@@ -183,18 +183,19 @@ class ClassController extends Controller
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
         abort_unless($row->taughtBy($request->user()), 403);
-        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'notes_private' => 'boolean', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
-        $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['meeting_url' => 1, 'start_time' => 1, 'notes_private' => 1]);
+        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'notes_en' => 'nullable|string|max:10000', 'notes_private' => 'boolean', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
+        $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['notes_en' => 1, 'meeting_url' => 1, 'start_time' => 1, 'notes_private' => 1]);
         if (filled($data['meeting_url'] ?? null) && blank($data['start_time'] ?? null) && ! $class->start_time) {
             $this->refuse('start_time', __('Set the time the meeting begins.'));
         }
         if ($request->user()->managesClasses()) {
-            $plan = $request->validate(['title' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
+            $plan = $request->validate(['title' => 'nullable|string|max:160', 'title_en' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
             $lesson = $class->isJourney() ? Lesson::where('week', $week)->first() : null;
-            $title = trim($plan['title'] ?? '');
+            $usual = ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en];
+            $own = fn (?string $title) => in_array(trim((string) $title), $usual, true) ? null : trim($title);
             $changes += ['held_on' => $plan['held_on'], 'teacher_id' => $plan['teacher_id'] ?? null,
                 // The usual words are not copied, so they keep both languages.
-                'title' => in_array($title, ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en], true) ? null : $title, 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
+                'title' => $own($plan['title'] ?? null), 'title_en' => $own($plan['title_en'] ?? null), 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
         }
         $before = $row->teacher_id;
         $row->update($changes);

@@ -398,6 +398,10 @@ class FeaturesTest extends TestCase
         // the notes of an open lesson are for everyone, unless the teacher keeps them for the students
         $this->getJson("/api/public/lessons/{$one->id}")->assertOk()->assertJsonPath('lesson.notes', 'Zoom siri 123')->assertDontSee('Somo la video')->assertJsonPath('lesson.next.open', false)->assertDontSee('dQw4w9WgXcQ');
         $this->get("/somo/{$one->id}")->assertOk()->assertSee('og:title', false);
+        $this->actingAs($admin)->putJson("/api/classes/{$class->id}/weeks/1", ['held_on' => $one->held_on, 'title' => 'Mimi ni nani?', 'title_en' => 'Who am I really?', 'notes' => 'Zoom siri 123', 'notes_en' => "## Made in His image\nYou are known"])->assertOk();
+        auth()->logout();
+        $this->getJson("/api/public/lessons/{$one->id}")->assertJsonPath('lesson.title_sw', $one->words(\App\Models\Lesson::get()->keyBy('week'))['title_sw'])->assertJsonPath('lesson.title_en', 'Who am I really?')->assertJsonPath('lesson.notes_en', "## Made in His image\nYou are known");
+        $this->assertSame('Made in His image You are known', $this->getJson('/api/public/classes')->json('classes.0.weeks.0.read.first_en'));
         $two->update(['notes' => 'Bado mapema']);
         $this->getJson("/api/public/lessons/{$two->id}")->assertNotFound();
         $two->update(['notes' => null]);

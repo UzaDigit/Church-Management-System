@@ -34,7 +34,7 @@ class PublicClassController extends Controller
             'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about', 'about_en']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
                 'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week] + $w->setRelation('studyClass', $c)->words($lessons) + $w->pictures() + [
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
-                    + ($w->isActive() ? ['has_notes' => filled($w->notes), 'read' => $w->readable() ? ['id' => $w->id, 'first' => mb_strimwidth(trim(preg_replace('/\s+/', ' ', preg_replace('/^\s*(## |- )/m', '', $w->notes))), 0, 320, '…')] : null] : []))]),
+                    + ($w->isActive() ? ['has_notes' => $w->hasNotes(), 'read' => $w->readable() ? ['id' => $w->id, 'first' => $this->start($w->notes ?? $w->notes_en), 'first_en' => $this->start($w->notes_en ?? $w->notes)] : null] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
             'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->whereHas('items')->latest('updated_at')->limit(12)->get()
                 ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first()]),
@@ -50,7 +50,7 @@ class PublicClassController extends Controller
         $lessons = Lesson::get()->keyBy('week');
         $next = $c->weeks()->where('week', $week->week + 1)->first()?->setRelation('studyClass', $c);
 
-        return ['lesson' => $week->only(['id', 'week', 'notes', 'held_on']) + $week->words($lessons) + $week->pictures() + ['teacher' => $week->teacher?->name ?? $c->teacher?->name, 'needed' => config('kdtc.graduate_weeks'),
+        return ['lesson' => $week->only(['id', 'week', 'notes', 'notes_en', 'held_on']) + $week->words($lessons) + $week->pictures() + ['teacher' => $week->teacher?->name ?? $c->teacher?->name, 'needed' => config('kdtc.graduate_weeks'),
             'class' => $c->only(['id', 'name', 'name_en', 'kind', 'enrolling', 'lessons']),
             'next' => $next ? $next->only(['id', 'week', 'held_on']) + $next->words($lessons) + $next->pictures() + ['open' => $next->readable()] : null]];
     }
@@ -60,8 +60,11 @@ class PublicClassController extends Controller
     {
         $words = $week->readable() ? $week->words(Lesson::get()->keyBy('week')) : null;
 
-        return view('app', $words ? ['share' => ['title' => $words['title_sw'].' | '.$week->studyClass->name, 'text' => mb_strimwidth(preg_replace('/\s+/', ' ', $week->notes), 0, 180, '…'), 'picture' => ($p = $week->pictures()['picture']) ? url($p) : null]] : []);
+        return view('app', $words ? ['share' => ['title' => $words['title_sw'].' | '.$week->studyClass->name, 'text' => $this->start($week->notes ?? $week->notes_en, 180), 'picture' => ($p = $week->pictures()['picture']) ? url($p) : null]] : []);
     }
+
+    /** The first words of the notes, without the marks for headings and lists. */
+    private function start(?string $notes, int $length = 320): string { return mb_strimwidth(trim(preg_replace('/\s+/', ' ', preg_replace('/^\s*(## |- )/m', '', (string) $notes))), 0, $length, '…'); }
 
     private function item(Resource $r): array
     {

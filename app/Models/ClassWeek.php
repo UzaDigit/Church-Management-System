@@ -32,7 +32,7 @@ class ClassWeek extends Model
         $usual = $this->studyClass->isJourney() ? $lessons[$this->week] ?? null : null;
         [$en, $sw] = $this->studyClass->part($this->week);
 
-        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? self::VERSES_EN[$this->week] ?? null : null];
+        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title_en ?? $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? self::VERSES_EN[$this->week] ?? null : null];
     }
 
     /** Address of the lesson's picture, open to everyone. */
@@ -44,7 +44,7 @@ class ClassWeek extends Model
      */
     public function pictures(): array
     {
-        $ready = ! $this->picture_version && $this->title === null && $this->studyClass->isJourney();
+        $ready = ! $this->picture_version && $this->title === null && $this->title_en === null && $this->studyClass->isJourney();
 
         return ['picture' => $ready ? "/weeks/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $ready ? "/weeks/en-{$this->week}.jpg" : null, 'own_picture' => (bool) $this->picture_version];
     }
@@ -60,7 +60,9 @@ class ClassWeek extends Model
     public function isActive(): bool { return $this->activated_at !== null; }
 
     /** Notes that anyone may read: the lesson is open, and the teacher did not keep them for the students. */
-    public function readable(): bool { return $this->isActive() && ! $this->notes_private && filled($this->notes) && $this->studyClass->is_open; }
+    public function readable(): bool { return $this->isActive() && ! $this->notes_private && $this->hasNotes() && $this->studyClass->is_open; }
+
+    public function hasNotes(): bool { return filled($this->notes) || filled($this->notes_en); }
 
     /** Was open, and closed again on its day or later. */
     public function hasEnded(): bool { return ! $this->isActive() && $this->ended_at !== null; }
