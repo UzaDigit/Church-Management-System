@@ -110,5 +110,18 @@
     "You have joined the class. Your name is on the attendance list.": "Umejiandikisha. Jina lako liko kwenye orodha ya mahudhurio.",
     "Your name is on the attendance list": "Jina lako liko kwenye orodha ya mahudhurio",
     "Your name was taken off the list": "Jina lako limeondolewa kwenye orodha",
-    "The day has not come yet.": "Siku yake bado haijafika."
+    "The day has not come yet.": "Siku yake bado haijafika.",
+    "Changed certificate name": "Amesahihisha jina la cheti",
+    "Number :n was already given. Write that or a higher one.": "Namba :n imeshatolewa. Andika hiyo au kubwa zaidi.",
+    "Set certificate numbers": "Ameweka namba za vyeti",
+    "Paste the API key.": "Bandika API key.",
+    "Set up email": "Ameweka barua pepe ya mfumo",
+    "This certificate is not valid now.": "Cheti hiki hakitumiki kwa sasa.",
+    "Set up the email service first.": "Unganisha huduma ya barua pepe kwanza.",
+    "This member has no email.": "Mwanachama huyu hana barua pepe.",
+    "Emailed certificate": "Ametuma cheti kwa barua pepe",
+    "Sent to :to": "Imetumwa kwa :to",
+    "Add your own email in My profile first.": "Weka kwanza barua pepe yako kwenye Wasifu wangu.",
+    "The email service did not answer. Try again.": "Huduma ya barua pepe haikujibu. Jaribu tena.",
+    "The email service refused: :why": "Huduma ya barua pepe imekataa: :why"
 }

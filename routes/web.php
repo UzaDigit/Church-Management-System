@@ -7,6 +7,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ExpenseController;
@@ -160,6 +161,13 @@ Route::prefix('api')->group(function () {
         Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
 
         Route::middleware('can:admin')->group(function () {
+            Route::get('certificates', [CertificateController::class, 'index']);
+            Route::put('certificates/start', [CertificateController::class, 'start']);
+            Route::put('certificates/mail', [CertificateController::class, 'mail']);
+            Route::post('certificates/test', [CertificateController::class, 'test'])->middleware('throttle:10,60');
+            Route::put('certificates/{certificate}', [CertificateController::class, 'update']);
+            Route::post('certificates/{certificate}/email', [CertificateController::class, 'email']);
+            Route::post('certificates/{certificate}/whatsapp', [CertificateController::class, 'whatsapp']);
             Route::get('leadership', [LeadershipController::class, 'index']);
             Route::post('leadership', [LeadershipController::class, 'save']);
             Route::put('leadership/{leadership}', [LeadershipController::class, 'save']);
@@ -184,6 +192,8 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('calling-sample.docx', [CallingController::class, 'word']);
     Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
+    Route::get('certificate-sample', [CertificateController::class, 'sampleFile'])->middleware('can:admin');
+    Route::get('certificate/{certificate}', [CertificateController::class, 'file']);
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:members');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
@@ -195,10 +205,17 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
 
 Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
 Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('files/certificate-design', [CertificateController::class, 'design']);
     Route::get('files/library/{resource}', [LibraryController::class, 'file']);
     Route::get('files/library/{resource}/thumb', [LibraryController::class, 'thumb']);
 });
 Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
+
+// The member's own link, sent by email or WhatsApp.
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('cheti/{token}', [CertificateController::class, 'show'])->whereAlphaNumeric('token');
+    Route::get('cheti/{token}/pdf', [CertificateController::class, 'shared'])->whereAlphaNumeric('token');
+});
 
 // Every other address opens the Vue app, which draws the right screen.
 Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|files/|up$).*');

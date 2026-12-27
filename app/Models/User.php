@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Certificates;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
@@ -20,6 +21,8 @@ class User extends Authenticatable
     public function centre() { return $this->belongsTo(Centre::class); }
 
     public function contributions() { return $this->hasMany(Contribution::class); }
+
+    public function certificate() { return $this->hasOne(Certificate::class)->whereNull('revoked_at'); }
 
     public function scopeActive($query) { return $query->where('status', 'active'); }
 
@@ -117,6 +120,7 @@ class User extends Authenticatable
         $ready = $weeks >= StudyClass::WEEKS || ($enough && ! StudyClass::underWay()->whereHas('students', fn ($q) => $q->whereKey($this->id))->exists());
         $this->completed_on = $enough ? ($this->completed_on ?? ($ready ? now()->toDateString() : null)) : null;
         $this->save();
+        app(Certificates::class)->sync($this);
     }
 
     /** Every activity, or their own department's. Whoever leads the programmes department manages them all. */

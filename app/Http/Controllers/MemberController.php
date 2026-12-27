@@ -14,7 +14,7 @@ class MemberController extends Controller
 {
     private const RULES = [
         'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader',
-        'centre_id' => 'nullable|exists:centres,id',
+        'centre_id' => 'nullable|exists:centres,id', 'email' => 'nullable|email|max:190',
         'role' => 'nullable|in:member,leader,treasurer,admin', 'leadership_id' => 'nullable|exists:leaderships,id', 'weeks_completed' => 'required|integer|min:0|max:10',
     ];
 

@@ -29,7 +29,7 @@ class ClassController extends Controller
         $me = $request->user();
         $manage = $me->managesClasses();
         $lessons = Lesson::inOrder()->get(['week', 'title_sw', 'title_en', 'verse'])->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id'])->orderByDesc('is_open')->orderByDesc('starts_on')
+        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id'])->orderByDesc('is_open')->orderByDesc('starts_on')
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('teacher_id', $me->id)->orWhereHas('weeks', fn ($w) => $w->where('teacher_id', $me->id))->orWhereHas('students', fn ($s) => $s->whereKey($me->id))))->get();
         $done = DB::table('lesson_progress')->whereIn('user_id', $classes->flatMap->students->pluck('id')->push($me->id)->unique())->get(['user_id', 'week'])->groupBy('user_id')->map->pluck('week');
 
@@ -44,7 +44,7 @@ class ClassController extends Controller
                     'teacher' => $c->teacher?->name, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
                     'weeks' => $c->weeks->map(fn ($w) => $this->week($w, $c, $lessons, $me, $enrolled)),
                     // Fellow students are not listed to each other.
-                    'students' => $teaches ? $c->students->sortBy('name')->values()->map(fn ($s) => $s->only(['id', 'name', 'weeks_completed', 'completed_on']) + ['weeks' => $done[$s->id] ?? []]) : [],
+                    'students' => $teaches ? $c->students->sortBy('name')->values()->map(fn ($s) => $s->only(['id', 'name', 'weeks_completed', 'completed_on']) + ['weeks' => $done[$s->id] ?? [], 'certificate' => $s->certificate?->present()]) : [],
                 ];
             }),
         ];

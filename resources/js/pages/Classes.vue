@@ -55,7 +55,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
         <section class="journey"><h2 class="h4 mb-1">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2>
             <p class="mb-2">{{ me.completed_on ? t(`You graduated on ${date(me.completed_on)}.`, `Ulihitimu ${date(me.completed_on)}.`) : t(`Ten weeks, ten classes. Take at least ${page.data.needed} to graduate.`, `Wiki kumi, madarasa kumi. Hudhuria angalau ${page.data.needed} ili uhitimu.`) }}</p>
             <div class="steps" role="img" :aria-label="t(`${mine} classes confirmed`, `Madarasa ${mine} yamethibitishwa`)"><i v-for="n in 10" :key="n" :class="{ on: page.data.my_weeks.includes(n) }">{{ n }}</i></div>
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2"><b>{{ t(`${mine} of ${page.data.needed} needed`, `${mine} kati ya ${page.data.needed} yanayohitajika`) }}</b><button v-if="me.completed_on" class="btn btn-sm btn-gold" @click="cert = me">{{ t('My certificate', 'Cheti changu') }}</button></div></section>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2"><b>{{ t(`${mine} of ${page.data.needed} needed`, `${mine} kati ya ${page.data.needed} yanayohitajika`) }}</b><button v-if="store.state.my_certificate" class="btn btn-sm btn-gold" @click="cert = store.state.my_certificate">{{ t('My certificate', 'Cheti changu') }}</button></div></section>
 
         <p v-if="page.ready && !page.data.classes.length" class="mb-0">{{ t('No class is open now. You will see it here when the coordinator opens one.', 'Hakuna darasa lililofunguliwa kwa sasa. Utaliona hapa mratibu akilifungua.') }}</p>
 
@@ -67,7 +67,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
                 <template v-if="can.classes"><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="edit(c)">{{ t('Edit class', 'Hariri darasa') }}</button></template>
                 <button v-if="c.can_teach && c.students.length" class="btn btn-sm btn-outline-primary" @click="listing = listing === c.id ? null : c.id">{{ t('Progress', 'Maendeleo') }}</button></div>
 
-            <div v-if="listing === c.id" class="mb-3"><div v-for="s in c.students" :key="s.id" class="list-row"><div><b>{{ s.name }}</b> <span class="small text-secondary">{{ s.weeks.length }} / {{ page.data.needed }}</span><div class="dots"><i v-for="n in 10" :key="n" :class="{ on: s.weeks.includes(n) }">{{ n }}</i></div></div><button v-if="s.completed_on" class="btn btn-sm btn-gold" @click="cert = s">{{ t('Certificate', 'Cheti') }}</button></div></div>
+            <div v-if="listing === c.id" class="mb-3"><div v-for="s in c.students" :key="s.id" class="list-row"><div><b>{{ s.name }}</b> <span class="small text-secondary">{{ s.weeks.length }} / {{ page.data.needed }}</span><div class="dots"><i v-for="n in 10" :key="n" :class="{ on: s.weeks.includes(n) }">{{ n }}</i></div></div><button v-if="s.certificate && can.classes" class="btn btn-sm btn-gold" @click="cert = s.certificate">{{ t('Certificate', 'Cheti') }}</button></div></div>
 
             <article v-for="w in c.weeks" :key="w.week" class="week" :class="{ shut: !w.active, due: w.due && can.classes && c.is_open }">
                 <div class="line"><span class="no" :class="{ on: w.active }">{{ w.week }}</span>
@@ -99,7 +99,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
         <MaterialForm v-if="adding" :uploads="library.data.uploads" :week-id="adding.id" @close="adding = null" @saved="adding = null; page.reload()" />
 
         <AppModal v-if="marking" :title="t(`Who took week ${marking.w.week}?`, `Nani amehudhuria wiki ya ${marking.w.week}?`)" @close="marking = null"><form @submit.prevent="saveMark"><p class="small text-secondary">{{ t('Those who said they took it are ticked for you. Check, then save.', 'Waliosema wamehudhuria wamewekewa alama. Hakiki, kisha hifadhi.') }}</p><div v-for="s in marking.c.students" :key="s.id" class="form-check py-1"><input :id="'m' + s.id" v-model="mark.data.ids" type="checkbox" class="form-check-input" :value="s.id"><label :for="'m' + s.id" class="form-check-label">{{ s.name }} <span v-if="marking.w.claims.includes(s.id) && !s.weeks.includes(marking.w.week)" class="badge b-wait">{{ t('says they took it', 'amesema amehudhuria') }}</span></label></div><p v-if="mark.problem" class="text-danger">{{ mark.problem }}</p><button class="btn btn-primary mt-3" :disabled="mark.sending">{{ t('Confirm', 'Thibitisha') }} ({{ mark.data.ids.length }})</button></form></AppModal>
-        <Certificate v-if="cert" :person="cert" @close="cert = null" />
+        <Certificate v-if="cert" :item="cert" @close="cert = null" />
     </div>
 </template>
 

@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Documents\CertificatePdf;
+use App\Models\AuditEntry;
+use App\Models\Certificate;
+use App\Models\Setting;
+use App\Services\Certificates;
+use App\Services\Mailer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+
+/** Certificates of Safari ya Kugundua Kusudi. They are made by themselves on graduation; administrators send them. */
+class CertificateController extends Controller
+{
+    public function __construct(private Certificates $certificates, private Mailer $mailer) {}
+
+    public function index()
+    {
+        $year = now()->year;
+
+        return [
+            'rows' => Certificate::valid()->with('user:id,email,phone')->latest('awarded_on')->latest('id')->get()->map(fn (Certificate $c) => $c->present() + [
+                'email' => $c->user->email, 'phone' => $c->user->phone, 'emailed' => $c->emailed_at?->toDateString(), 'whatsapp' => $c->whatsapp_at?->toDateString()]),
+            'year' => $year, 'last' => $this->certificates->last($year), 'signed' => CertificatePdf::design() !== file_get_contents(resource_path('certificate/template.jpg')),
+            'mail' => ['ready' => $this->mailer->ready(), 'from' => $this->mailer->setting()['from'], 'name' => $this->mailer->setting()['name']],
+            'sample' => $this->sample(),
+        ];
+    }
+
+    private function sample(): array { return ['name' => 'Neema Mfano', 'number' => Certificates::number(now()->year, 'MFANO'), 'awarded_on' => now()->toDateString()]; }
+
+    /** Corrects the name as printed. */
+    public function update(Request $request, Certificate $certificate)
+    {
+        $certificate->update($request->validate(['name' => 'required|string|max:120']));
+        AuditEntry::record('Changed certificate name', $certificate->number.', '.$certificate->name);
+
+        return $this->done(__('Saved'));
+    }
+
+    public function start(Request $request)
+    {
+        $year = now()->year;
+        $last = $request->validate(['last' => 'required|integer|min:0|max:99999'])['last'];
+        $used = (int) Certificate::where('number', 'like', "KDTC/$year/%")->get('number')->max(fn ($c) => (int) substr($c->number, strrpos($c->number, '/') + 1));
+        if ($last < $used) {
+            $this->refuse('last', __('Number :n was already given. Write that or a higher one.', ['n' => $used]));
+        }
+        $this->certificates->startAfter($year, $last);
+        AuditEntry::record('Set certificate numbers', "$year: $last");
+
+        return $this->done(__('Saved'));
+    }
+
+    public function mail(Request $request)
+    {
+        $data = $request->validate(['key' => 'nullable|string|max:300', 'from' => 'required|email|max:190', 'name' => 'required|string|max:80']);
+        $old = $this->mailer->setting()['key'];
+        if (! $old && blank($data['key'] ?? null)) {
+            $this->refuse('key', __('Paste the API key.'));
+        }
+        Setting::updateOrCreate(['key' => 'mail'], ['value' => ['key' => filled($data['key'] ?? null) ? Crypt::encryptString(trim($data['key'])) : $old, 'from' => $data['from'], 'name' => $data['name']]]);
+        AuditEntry::record('Set up email', $data['from']);
+
+        return $this->done(__('Saved'));
+    }
+
+    public function email(Request $request, CertificatePdf $pdf, Certificate $certificate)
+    {
+        abort_if($certificate->revoked_at, 409, __('This certificate is not valid now.'));
+        abort_unless($this->mailer->ready(), 409, __('Set up the email service first.'));
+        abort_unless($certificate->user->email, 409, __('This member has no email.'));
+        $problem = $this->mailer->send($certificate->user->email, $certificate->name, 'Cheti chako cha KDTC / Your KDTC certificate', view('emails.certificate', ['name' => $certificate->name, 'number' => $certificate->number, 'link' => $certificate->link()])->render(),
+            $pdf->make($certificate->name, $certificate->number, $certificate->awarded_on), $certificate->fileName());
+        abort_if($problem !== null, 502, (string) $problem);
+        $certificate->update(['emailed_at' => now()]);
+        AuditEntry::record('Emailed certificate', $certificate->number.', '.$certificate->name);
+
+        return ['message' => __('Sent to :to', ['to' => $certificate->user->email])];
+    }
+
+    /** Sends the example to the administrator's own address, to see that email works. */
+    public function test(Request $request, CertificatePdf $pdf)
+    {
+        abort_unless($this->mailer->ready(), 409, __('Set up the email service first.'));
+        $to = $request->user()->email;
+        abort_unless($to, 409, __('Add your own email in My profile first.'));
+        $x = $this->sample();
+        $problem = $this->mailer->send($to, $request->user()->name, 'Mfano wa cheti cha KDTC', view('emails.certificate', ['name' => $x['name'], 'number' => $x['number'], 'link' => null])->render(), $pdf->make($x['name'], $x['number'], $x['awarded_on'], true), 'KDTC-cheti-mfano.pdf');
+        abort_if($problem !== null, 502, (string) $problem);
+
+        return ['message' => __('Sent to :to', ['to' => $to])];
+    }
+
+    /** WhatsApp opens on the administrator's phone; here we only remember that it was used. */
+    public function whatsapp(Certificate $certificate)
+    {
+        $certificate->update(['whatsapp_at' => now()]);
+
+        return ['saved' => true];
+    }
+
+    // ---------- Files ----------
+
+    public function file(Request $request, CertificatePdf $pdf, Certificate $certificate)
+    {
+        $me = $request->user();
+        abort_unless($certificate->revoked_at === null && ($me->id === $certificate->user_id || $me->managesClasses()), 404);
+
+        return $this->pdf($pdf->make($certificate->name, $certificate->number, $certificate->awarded_on), $certificate->fileName());
+    }
+
+    public function sampleFile(CertificatePdf $pdf)
+    {
+        $x = $this->sample();
+
+        return $this->pdf($pdf->make($x['name'], $x['number'], $x['awarded_on'], true), 'KDTC-cheti-mfano.pdf');
+    }
+
+    /** The empty design for the preview on the screen. It carries signatures, so only those who may see a certificate get it. */
+    public function design(Request $request)
+    {
+        $me = $request->user();
+        abort_unless($me->managesClasses() || Certificate::valid()->where('user_id', $me->id)->exists(), 404);
+
+        return response(CertificatePdf::design(), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+    }
+
+    /** The address sent by email and WhatsApp. It also shows anyone who holds the link that the certificate is real. */
+    public function show(string $token)
+    {
+        $certificate = Certificate::where('token', $token)->firstOrFail();
+
+        return response()->view('certificate', ['c' => $certificate])->header('X-Robots-Tag', 'noindex')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function shared(CertificatePdf $pdf, string $token)
+    {
+        $certificate = Certificate::valid()->where('token', $token)->firstOrFail();
+
+        return $this->pdf($pdf->make($certificate->name, $certificate->number, $certificate->awarded_on), $certificate->fileName())->header('X-Robots-Tag', 'noindex');
+    }
+
+    private function pdf(string $file, string $name)
+    {
+        return response($file, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => "inline; filename=\"$name\"", 'Cache-Control' => 'private, no-store']);
+    }
+}

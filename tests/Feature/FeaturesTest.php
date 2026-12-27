@@ -327,4 +327,52 @@ class FeaturesTest extends TestCase
         $this->getJson('/api/attendance')->assertJsonCount(0, 'waiting');
         $this->getJson('/api/state')->assertJsonPath('state.counts.attendance', 0);
     }
+
+    public function test_graduates_get_a_numbered_certificate_that_can_be_sent(): void
+    {
+        [$admin, $asha, $juma] = [$this->person('admin', ['email' => 'me@kdtc.test']), $this->person('member', ['name' => 'Asha O\'Neil (Jr)', 'email' => 'asha@kdtc.test']), $this->person('member', ['name' => 'Juma'])];
+        $year = now()->year;
+        $this->actingAs($admin)->putJson('/api/certificates/start', ['last' => 14])->assertOk();
+        $asha->setWeeks(7);
+        $juma->setWeeks(10);
+        $rows = $this->getJson('/api/certificates')->assertJsonCount(2, 'rows')->assertJsonPath('last', 16)->assertJsonPath('mail.ready', false)->json('rows');
+        $this->assertSame(["KDTC/$year/PDJ/016", "KDTC/$year/PDJ/015"], array_column($rows, 'number'));
+        $this->putJson('/api/certificates/start', ['last' => 10])->assertJsonValidationErrors('last');
+        $id = $rows[1]['id'];
+
+        // email
+        \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::sequence()->push(['messageId' => 'x'], 201)->push(['message' => 'sender not valid'], 400)]);
+        $this->postJson("/api/certificates/$id/email")->assertStatus(409);
+        $this->putJson('/api/certificates/mail', ['from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertJsonValidationErrors('key');
+        $this->putJson('/api/certificates/mail', ['key' => 'secret-key', 'from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertOk();
+        $this->assertStringNotContainsString('secret-key', $this->getJson('/api/certificates')->getContent().\App\Models\Setting::find('mail')->getRawOriginal('value'));
+        $this->postJson("/api/certificates/$id/email")->assertOk();
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->header('api-key')[0] === 'secret-key' && $r['to'][0]['email'] === 'asha@kdtc.test' && str_starts_with(base64_decode($r['attachment'][0]['content']), '%PDF'));
+        $this->assertNotNull(\App\Models\Certificate::find($id)->emailed_at);
+        $this->postJson('/api/certificates/test')->assertStatus(502);
+        $this->postJson("/api/certificates/{$rows[0]['id']}/email")->assertStatus(409);   // no address
+        $this->postJson("/api/certificates/{$rows[0]['id']}/whatsapp")->assertOk();
+
+        // files: the member, the coordinator, and whoever holds the link
+        $this->get("/export/certificate/$id")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get('/export/certificate-sample')->assertOk();
+        $this->actingAs($juma)->get("/export/certificate/$id")->assertNotFound();
+        $this->get('/export/certificate-sample')->assertForbidden();
+        $this->getJson('/api/certificates')->assertForbidden();
+        $this->getJson('/api/state')->assertJsonPath('state.my_certificate.number', "KDTC/$year/PDJ/016");
+        $this->get('/files/certificate-design')->assertOk();
+        $this->actingAs($this->person())->get('/files/certificate-design')->assertNotFound();
+        auth()->logout();
+        $link = parse_url($rows[1]['link'], PHP_URL_PATH);
+        $this->get($link)->assertOk()->assertSee("KDTC/$year/PDJ/015")->assertSee('Asha');
+        $this->get("$link/pdf")->assertOk();
+        $this->get('/cheti/'.str_repeat('a', 40))->assertNotFound();
+
+        // a correction takes it back and keeps its number
+        $asha->fresh()->setWeeks(3);
+        $this->get("$link/pdf")->assertNotFound();
+        $asha->fresh()->setWeeks(8);
+        $this->assertSame("KDTC/$year/PDJ/015", $asha->fresh()->certificate->number);
+        $this->assertSame(16, app(\App\Services\Certificates::class)->last($year));
+    }
 }

@@ -57,6 +57,7 @@ class StateBuilder
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en', 'kind']),
             'funds' => $this->funds($user),
             'my_contributions' => $user->contributions()->orderByDesc('paid_on')->orderByDesc('id')->get()->map(fn ($c) => $this->contribution($c, $user)),
+            'my_certificate' => $user->certificate?->present(),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),
             'testimonies' => $this->testimonies($user),

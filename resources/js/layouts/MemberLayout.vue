@@ -19,6 +19,7 @@ const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
     can.value.attendance && { to: 'attendance', label: t('Attendance', 'Mahudhurio'), n: store.state.counts?.attendance },
     can.value.members && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
+    can.value.admin && { to: 'certificates', label: t('Certificates', 'Vyeti') },
     can.value.admin && { to: 'leadership', label: t('Leadership and permissions', 'Uongozi na ruhusa') },
     can.value.admin && { to: 'growth-analysis', label: t('Growth analysis', 'Uchambuzi wa ukuaji') },
     can.value.giftings && { to: 'giftings', label: t('Members’ giftings', 'Vipawa vya wanachama') },

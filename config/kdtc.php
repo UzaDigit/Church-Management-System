@@ -30,6 +30,9 @@ return [
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'epub' => 'application/epub+zip', 'txt' => 'text/plain']],
     ],
 
+    // Opens resources/certificate/template.signed, the certificate design with the signatures. Keep it out of the code.
+    'certificate_key' => env('CERTIFICATE_KEY'),
+
     // Classes a member must take, of the ten, to graduate from Safari ya Kugundua Kusudi.
     'graduate_weeks' => 7,
 
