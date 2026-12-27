@@ -1,56 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
-import { api, can, usePage } from '../store';
-import { date, locale, t, today } from '../i18n';
-import { printAs } from '../period';
-import AnalyticsSection from '../components/AnalyticsSection.vue';
-/** Advanced analytics. App\Services\Analytics gives one section at a time, always with the same length of time before it. */
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const now = new Date(); const back = (n) => iso(new Date(now.getFullYear(), now.getMonth() - n, 1));
-const presets = computed(() => [[t('3 months', 'Miezi 3'), back(2)], [t('6 months', 'Miezi 6'), back(5)], [t('12 months', 'Miezi 12'), back(11)], [t('This year', 'Mwaka huu'), `${now.getFullYear()}-01-01`]]);
-const from = ref(back(5)); const to = ref(today()); const tab = ref(can.value.analytics[0]);
-const page = usePage(() => `analytics/${tab.value}?from=${from.value}&to=${to.value}`, null);
-let wait; watch([tab, from, to], ([k], [was]) => { if (k !== was) page.data = null; clearTimeout(wait); wait = setTimeout(page.reload, k !== was ? 0 : 300); });
-const TABS = computed(() => [['mine', can.value.analytics.length > 1 ? t('My own', 'Zangu binafsi') : t('My analytics', 'Takwimu zangu')], ['team', t('My team', 'Timu yangu')], ['overview', t('Overview', 'Picha kamili')], ['members', t('Members', 'Wanachama')], ['engagement', t('Engagement', 'Ushiriki')], ['discipleship', t('Discipleship', 'Uanafunzi')], ['finance', t('Finance', 'Fedha')], ['departments', t('Departments', 'Idara')], ['partners', t('Partners', 'Washirika')], ['community', t('Care and testimonies', 'Huduma na shuhuda')]].filter(([k]) => can.value.analytics.includes(k)).sort((a, b) => can.value.analytics.indexOf(a[0]) - can.value.analytics.indexOf(b[0])));
-const d = computed(() => page.data);
-// Downloading: all sections or some, as PDF (the browser's own print window), Word or Excel.
-const saving = ref(false); const chosen = ref([]); const busy = ref(false); const problem = ref(''); const every = ref(null);
-const start = () => { chosen.value = TABS.value.map((x) => x[0]); problem.value = ''; saving.value = true; };
-const file = (kind) => `/export/analytics.${kind}?from=${from.value}&to=${to.value}&sections=${chosen.value.join(',')}&lang=${locale.lang}`;
-const pdf = async () => {
-    busy.value = true; problem.value = '';
-    try {
-        const keys = TABS.value.filter((x) => chosen.value.includes(x[0]));
-        const got = await Promise.all(keys.map(([k]) => api('GET', `analytics/${k}?from=${from.value}&to=${to.value}`)));
-        every.value = keys.map(([key, title], i) => ({ key, title, data: got[i] })); saving.value = false;
-        await nextTick(); await new Promise((done) => { setTimeout(done, 700); });   // the charts take their width, the window closes
-        printAs(`KDTC ${t('analytics', 'uchambuzi')} ${from.value} ${to.value}`);
-    } catch (e) { problem.value = e.message; } finally { busy.value = false; }
-};
-// Phones may still be reading the page after print() returns, so it stays until something else is chosen.
-watch([tab, from, to], () => { every.value = null; });
+import AnalyticsPanel from '../components/AnalyticsPanel.vue';
 </script>
 
-<template>
-    <div class="d-grid gap-4" :class="{ all: every }">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><div><h1 class="mb-1">{{ TABS.length > 1 ? t('Advanced analytics', 'Uchambuzi wa kina') : t('My analytics', 'Takwimu zangu') }}</h1><p v-if="d" class="mb-0 text-secondary">{{ date(d.from) }} – {{ date(d.to) }}. {{ t('Compared with ', 'Inalinganishwa na ') }}{{ date(d.before[0]) }} – {{ date(d.before[1]) }}.</p></div><div class="d-print-none align-self-start"><button class="btn btn-primary" @click="start">{{ t('Download', 'Pakua') }}</button></div></div>
-        <div class="d-print-none d-grid gap-3"><div class="d-flex flex-wrap gap-2 align-items-center"><button v-for="[name, start] in presets" :key="name" class="btn btn-sm" :class="from === start && to === today() ? 'btn-dark' : 'btn-outline-primary'" @click="from = start; to = today()">{{ name }}</button><input v-model="from" type="date" class="form-control form-control-sm w-auto" :max="to" :aria-label="t('From', 'Kuanzia')"><input v-model="to" type="date" class="form-control form-control-sm w-auto" :min="from" :aria-label="t('To', 'Hadi')"></div>
-            <div v-if="TABS.length > 1" class="tabs" role="tablist"><button v-for="[k, name] in TABS" :key="k" role="tab" :aria-selected="tab === k" :class="{ on: tab === k }" @click="tab = k">{{ name }}</button></div></div>
-        <h2 class="d-none d-print-block mb-0">{{ TABS.find((x) => x[0] === tab)[1] }}</h2>
-        <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p><p v-else-if="!d" class="text-secondary mb-0">{{ t('Working out the figures…', 'Inahesabu takwimu…') }}</p>
-
-        <AnalyticsSection v-if="d" class="d-one" :data="d" />
-        <!-- For "all in one PDF": measured at the width of the paper, seen only on it. -->
-        <div v-if="every" class="paper" aria-hidden="true"><h1>{{ t('Analytical report', 'Ripoti ya uchambuzi') }}</h1><p>{{ date(every[0].data.from) }} – {{ date(every[0].data.to) }}</p><section v-for="x in every" :key="x.key"><h2>{{ x.title }}</h2><AnalyticsSection :data="x.data" /></section></div>
-
-        <AppModal v-if="saving" :title="t('Download the analytics', 'Pakua uchambuzi')" @close="saving = false"><div class="d-grid gap-4"><fieldset v-if="TABS.length > 1"><legend class="form-label fs-6">{{ t('What to include', 'Nini kiwepo') }}</legend><div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm" :class="chosen.length === TABS.length ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = TABS.map((x) => x[0])">{{ t('All sections', 'Sehemu zote') }}</button><button type="button" class="btn btn-sm" :class="chosen.length === 1 && chosen[0] === tab ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = [tab]">{{ t('Only this one', 'Hii tu') }}</button></div><div v-for="[k, name] in TABS" :key="k" class="form-check"><input :id="'an-' + k" v-model="chosen" type="checkbox" class="form-check-input" :value="k"><label class="form-check-label" :for="'an-' + k">{{ name }}</label></div></fieldset>
-            <p class="mb-0 text-secondary">{{ date(from) }} – {{ date(to) }}. {{ t('PDF has the charts. Excel is for working with the figures.', 'PDF ina chati. Excel ni ya kufanyia kazi takwimu.') }}</p><p v-if="problem" class="text-danger mb-0">{{ problem }}</p>
-            <div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length || busy" @click="pdf">{{ busy ? t('Preparing…', 'Inaandaa…') : t('PDF, with charts', 'PDF, yenye chati') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
-    </div>
-</template>
-
-<style scoped>
-.tabs { display: flex; gap: .2rem; overflow-x: auto; border-bottom: 2px solid var(--bs-border-color); scrollbar-width: none; } .tabs button { flex: none; min-height: 46px; padding: .4rem .9rem; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; font-weight: 700; color: var(--t-dim); } .tabs .on { color: var(--t-deep); border-color: var(--k-gold); }
-.paper { position: absolute; left: -10000px; top: 0; width: 680px; visibility: hidden; }
-@media print { .all > *:not(.paper) { display: none !important; } .paper { position: static; visibility: visible; } .paper > section + section { break-before: page; } .paper h2 { margin: 0 0 1rem; } }
-</style>
+<template><AnalyticsPanel /></template>
