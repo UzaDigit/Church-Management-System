@@ -77,7 +77,7 @@ class PartnerController extends Controller
             $row = PartnerApplication::lockForUpdate()->findOrFail($partner->id);
             abort_unless($row->status === 'pending', 409, __('Already handled.'));
             $centre = Centre::create(['name' => $data['centre'], 'church' => $row->church, 'region' => $row->region, 'contact' => mb_strimwidth($row->contact_name.', '.$row->contact_phone, 0, 160), 'is_open' => $data['is_open'],
-                'on_public_page' => $data['show'] ?? false, 'logo' => $row->logo, 'logo_version' => $row->logo ? now()->getTimestampMs() : null, 'place' => mb_strimwidth($row->district.', '.$row->region, 0, 160), 'partner_since' => now()->toDateString(), 'church_members' => $row->members, 'website' => $row->website]);
+                'on_public_page' => $data['show'] ?? false, 'logo' => $row->logo, 'logo_version' => $row->logo ? now()->getTimestampMs() : null, 'place' => mb_strimwidth(implode(', ', array_unique([$row->district, $row->region])), 0, 160), 'kind' => $row->kind, 'umbrella' => $row->umbrella, 'umbrella_name' => $row->umbrella_name, 'partner_since' => now()->toDateString(), 'church_members' => $row->members, 'website' => $row->website]);
             $row->update(['status' => 'approved', 'note' => $data['note'] ?? null, 'centre_id' => $centre->id, 'decided_by' => $request->user()->id, 'decided_at' => now()]);
         });
         AuditEntry::record('Approved partner church', $partner->church);

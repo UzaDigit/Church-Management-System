@@ -13,5 +13,5 @@ return [
     'attended' => ['sw' => 'Mahudhurio ya vipindi na matukio', 'en' => 'Attendances at sessions and events', 'before' => true],
     'library' => ['sw' => 'Mafundisho kwenye Maktaba', 'en' => 'Teachings in the library', 'before' => false],
     'programmes' => ['sw' => 'Programu maalum zijazo', 'en' => 'Special programmes ahead', 'before' => false],
-    'centres' => ['sw' => 'Makanisa washirika', 'en' => 'Partner churches', 'before' => false],
+    'centres' => ['sw' => 'Makanisa na taasisi washirika', 'en' => 'Partner churches and organisations', 'before' => false],
 ];

@@ -695,7 +695,7 @@ class FeaturesTest extends TestCase
         \App\Models\StudyClass::create(['name' => 'D', 'centre_id' => $centre->id, 'starts_on' => '2026-10-01', 'is_open' => true])->students()->attach([$a->id, $b->id]);
         $got = $this->getJson('/api/public/partners')->assertOk()->assertJsonPath('partners.0.trained', 2)->assertJsonPath('partners.0.graduated', 1)->assertJsonPath('partners.0.classes', 1)->assertJsonPath('partners.0.place', 'Chunya, Mbeya')->assertJsonMissingPath('partners.0.contact')->json('partners.0');
         $this->get($got['logo'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
-        $edit = ['church' => 'Kanisa la Neema', 'trained_before' => 10, 'graduated_before' => 4, 'on_public_page' => true, 'quote_sw' => 'Asante'];
+        $edit = ['church' => 'Kanisa la Neema', 'trained_before' => 10, 'graduated_before' => 4, 'on_public_page' => true, 'quote_sw' => 'Asante', 'kind' => 'organisation', 'umbrella' => 'cct'];
         $this->putJson("/api/partners/profiles/{$centre->id}", $edit)->assertJsonValidationErrors('quote_by');
         $this->putJson("/api/partners/profiles/{$centre->id}", ['quote_by' => 'Mch. Juma'] + $edit)->assertOk();
         $this->getJson('/api/public/partners')->assertJsonPath('total.trained', 12)->assertJsonPath('total.graduated', 5);
