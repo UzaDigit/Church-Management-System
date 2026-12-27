@@ -81,6 +81,8 @@ Route::prefix('api')->group(function () {
         Route::post('prayers/{prayer}/answered', [PrayerController::class, 'answered']);
         Route::delete('prayers/{prayer}', [PrayerController::class, 'destroy']);
 
+        Route::get('my-public-profile', [LeaderController::class, 'mine']);
+        Route::put('my-public-profile', [LeaderController::class, 'saveMine']);
         Route::post('photo', [PhotoController::class, 'store'])->middleware('throttle:20,10');
         Route::delete('photo', [PhotoController::class, 'destroy']);
         Route::post('notices/read', [SetupController::class, 'readNotices']);
@@ -221,6 +223,7 @@ Route::prefix('api')->group(function () {
             Route::get('settings/leaders', [LeaderController::class, 'all']);
             Route::post('settings/leaders', [LeaderController::class, 'store']);
             Route::put('settings/leaders/{leader}', [LeaderController::class, 'update']);
+            Route::post('settings/leaders/{leader}/remind', [LeaderController::class, 'remind']);
             Route::post('settings/leaders/{leader}/up', [LeaderController::class, 'up']);
             Route::delete('settings/leaders/{leader}', [LeaderController::class, 'destroy']);
             Route::put('settings/info', [InfoController::class, 'save']);

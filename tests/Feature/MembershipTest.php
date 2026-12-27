@@ -210,7 +210,7 @@ class MembershipTest extends TestCase
         $this->putJson("/api/members/{$admin->id}/leadership", $form)->assertJsonValidationErrors('leadership_id');
         $this->putJson("/api/members/{$asha->id}/leadership", $form)->assertOk();
         $this->deleteJson("/api/leadership/$id")->assertStatus(409);
-        $this->assertDatabaseHas('notices', ['user_id' => $asha->id, 'text_sw' => 'Umeteuliwa kuwa: Katibu']);
+        $this->assertDatabaseHas('notices', ['user_id' => $asha->id, 'text_sw' => 'Umeteuliwa kuwa: Katibu. Jaza wasifu wako wa umma.']);
 
         $asha = $asha->fresh();
         $me = $this->actingAs($asha)->getJson('/api/state')->assertJsonPath('state.me.title_sw', 'Katibu')->assertJsonPath('state.me.can.members', true)->assertJsonPath('state.me.can.admin', false)

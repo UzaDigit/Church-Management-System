@@ -16,6 +16,7 @@ return [
         'password' => ['in' => 'security', 'sw' => 'Nenosiri limebadilishwa', 'en' => 'Password changed or reset', 'to' => $all, 'email' => $all],
         'leadership' => ['in' => 'security', 'sw' => 'Uteuzi wa kiongozi au ruhusa kubadilika', 'en' => 'A leader appointed, or permissions changed', 'to' => $all, 'email' => $all],
 
+        'leader_page' => ['in' => 'people', 'sw' => 'Wasifu wa umma wa kiongozi', 'en' => 'Public profile of a leader', 'to' => $office, 'email' => []],
         'contribution_new' => ['in' => 'money', 'sw' => 'Mchango mpya', 'en' => 'New contribution', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_answer' => ['in' => 'money', 'sw' => 'Risiti: mchango umethibitishwa, umekataliwa au umefutwa', 'en' => 'Receipt: contribution confirmed, declined or voided', 'to' => $all, 'email' => $all],
         'expense_new' => ['in' => 'money', 'sw' => 'Matumizi yanasubiri idhini', 'en' => 'Expense waiting for approval', 'to' => $office, 'email' => $office],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
+use App\Models\Leader;
 use App\Models\Leadership;
 use App\Models\Notice;
 use App\Models\User;
@@ -53,7 +54,8 @@ class LeadershipController extends Controller
             return;
         }
         if ($new) {
-            Notice::send($member->id, 'You have been appointed: '.$new->name_en, 'Umeteuliwa kuwa: '.$new->name_sw, 'home', 'leadership');
+            Leader::of($member, $new);
+            Notice::send($member->id, 'You have been appointed: '.$new->name_en.'. Fill in your public profile.', 'Umeteuliwa kuwa: '.$new->name_sw.'. Jaza wasifu wako wa umma.', 'profile', 'leadership');
         }
         Notice::send(array_diff(User::office(null), [$member->id]), $member->name.($new ? ' was appointed: '.$new->name_en : ' is no longer a leader'), $member->name.($new ? ' ameteuliwa kuwa: '.$new->name_sw : ' si kiongozi tena'), 'leadership', 'leadership');
     }

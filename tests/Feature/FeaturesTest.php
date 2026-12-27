@@ -672,8 +672,9 @@ class FeaturesTest extends TestCase
         $neema = \App\Models\Leader::where('name', 'Mch. Neema')->first();
         $this->assertSame('Mratibu', $neema->role_en);
         $this->postJson("/api/settings/leaders/{$neema->id}/up")->assertOk();
-        $list = $this->getJson('/api/public/leaders')->assertJsonPath('leaders.0.name', 'Mch. Neema')->assertJsonMissingPath('leaders.0.photo_version')->json('leaders');
-        $this->get($list[0]['photo'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->deleteJson('/api/settings/leaders/'.\App\Models\Leader::where('is_head', true)->value('id'))->assertForbidden();
+        $list = $this->getJson('/api/public/leaders')->assertJsonPath('leaders.0.is_head', true)->assertJsonPath('leaders.1.name', 'Mch. Neema')->assertJsonMissingPath('leaders.1.photo_version')->json('leaders');
+        $this->get($list[1]['photo'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->putJson("/api/settings/leaders/{$neema->id}", ['shown' => false] + $new)->assertOk();
         $this->assertNotNull($neema->fresh()->photo_version);
         auth()->logout();
@@ -703,5 +704,27 @@ class FeaturesTest extends TestCase
         $this->getJson('/api/public/partners')->assertJsonCount(0, 'partners');
         $this->get($got['logo'])->assertNotFound();
         $this->actingAs($this->person())->getJson('/api/partners/profiles')->assertForbidden();
+    }
+
+    public function test_an_appointed_leader_fills_in_their_own_public_profile(): void
+    {
+        $asha = $this->person();
+        $admin = $this->person('admin');
+        $treasurer = \App\Models\Leadership::where('key', 'treasurer')->first();
+        $this->actingAs($asha)->getJson('/api/my-public-profile')->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => $treasurer->id, 'position' => 'member'])->assertOk();
+        $row = \App\Models\Leader::where('user_id', $asha->id)->first();
+        $this->assertSame($treasurer->name_sw, $row->role_sw);
+        $names = fn () => collect($this->getJson('/api/public/leaders')->json('leaders'))->pluck('name');
+        $this->assertNotContains($row->name, $names());
+        $this->putJson("/api/settings/leaders/{$row->id}", ['name' => $row->name, 'role_sw' => 'Mhazini', 'shown' => false])->assertOk();
+        $this->assertTrue($row->fresh()->shown);
+        $this->postJson("/api/settings/leaders/{$row->id}/remind")->assertOk();
+        $this->actingAs($asha->fresh())->putJson('/api/my-public-profile', ['name' => 'Dada Asha', 'bio_sw' => 'Anahudumu.', 'agreed' => true, 'role_sw' => 'Askofu'])->assertOk();
+        $this->assertSame('Mhazini', $row->fresh()->role_sw);
+        $this->assertContains('Dada Asha', $names());
+        $this->assertSame(1, Notice::where('user_id', $admin->id)->where('page', 'site')->count());
+        $this->actingAs($admin)->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => null, 'position' => 'member'])->assertOk();
+        $this->assertNotContains('Dada Asha', $names());
     }
 }

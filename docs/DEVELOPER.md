@@ -72,7 +72,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Required fields: `app.css` draws the red star from the field's own `required`; put the label directly before the field.
 - Public page shortcuts: `SiteNav.vue` lists section ids; one that is not on the page is hidden.
 - About page `/about`: `config/info.php` or the `info` setting (`InfoController`, `InfoSettings.vue`); founder photo in the `founder_photo` setting.
-- Leaders on the public page: `leaders` table, `LeaderController`, `LeaderSettings.vue`, `PublicLeaders.vue`. They are not system users or permissions.
+- Leaders on the public page: `leaders` table, `LeaderController`, `LeaderSettings.vue`, `PublicLeaders.vue`. Appointing someone makes their row (`Leader::of`), and they fill it in on the profile page (`MyPublicProfile.vue`). Public = `agreed` (the leader) and `shown` (the administrator) and still a leader.
 - Partner churches on the public page: columns of `centres`, `PartnerPageController`, `PublicPartners.vue`, `PartnerProfiles.vue`. Shown only when `on_public_page` is true.
 - Places: `public/places/<region>.json` holds district, ward and street (see its README.txt). `PlaceFields.vue` lets someone write a name that is missing, so the server checks only that the fields are filled.
 - Registration has three steps: account, about you, and salvation (the meaning first, then the question). The salvation answer has its own rules in `AuthController` and only the member gives it.
