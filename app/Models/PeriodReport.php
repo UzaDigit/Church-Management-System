@@ -13,6 +13,9 @@ class PeriodReport extends Model
         return ['texts' => 'array', 'figures' => 'array'];
     }
 
+    /** Its name in lists: "Q4 2026", or only the year. */
+    public function getLabelAttribute(): string { return $this->type === 'quarter' ? (app()->isLocale('sw') ? "Robo ya {$this->number}, {$this->year}" : "Q{$this->number} {$this->year}") : (string) $this->year; }
+
     public function signatures() { return $this->hasMany(ReportSignature::class)->orderBy('place'); }
 
     /** Completed, and everyone who must sign has signed. Only then may it be shared. */

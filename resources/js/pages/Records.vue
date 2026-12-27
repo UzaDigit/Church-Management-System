@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { api, ask, store, usePage } from '../store';
 import { date, t, tr } from '../i18n';
 import { STATUS } from '../labels';
+import SearchPick from '../components/SearchPick.vue';
 /** Every kind of record in one place: correct it, suspend it, delete it, or put back what was deleted. */
 const route = useRoute();
 const tab = ref('rows'); const type = ref(route.query.type ?? 'users'); const q = ref(route.query.q ?? ''); const sheet = ref(1);
@@ -42,9 +43,9 @@ const TABS = computed(() => [['rows', t('Records', 'Rekodi')], ['bin', t('Bin', 
     <div class="d-grid gap-4"><div><h1 class="mb-1">{{ t('All records', 'Rekodi zote') }}</h1><p class="mb-0">{{ t('Correct, suspend or delete any record. What you delete can be put back within 30 days.', 'Hariri, simamisha au futa rekodi yoyote. Utakachofuta unaweza kukirudisha ndani ya siku 30.') }}</p></div>
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in TABS" :key="k" class="btn" :class="tab === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="tab === k" @click="tab = k">{{ l }}</button></div>
 
-        <template v-if="tab === 'rows'"><div class="row g-3"><div class="col-sm-6"><label class="form-label" for="rc-t">{{ t('Kind of record', 'Aina ya rekodi') }}</label><select id="rc-t" v-model="type" class="form-select"><option v-for="x in all.data.types" :key="x.key" :value="x.key">{{ t(x.en, x.sw) }} ({{ x.count }})</option></select></div><div class="col-sm-6"><label class="form-label" for="rc-q">{{ t('Search', 'Tafuta') }}</label><input id="rc-q" v-model="q" type="search" class="form-control" maxlength="100"></div></div>
+        <template v-if="tab === 'rows'"><div class="kind-of"><label class="form-label" for="rc-t">{{ t('Kind of record', 'Aina ya rekodi') }}</label><SearchPick id="rc-t" v-model="type" :options="all.data.types.map((x) => ({ value: x.key, label: t(x.en, x.sw), note: x.count }))" :find="t('Search for a kind of record', 'Tafuta aina ya rekodi')" /></div>
             <p v-if="page.problem || all.problem" class="text-danger mb-0">{{ page.problem || all.problem }}</p>
-            <div v-if="kind" class="card"><div class="card-body"><p class="text-secondary mb-2">{{ t(`${page.data.total} records`, `Rekodi ${page.data.total}`) }}</p>
+            <div v-if="kind" class="card"><div class="card-body"><div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><span class="text-secondary">{{ t(`${page.data.total} records`, `Rekodi ${page.data.total}`) }}</span><input v-if="q || page.data.total > 5" id="rc-q" v-model="q" type="search" class="form-control inside" maxlength="100" :aria-label="t(`Search in ${kind.en}`, `Tafuta kwenye ${kind.sw}`)" :placeholder="t(`Search in ${kind.en}`, `Tafuta kwenye ${kind.sw}`)"></div>
                 <div v-for="r in page.data.rows" :key="r.id" class="record" :class="{ off: r.on === false }"><div><b>{{ r.title }}</b> <span v-if="r.on === false" class="badge b-no">{{ t('Suspended', 'Imesimamishwa') }}</span><div class="small text-secondary">{{ sub(r) }}</div></div><div class="acts"><button v-if="kind.fields.length" class="btn btn-sm btn-outline-primary" @click="start(r, 'edit')">{{ t('Correct', 'Hariri') }}</button><button v-if="r.on !== null" class="btn btn-sm btn-outline-primary" @click="start(r, r.on ? 'off' : 'on')">{{ r.on ? t('Suspend', 'Simamisha') : t('Activate', 'Washa') }}</button><button class="btn btn-sm btn-outline-danger" @click="start(r, 'delete')">{{ t('Delete', 'Futa') }}</button></div></div>
                 <p v-if="page.ready && !page.data.rows.length" class="mb-0">{{ t('Nothing found.', 'Hakuna kilichopatikana.') }}</p>
                 <div v-if="page.data.pages > 1" class="d-flex align-items-center gap-3 mt-3"><button class="btn btn-sm btn-outline-primary" :disabled="sheet < 2" @click="sheet -= 1">{{ t('Before', 'Nyuma') }}</button><span>{{ sheet }} / {{ page.data.pages }}</span><button class="btn btn-sm btn-outline-primary" :disabled="sheet >= page.data.pages" @click="sheet += 1">{{ t('Next', 'Mbele') }}</button></div></div></div></template>
@@ -67,5 +68,6 @@ const TABS = computed(() => [['rows', t('Records', 'Rekodi')], ['bin', t('Bin', 
 </template>
 
 <style scoped>
+.kind-of { max-width: 560px; } .inside { flex: 0 1 340px; }
 .record { display: grid; gap: .6rem; padding: .85rem 0; border-top: 1px solid var(--bs-border-color); overflow-wrap: anywhere; } .acts { display: flex; flex-wrap: wrap; gap: .5rem; } .off b { opacity: .65; } i { font-style: normal; color: var(--bs-secondary-color); } @media (min-width: 768px) { .record { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
 </style>
