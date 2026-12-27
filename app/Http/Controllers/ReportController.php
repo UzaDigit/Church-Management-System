@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\AnalyticsDocument;
 use App\Documents\ReportDocument;
 use App\Models\AuditEntry;
 use App\Models\Budget;
@@ -28,6 +29,25 @@ class ReportController extends Controller
         abort_unless(in_array($section, Analytics::open($request->user()), true), 403);
 
         return $analytics->build($section, $from, $to, $request->user());
+    }
+
+    /** All the sections this person may open, or some of them, in one Word or Excel file. */
+    public function analyticsFile(Request $request, string $format, Analytics $analytics, AnalyticsDocument $document)
+    {
+        [$from, $to] = $this->period($request);
+        $may = Analytics::open($request->user());
+        $asked = array_filter(explode(',', (string) $request->query('sections', '')));
+        abort_if(array_diff($asked, $may), 403);
+        $parts = [];
+        foreach ($asked ? array_values(array_intersect($may, $asked)) : $may as $section) {
+            // Through JSON, so every collection is a plain list.
+            $parts[$section] = json_decode(json_encode($analytics->build($section, $from, $to, $request->user())), true);
+        }
+        $path = tempnam(sys_get_temp_dir(), 'kdtc');
+        $format === 'docx' ? $document->docx($parts, $path) : $document->excel($parts, $path);
+        AuditEntry::record('Downloaded analytics', "{$from->toDateString()} - {$to->toDateString()} (".implode(', ', array_keys($parts)).')');
+
+        return response()->download($path, "KDTC-uchambuzi-{$from->toDateString()}-{$to->toDateString()}.$format", ['Content-Type' => $format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }
 
     public function csv(Request $request, ReportBuilder $report)

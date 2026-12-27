@@ -66,6 +66,7 @@ class Analytics
     public function build(string $section, CarbonImmutable $from, CarbonImmutable $to, User $me): array
     {
         [$this->from, $this->to] = [$from, $to];
+        [$this->steps, $this->stepsBefore, $this->engaged] = [[], [], null];
         $weekly = $from->diffInDays($to) <= 100;
         $count = 0;
         for ($d = $weekly ? $from : $from->startOfMonth(); $d <= $to; $d = $weekly ? $d->addDays(7) : $d->addMonthNoOverflow()) {

@@ -188,6 +188,21 @@ class OrganisationReportTest extends TestCase
         $e = $get('engagement')->json();
         $this->assertSame([2, 3, ['Asha Siri']], [$e['engaged']['total'], $e['visits']['total'], array_column($e['drifting']['people'], 'name')]);
         $this->assertNull($this->actingAs($this->person('treasurer'))->getJson('/api/analytics/engagement?from=2027-01-01&to=2027-04-10')->assertOk()->json('drifting.people'));
+        // all sections in one file
+        foreach (['docx' => 'word/document.xml', 'xlsx' => 'xl/worksheets/sheet1.xml'] as $format => $inside) {
+            foreach (['sw', 'en'] as $lang) {
+                $zip = new \ZipArchive;
+                $zip->open($this->actingAs($admin)->get("/export/analytics.$format?from=2026-11-01&to=2027-04-10&lang=$lang")->assertOk()->baseResponse->getFile()->getPathname());
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    str_ends_with($zip->getNameIndex($i), '.xml') && $this->assertNotFalse(simplexml_load_string($zip->getFromIndex($i)), $zip->getNameIndex($i));
+                }
+                $this->assertNotFalse($zip->getFromName($inside));
+            }
+        }
+        $this->assertSame(count(\App\Services\Analytics::open($admin)), substr_count($zip->getFromName('xl/workbook.xml'), '<sheet '));
+        $this->actingAs($b)->get('/export/analytics.xlsx?from=2027-01-01&to=2027-04-10&sections=finance')->assertForbidden();
+        $zip->open($this->get('/export/analytics.xlsx?from=2027-01-01&to=2027-04-10')->assertOk()->baseResponse->getFile()->getPathname());
+        $this->assertSame(1, substr_count($zip->getFromName('xl/workbook.xml'), '<sheet '));
         // a member: only their own figures; a leader: their team and what they look after
         $q = '?from=2027-01-01&to=2027-04-10';
         foreach (array_diff(\App\Services\Analytics::SECTIONS, ['mine']) as $section) {

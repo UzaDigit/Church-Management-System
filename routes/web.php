@@ -298,6 +298,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:members');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
     Route::get('shared-report/{report}.docx', [ReportShareController::class, 'openWord'])->whereNumber('report');
+    Route::get('analytics.{format}', [ReportController::class, 'analyticsFile'])->whereIn('format', ['docx', 'xlsx'])->middleware('throttle:30,10');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
     Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
