@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { fund, store } from '../store';
+import { act, ask, fund, store } from '../store';
 import { date, money, t, tr } from '../i18n';
 import HelpLine from '../components/HelpLine.vue';
 import ContributionForm from '../components/ContributionForm.vue';
@@ -8,6 +8,7 @@ import Pledges from '../components/Pledges.vue';
 import Receipt from '../components/Receipt.vue';
 const giving = ref(false);
 const receipt = ref(null);
+const withdraw = async (c) => { if (await ask(t(`Remove your waiting contribution of ${money(c.amount)}? It was not counted yet.`, `Uondoe mchango wako wa ${money(c.amount)} unaosubiri? Bado haujahesabiwa.`))) act('POST', `contributions/${c.id}/withdraw`); };
 const rows = computed(() => store.state.my_contributions);
 const confirmed = computed(() => rows.value.filter((c) => c.status === 'confirmed'));
 const byFund = computed(() => store.state.funds.map((f) => ({ f, total: confirmed.value.filter((c) => c.fund_id === f.id).reduce((s, c) => s + c.amount, 0) })).filter((x) => x.total));
@@ -24,7 +25,7 @@ const campaign = computed(() => store.state.funds.find((f) => f.is_campaign));
         </div>
         <Pledges />
         <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('History', 'Historia') }}</h2>
-            <div v-for="c in rows" :key="c.id" class="list-row"><div><b>{{ tr(fund(c.fund_id)) }}</b><span v-if="c.purpose === 'calling'" class="badge b-wait ms-1">{{ t('Calling', 'Kufungua wito') }}</span><div class="small text-secondary">{{ date(c.paid_on) }} · {{ c.method }} {{ c.reference }}</div></div><b class="num">{{ money(c.amount) }}</b><button v-if="c.status === 'confirmed'" class="btn btn-sm btn-outline-primary" @click="receipt = c">{{ t('Receipt', 'Risiti') }}</button><StatusBadge v-else :status="c.status" /></div>
+            <div v-for="c in rows" :key="c.id" class="list-row"><div><b>{{ tr(fund(c.fund_id)) }}</b><span v-if="c.purpose === 'calling'" class="badge b-wait ms-1">{{ t('Calling', 'Kufungua wito') }}</span><div class="small text-secondary">{{ date(c.paid_on) }} · {{ c.method }} {{ c.reference }}</div></div><b class="num">{{ money(c.amount) }}</b><button v-if="c.status === 'confirmed'" class="btn btn-sm btn-outline-primary" @click="receipt = c">{{ t('Receipt', 'Risiti') }}</button><div v-else class="d-flex align-items-center gap-2"><StatusBadge :status="c.status" /><button v-if="c.status === 'pending'" class="btn btn-sm btn-outline-danger" :disabled="store.busy" @click="withdraw(c)">{{ t('Remove', 'Ondoa') }}</button></div></div>
             <p v-if="!rows.length" class="text-secondary mb-0">{{ t('You have not contributed yet.', 'Bado hujachangia.') }}</p></div></div>
         <ContributionForm v-if="giving" @close="giving = false" /><Receipt v-if="receipt" :row="receipt" @close="receipt = null" />
     </div>

@@ -88,6 +88,16 @@ class ContributionController extends Controller
         return $this->done(__('Declined'));
     }
 
+    /** Someone takes back their own contribution while it still waits. No money was counted yet, so only the history keeps it. */
+    public function withdraw(Request $request, Contribution $contribution)
+    {
+        abort_unless($contribution->user_id === $request->user()->id, 403);
+        abort_unless(Contribution::whereKey($contribution->id)->where('status', 'pending')->delete(), 409, __('Already handled.'));
+        AuditEntry::record('Withdrew own waiting contribution', trim('TZS '.number_format($contribution->amount).', '.$contribution->method.' '.$contribution->reference));
+
+        return $this->done(__('Removed'));
+    }
+
     /** Never deleted: a mistake is voided and stays on record. */
     public function void(Contribution $contribution)
     {

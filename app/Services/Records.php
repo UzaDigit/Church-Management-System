@@ -42,10 +42,11 @@ class Records
 
     public function title(string $type, Model $row, ?string $from = null): string
     {
+        $else = $from ? null : config("records.$type.else");
         $from ??= config("records.$type.title");
         [$relation, $column] = str_contains($from, ':') ? explode(':', $from) : [null, $from];
 
-        return (string) ($relation ? $row->$relation?->$column : $row->$column) ?: "#{$row->id}";
+        return (string) ($relation ? $row->$relation?->$column : $row->$column) ?: (($else ? (string) $row->$else : '') ?: "#{$row->id}");
     }
 
     public function change(string $type, Model $row, array $values, ?string $reason): void
@@ -88,7 +89,8 @@ class Records
     public function delete(string $type, Model $row, ?string $reason): void
     {
         $type === 'users' && $this->guardUser($row);
-        $title = $this->title($type, $row);
+        // Two gifts of one person look the same by name alone.
+        $title = $this->title($type, $row).(config("records.$type.money") && $row->amount ? ', TZS '.number_format($row->amount) : '').($row->receipt_no ? ", {$row->receipt_no}" : '');
         DB::transaction(function () use ($type, $row, $reason, $title) {
             $table = $row->getTable();
             $data = ['rows' => [[$table, (array) DB::table($table)->where('id', $row->id)->lockForUpdate()->first()]], 'links' => []];

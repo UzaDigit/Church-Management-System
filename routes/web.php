@@ -70,6 +70,7 @@ Route::prefix('api')->group(function () {
         Route::delete('account', [AuthController::class, 'destroy'])->middleware('throttle:10,15');
 
         Route::post('contributions', [ContributionController::class, 'store']);
+        Route::post('contributions/{contribution}/withdraw', [ContributionController::class, 'withdraw']);
         Route::post('activities/{activity}/going', [ActivityController::class, 'going']);
         Route::post('activities/{activity}/attendance', [ActivityController::class, 'attendance']);
         Route::post('activities', [ActivityController::class, 'store']);

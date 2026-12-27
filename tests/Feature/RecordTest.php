@@ -99,4 +99,23 @@ class RecordTest extends TestCase
         $this->postJson("/api/records/resources/{$video->id}/switch", ['on' => true])->assertOk();
         $this->assertNotNull(Resource::find($video->id));
     }
+
+    public function test_two_gifts_of_one_person_are_told_apart_and_a_waiting_one_can_be_withdrawn(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $admin = $this->person('admin');
+        $new = ['fund_id' => Fund::first()->id, 'amount' => 1000000, 'method' => 'Bank', 'paid_on' => now()->toDateString()];
+        $this->actingAs($admin)->postJson('/api/contributions', $new + ['reference' => 'CF369'])->assertOk()->assertJsonPath('state.pending_contributions.0.mine', true);
+        $waiting = Contribution::first();
+        $gift = Contribution::create($new + ['payer_name' => 'Balete', 'status' => 'confirmed', 'receipt_no' => 'KDTC-00002']);
+        $rows = collect($this->getJson('/api/records/contributions')->assertOk()->json('rows'))->keyBy('id');
+        $this->assertSame([$admin->name, 'Balete'], [$rows[$waiting->id]['title'], $rows[$gift->id]['title']]);
+        $this->assertContains('pending', $rows[$waiting->id]['sub']);
+        $this->getJson('/api/records/contributions?q='.urlencode($admin->name))->assertOk()->assertJsonPath('rows.0.id', $waiting->id);
+        $this->deleteJson("/api/records/contributions/{$gift->id}", ['reason' => 'x'])->assertOk();
+        $this->assertSame('Balete, TZS 1,000,000, KDTC-00002', DeletedRecord::first()->title);
+        $this->actingAs($this->person('member'))->postJson("/api/contributions/{$waiting->id}/withdraw")->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/contributions/{$waiting->id}/withdraw")->assertOk()->assertJsonCount(0, 'state.pending_contributions');
+        $this->assertDatabaseHas('audit_entries', ['action' => 'Withdrew own waiting contribution', 'subject' => 'TZS 1,000,000, Bank CF369']);
+    }
 }

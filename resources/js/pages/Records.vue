@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ask, store, usePage } from '../store';
 import { date, t, tr } from '../i18n';
+import { STATUS } from '../labels';
 /** Every kind of record in one place: correct it, suspend it, delete it, or put back what was deleted. */
 const route = useRoute();
 const tab = ref('rows'); const type = ref(route.query.type ?? 'users'); const q = ref(route.query.q ?? ''); const sheet = ref(1);
@@ -13,7 +14,7 @@ const bin = usePage(() => (tab.value === 'bin' ? 'records-bin' : null), { rows: 
 const past = ref(''); const history = usePage(() => (tab.value === 'history' ? `records-history?q=${encodeURIComponent(past.value)}` : null), { rows: [] });
 let wait; const soon = (f) => { clearTimeout(wait); wait = setTimeout(f, 300); };
 watch(type, () => { q.value = ''; sheet.value = 1; page.data.rows = []; page.reload(); }); watch(q, () => { sheet.value = 1; soon(page.reload); }); watch(sheet, () => { page.reload(); scrollTo(0, 0); }); watch(past, () => soon(history.reload)); watch(tab, () => { bin.reload(); history.reload(); });
-const show = (v) => (v === null || v === '' ? null : /^\d{4}-\d{2}-\d{2}/.test(v) ? date(String(v).slice(0, 10)) : /^\d{4,}$/.test(v) && Number(v) > 2100 ? Number(v).toLocaleString('en-US') : v);
+const show = (v) => (v === null || v === '' ? null : STATUS[v] ? STATUS[v][1]() : /^\d{4}-\d{2}-\d{2}/.test(v) ? date(String(v).slice(0, 10)) : /^\d{4,}$/.test(v) && Number(v) > 2100 ? Number(v).toLocaleString('en-US') : v);
 const sub = (r) => r.sub.map(show).filter(Boolean).join(' · ');
 const refresh = () => Promise.all([page.reload(), all.reload()]);
 
@@ -59,7 +60,7 @@ const TABS = computed(() => [['rows', t('Records', 'Rekodi')], ['bin', t('Bin', 
                 <input v-else :id="'rc-' + f.name" v-model="form.values[f.name]" :type="{ number: 'number', date: 'date', time: 'time' }[f.kind] ?? 'text'" class="form-control" :class="{ 'is-invalid': wrong('values.' + f.name) || (f.name === 'phone' && wrong('phone')) }" :required="f.need"><div v-if="wrong('values.' + f.name) || (f.name === 'phone' && wrong('phone'))" class="invalid-feedback d-block">{{ wrong('values.' + f.name) || wrong('phone') }}</div></div></template>
             <p v-else-if="open.does === 'off'" class="mb-0">{{ type === 'users' ? t('They cannot log in until you activate them again. Nothing is deleted.', 'Hataweza kuingia hadi umwashe tena. Hakuna kinachofutwa.') : t('It is hidden or stops working until you activate it again. Nothing is deleted.', 'Itafichwa au kuacha kufanya kazi hadi uiwashe tena. Hakuna kinachofutwa.') }}</p>
             <p v-else-if="open.does === 'on'" class="mb-0">{{ t('It will be seen and used again.', 'Itaonekana na kutumika tena.') }}</p>
-            <p v-else class="mb-0">{{ t('It goes to the bin with everything that belongs to it, and leaves all screens and reports. You can put it back within 30 days; after that it is gone for ever.', 'Itaingia kwenye kapu pamoja na vyote vilivyo chini yake, na itatoka kwenye kurasa na ripoti zote. Unaweza kuirudisha ndani ya siku 30; baada ya hapo inafutika kabisa.') }}</p>
+            <p v-else class="mb-0"><b v-if="sub(open.row)" class="d-block mb-2">{{ sub(open.row) }}</b>{{ t('It goes to the bin with everything that belongs to it, and leaves all screens and reports. You can put it back within 30 days; after that it is gone for ever.', 'Itaingia kwenye kapu pamoja na vyote vilivyo chini yake, na itatoka kwenye kurasa na ripoti zote. Unaweza kuirudisha ndani ya siku 30; baada ya hapo inafutika kabisa.') }}</p>
             <div><label class="form-label" for="rc-why">{{ t('Reason', 'Sababu') }}<span v-if="!kind.reason" class="fw-normal text-secondary"> {{ t('(optional)', '(si lazima)') }}</span></label><input id="rc-why" v-model="form.reason" class="form-control" maxlength="300" :required="kind.reason"></div>
             <p v-if="problem" class="text-danger mb-0" role="alert">{{ problem }}</p><div class="d-flex gap-2"><button class="btn" :class="open.does === 'delete' ? 'btn-danger' : 'btn-primary'" :disabled="store.busy">{{ { edit: t('Save', 'Hifadhi'), off: t('Suspend', 'Simamisha'), on: t('Activate', 'Washa'), delete: t('Delete', 'Futa') }[open.does] }}</button><button type="button" class="btn btn-outline-primary" @click="open = null">{{ t('Cancel', 'Ghairi') }}</button></div></form></AppModal>
     </div>
