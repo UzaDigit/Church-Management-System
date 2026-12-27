@@ -19,6 +19,9 @@ class DocxWriter
 
     private string $body = '';
 
+    /** @var array<int, string> drawn signatures */
+    private array $pictures = [];
+
     public function __construct(private string $title, private string $footer, private string $logo) {}
 
     // ---------- Pieces ----------
@@ -159,6 +162,35 @@ class DocxWriter
 
     // ---------- File ----------
 
+    /** Drawn signatures, two in a row: [['image' => PNG bytes or null, 'name', 'role', 'day']]. */
+    public function signed(array $people): self
+    {
+        $space = 700;
+        $width = (int) ((self::WIDTH - $space) / 2);
+        $line = '<w:tcBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="'.self::TEAL.'"/></w:tcBorders>';
+        $this->body .= $this->para('', ['before' => 700, 'after' => 0, 'keep' => true]);
+        foreach (array_chunk($people, 2) as $pair) {
+            $pair = array_pad($pair, 2, null);
+            $drawn = array_map(fn ($p) => $p && $p['image'] ? $this->signature($p['image'], $p['name']) : $this->para('', ['after' => 0, 'keep' => true]), $pair);
+            $words = array_map(fn ($p) => $p ? $this->para($this->run($p['name'], ['bold' => true]), ['after' => 0, 'keep' => true]).$this->para($this->run($p['role'].($p['day'] ? ' · '.$p['day'] : ''), ['color' => '4B656C', 'size' => 19])) : $this->para(''), $pair);
+            $this->body .= $this->grid([$width, $space, $width]).'<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="1100" w:hRule="atLeast"/></w:trPr>'.$this->cell($drawn[0], $width).$this->cell($this->para(''), $space).$this->cell($drawn[1], $width).'</w:tr>'
+                .'<w:tr><w:trPr><w:cantSplit/></w:trPr>'.$this->cell($words[0], $width, ['borders' => $line]).$this->cell($this->para(''), $space).$this->cell($words[1], $width, $pair[1] ? ['borders' => $line] : []).'</w:tr></w:tbl>'.$this->gap(120);
+        }
+
+        return $this;
+    }
+
+    private function signature(string $png, string $name): string
+    {
+        $this->pictures[] = $png;
+        $n = count($this->pictures);
+        [$w, $h] = getimagesizefromstring($png);
+        $scale = min(1900000 / $w, 620000 / $h);
+        $drawing = $this->picture(100, 0);
+
+        return str_replace(['cx="100" cy="100"', 'r:embed="rId3"', 'id="1" name="KDTC logo" descr="KDTC logo"', 'id="1" name="logo.png"'], ['cx="'.(int) ($w * $scale).'" cy="'.(int) ($h * $scale).'"', 'r:embed="rId'.(10 + $n).'"', 'id="'.(10 + $n).'" name="signature '.$n.'" descr="'.self::escape($name).'"', 'id="'.(10 + $n).'" name="signature'.$n.'.png"'], $drawing);
+    }
+
     public function save(string $path): void
     {
         $ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
@@ -169,7 +201,10 @@ class DocxWriter
         $zip->addFromString('[Content_Types].xml', $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
         $zip->addFromString('_rels/.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
         $zip->addFromString('docProps/core.xml', $xml.'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'.self::escape($this->title).'</dc:title><dc:creator>KDTC</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'.gmdate('Y-m-d\TH:i:s\Z').'</dcterms:created></cp:coreProperties>');
-        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/><Relationship Id="rId4" Type="'.$rel.'/numbering" Target="numbering.xml"/></Relationships>');
+        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/><Relationship Id="rId4" Type="'.$rel.'/numbering" Target="numbering.xml"/>'.implode('', array_map(fn ($i) => '<Relationship Id="rId'.(11 + $i).'" Type="'.$rel.'/image" Target="media/signature'.($i + 1).'.png"/>', array_keys($this->pictures))).'</Relationships>');
+        foreach ($this->pictures as $i => $png) {
+            $zip->addFromString('word/media/signature'.($i + 1).'.png', $png);
+        }
         $zip->addFromString('word/numbering.xml', $xml."<w:numbering $ns>".'<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="400" w:hanging="260"/></w:pPr><w:rPr><w:color w:val="'.self::GREEN.'"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>');
         $zip->addFromString('word/styles.xml', $xml.$this->styles($ns));
         $page = fn (string $code) => '<w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:instrText xml:space="preserve"> '.$code.' </w:instrText></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';

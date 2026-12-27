@@ -25,7 +25,7 @@ class ReportShareController extends OrganisationReportController
         $row = PeriodReport::where($this->key($request))->first();
 
         return [
-            'parts' => ReportParts::listed(), 'mail_ready' => $mailer->ready(), 'link' => $row ? url("/app/shared-reports/{$row->id}") : null,
+            'parts' => ReportParts::listed(), 'signed' => (bool) $row?->isSigned(), 'mail_ready' => $mailer->ready(), 'link' => $row ? url("/app/shared-reports/{$row->id}") : null,
             'people' => User::active()->whereKeyNot($request->user()->id)->orderBy('name')->get(['id', 'name', 'phone', 'email', 'wants_email', 'email_rule', 'role', 'department_id'])
                 ->map(fn (User $u) => $u->only(['id', 'name', 'phone', 'role', 'department_id']) + ['email' => $this->mailable($u)]),
             'shares' => $row ? ReportShare::with('user:id,name,phone,email,wants_email,email_rule,status')->where('period_report_id', $row->id)->get()->sortBy('user.name')->values()
@@ -43,7 +43,7 @@ class ReportShareController extends OrganisationReportController
         $people = User::active()->whereIn('id', $data['members'])->get();
         $people->count() === count($data['members']) || $this->refuse('members', __('Some of these people are not active members.'));
         $parts = ReportParts::clean($data['parts']);
-        $row = PeriodReport::firstOrCreate($key);
+        $row = $this->signed(PeriodReport::where($key)->first());
         [$en, $sw] = $this->news($key);
         DB::transaction(function () use ($people, $parts, $row, $request, $en, $sw) {
             foreach ($people as $u) {
@@ -62,6 +62,7 @@ class ReportShareController extends OrganisationReportController
 
     public function email(ReportShare $share, Emails $emails)
     {
+        $this->signed($share->report);
         abort_unless($share->user->isActive() && $this->mailable($share->user), 409, __('This person has no email, or does not want emails.'));
         abort_unless($this->mail($emails, $share->report, collect([$share->user]), $share->report->only(['type', 'year', 'number'])), 409, __('The email was not sent. Check Email notifications.'));
 
@@ -106,9 +107,18 @@ class ReportShareController extends OrganisationReportController
         return $this->file($key, ReportParts::only($this->read($key, $figures), $this->share($request, $report)->parts));
     }
 
+    /** Nothing goes out before the last signature. */
+    private function signed(?PeriodReport $row): PeriodReport
+    {
+        return $row?->isSigned() ? $row : abort(409, __('The report can be shared when everyone required has signed it.'));
+    }
+
     private function share(Request $request, PeriodReport $report): ReportShare
     {
-        return ReportShare::where('period_report_id', $report->id)->where('user_id', $request->user()->id)->first() ?? abort(404, __('This report is not shared with you.'));
+        $share = ReportShare::where('period_report_id', $report->id)->where('user_id', $request->user()->id)->first() ?? abort(404, __('This report is not shared with you.'));
+        $report->isSigned() || abort(409, __('This report is being corrected. It opens again when everyone has signed it.'));
+
+        return $share;
     }
 
     // ---------- Words and emails ----------

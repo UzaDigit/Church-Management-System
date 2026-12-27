@@ -106,4 +106,6 @@ Run them with `php artisan test`. They use an in-memory SQLite database.
 
 `GET /export/kdtc-report.docx` and `GET /export/statement.docx` (both `can:see-finance`) build Word files on the server. `app/Documents/DocxWriter.php` writes the file itself (PHP's zip extension only, no package); `app/Documents/ReportDocument.php` decides what goes in. A section added to `ReportBody.vue` must be added there too, and to `config/report.php`, which lists the parts.
 
+Signing: `report_signatures` holds who must sign and the drawn PNG. A report must be completed first (its figures and words then stay the same); each person signs from their own account (`SignPad.vue`, `/app/sign-reports`). `PeriodReport::isSigned()` guards every way of sharing. Reopening removes the signatures and closes shared copies until it is signed again.
+
 Sharing: `report_shares` holds which member reads which report and which parts. `App\Support\ReportParts::only` removes everything else on the server, and every amount of money when the finances are not chosen; the screen, the PDF and the Word file all use its answer. Members read at `/app/shared-reports/{id}` after logging in. PDFs come from the browser's print window.

@@ -76,7 +76,7 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
             <section v-if="has('lessons') && x.lessons"><h3>{{ t('What we learned', 'Tuliyojifunza') }}</h3><p class="words mb-0">{{ x.lessons }}</p></section>
             <section v-if="has('plans') && (x.plans || r.coming.length)"><h3>{{ t('Plans for the next period', 'Mipango ya kipindi kijacho') }}</h3><p v-if="x.plans" class="words">{{ x.plans }}</p><div v-for="a in r.coming" :key="a.title_sw + a.starts_on" class="item"><b>{{ tr(a, 'title') }}</b> · {{ date(a.starts_on, a.month_only) }}<div class="small text-secondary">{{ tr(a, 'details') }}</div></div></section>
             <section v-if="has('thanks') && x.thanks"><h3>{{ t('Thanks', 'Shukrani') }}</h3><p class="words mb-0">{{ x.thanks }}</p></section>
-            <div class="row signs"><div class="col-6"><span></span>{{ t('Prepared by', 'Imeandaliwa na') }}</div><div class="col-6"><span></span>{{ t('Approved by', 'Imeidhinishwa na') }}</div></div>
+            <div v-if="d.signatures?.length" class="signed"><div v-for="s in d.signatures" :key="s.id ?? s.name"><div class="ink"><img v-if="s.image" :src="s.image" :alt="t('Signature of ', 'Saini ya ') + s.name"></div><b>{{ s.name }}</b><small>{{ tr(s, 'role') }} · {{ s.signed ? date(s.signed) : t('not signed yet', 'bado hajasaini') }}</small></div></div><div v-else class="row signs"><div class="col-6"><span></span>{{ t('Prepared by', 'Imeandaliwa na') }}</div><div class="col-6"><span></span>{{ t('Approved by', 'Imeidhinishwa na') }}</div></div>
         </div>
     </article>
 </template>
@@ -87,6 +87,7 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
 .inside { padding: clamp(1.1rem, 4vw, 2.6rem); } section { margin-bottom: 2.4rem; } h3 { font-size: 1.65rem; padding-bottom: .4rem; margin-bottom: .9rem; border-bottom: 3px solid var(--k-gold); } h4 { font-size: 1.15rem; margin-bottom: .7rem; }
 .item { padding: .7rem 0; border-top: 1px solid var(--bs-border-color); } .item:first-of-type { border-top: 0; } .table { --bs-table-bg: transparent; }
 .track { height: 12px; margin: .35rem 0; border-radius: 0 4px 4px 0; background: #ecebdd; overflow: hidden; } .track i { display: block; height: 100%; }
+.signed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 210px), 1fr)); gap: 1.6rem 2rem; margin-top: 2.5rem; break-inside: avoid; } .ink { height: 86px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--k-deep); margin-bottom: .35rem; } .ink img { max-width: 100%; max-height: 84px; } .signed small { display: block; color: #4B656C; }
 .signs { margin-top: 4rem; } .signs span { display: block; border-top: 1px solid var(--k-deep); margin-bottom: .3rem; max-width: 260px; }
 @media print { .report { border: 0; background: #fff; border-radius: 0; } .inside { padding: 0; } .cover { min-height: 228mm; display: flex; flex-direction: column; align-items: center; justify-content: center; break-after: page; } .keep, .item, .signs, tr { break-inside: avoid; } h3, h4 { break-after: avoid; } .new-page { break-before: page; } }
 .pair { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: .8rem 1.5rem; margin-bottom: 1.2rem; } .kpis b { overflow-wrap: anywhere; }

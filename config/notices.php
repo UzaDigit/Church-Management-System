@@ -25,6 +25,8 @@ return [
         'pledge_new' => ['in' => 'money', 'sw' => 'Ahadi mpya ya mchango', 'en' => 'New pledge', 'to' => $office, 'email' => []],
         'report' => ['in' => 'money', 'sw' => 'Ripoti ya KDTC imekamilishwa', 'en' => 'KDTC report completed', 'to' => $office, 'email' => ['admin', 'treasurer']],
 
+        'sign' => ['in' => 'ministry', 'sw' => 'Ripoti inasubiri saini yako', 'en' => 'A report is waiting for your signature', 'to' => $all, 'email' => $all],
+
         'member_new' => ['in' => 'people', 'sw' => 'Mwanachama mpya amejisajili', 'en' => 'New member registered', 'to' => $office, 'email' => ['admin', 'leader']],
         'partner_new' => ['in' => 'people', 'sw' => 'Kanisa au taasisi inaomba ushirika au mafunzo', 'en' => 'A church or organisation asks for partnership or training', 'to' => ['admin'], 'email' => ['admin']],
         'member_approved' => ['in' => 'people', 'sw' => 'Uanachama umeidhinishwa', 'en' => 'Membership approved', 'to' => ['member'], 'email' => ['member']],

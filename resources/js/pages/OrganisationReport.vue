@@ -7,6 +7,7 @@ import PeriodPicker from '../components/PeriodPicker.vue';
 import DepartmentBoard from '../components/DepartmentBoard.vue';
 import ReportBody from '../components/ReportBody.vue';
 import ReportParts from '../components/ReportParts.vue';
+import ReportSigners from '../components/ReportSigners.vue';
 import ReportShare from '../components/ReportShare.vue';
 
 const period = usePeriod('quarter');
@@ -18,6 +19,7 @@ const d = computed(() => page.data); const r = computed(() => d.value.figures); 
 const key = () => ({ type: d.value.type, year: d.value.year, number: d.value.number });
 const title = computed(() => reportTitle(d.value));
 // The parts seen on the page also decide what goes into the PDF and the Word file, and what the sharing form begins with.
+const ready = computed(() => !!d.value?.completed_on && d.value.signatures.length > 0 && d.value.signatures.every((s) => s.signed));
 const panel = ref(null); const chosen = ref(null);
 const parts = computed({ get: () => chosen.value ?? d.value?.parts ?? [], set: (v) => { chosen.value = v; } });
 const word = computed(() => `/export/kdtc-report.docx?${period.query.value}&lang=${locale.lang}${chosen.value ? `&parts=${parts.value.join(',')}` : ''}`);
@@ -45,20 +47,22 @@ async function save() {
     } catch (e) { problem.value = e.message; } finally { saving.value = false; }
 }
 const complete = async () => { if (await ask(t('Complete this report? Its figures will then stay as they are now.', 'Ukamilishe ripoti hii? Takwimu zake zitabaki kama zilivyo sasa.'))) { await act('POST', 'kdtc-report/complete', key()); page.reload(); } };
-const reopen = async () => { if (await ask(t('Reopen this report? Its figures will be worked out again.', 'Uifungue tena ripoti hii? Takwimu zitahesabiwa upya.'))) { await act('POST', 'kdtc-report/reopen', key()); page.reload(); } };
+const reopen = async () => { if (await ask(t('Reopen this report? Its figures will be worked out again, the signatures are removed, and those it was shared with cannot open it until it is signed again.', 'Uifungue tena ripoti hii? Takwimu zitahesabiwa upya, saini zitaondolewa, na walioshirikishwa hawataiona hadi isainiwe tena.'))) { await act('POST', 'kdtc-report/reopen', key()); page.reload(); } };
 
 </script>
 
 <template>
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('KDTC report', 'Ripoti ya KDTC') }}</h1>
-            <div v-if="d && !editing" class="d-flex flex-wrap gap-2"><button v-if="can.admin" class="btn btn-gold" :aria-expanded="panel === 'share'" @click="flip('share')">{{ t('Share with members', 'Shirikisha wanachama') }}</button><button class="btn btn-outline-primary" :aria-expanded="panel === 'parts'" @click="flip('parts')">{{ t('Choose parts', 'Chagua sehemu') }}<template v-if="parts.length < d.parts.length"> ({{ parts.length }}/{{ d.parts.length }})</template></button><button class="btn btn-primary" @click="printAs(`KDTC ${title}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-primary" :href="word" :class="{ disabled: !parts.length }">{{ t('Word document', 'Hati ya Word') }}</a><template v-if="can.writeReport"><button class="btn btn-outline-primary" :aria-expanded="panel === 'departments'" @click="flip('departments')">{{ t('Department reports', 'Ripoti za idara') }}</button><button v-if="!d.completed_on" class="btn btn-outline-primary" @click="edit">{{ t('Write the report', 'Andika maelezo') }}</button><button v-if="can.admin && !d.completed_on && r.finished" class="btn btn-outline-primary" @click="complete">{{ t('Complete', 'Kamilisha') }}</button><button v-if="can.admin && d.completed_on" class="btn btn-outline-primary" @click="reopen">{{ t('Reopen', 'Fungua tena') }}</button></template></div></div>
+            <div v-if="d && !editing" class="d-flex flex-wrap gap-2"><button v-if="can.admin" class="btn" :class="ready ? 'btn-gold' : 'btn-outline-primary waiting'" :aria-expanded="panel === 'share'" @click="flip('share')">{{ t('Share with members', 'Shirikisha wanachama') }}</button><button v-if="can.admin" class="btn btn-outline-primary" :aria-expanded="panel === 'sign'" @click="flip('sign')">{{ t('Signatures', 'Saini') }} {{ d.signatures.length ? `${d.signatures.filter((s) => s.signed).length}/${d.signatures.length}` : '' }}</button><button class="btn btn-outline-primary" :aria-expanded="panel === 'parts'" @click="flip('parts')">{{ t('Choose parts', 'Chagua sehemu') }}<template v-if="parts.length < d.parts.length"> ({{ parts.length }}/{{ d.parts.length }})</template></button><button class="btn btn-primary" @click="printAs(`KDTC ${title}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-primary" :href="word" :class="{ disabled: !parts.length }">{{ t('Word document', 'Hati ya Word') }}</a><template v-if="can.writeReport"><button class="btn btn-outline-primary" :aria-expanded="panel === 'departments'" @click="flip('departments')">{{ t('Department reports', 'Ripoti za idara') }}</button><button v-if="!d.completed_on" class="btn btn-outline-primary" @click="edit">{{ t('Write the report', 'Andika maelezo') }}</button><button v-if="can.admin && !d.completed_on && r.finished" class="btn btn-outline-primary" @click="complete">{{ t('Complete', 'Kamilisha') }}</button><button v-if="can.admin && d.completed_on" class="btn btn-outline-primary" @click="reopen">{{ t('Reopen', 'Fungua tena') }}</button></template></div></div>
         <PeriodPicker v-if="!editing" :period="period" :kinds="['quarter', 'half', 'year']" />
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
         <div v-if="d && !editing && panel === 'parts'" class="card d-print-none"><div class="card-body d-grid gap-3"><div><h2 class="h5 mb-1">{{ t('Which parts should appear?', 'Sehemu zipi zionekane?') }}</h2><p class="text-secondary mb-0">{{ t('Your choice applies to the page below, the PDF and the Word document.', 'Chaguo lako linahusu ukurasa ulio hapa chini, PDF na hati ya Word.') }}</p></div><ReportParts v-model="parts" :all="d.all_parts" /></div></div>
         <DepartmentBoard v-if="d && !editing && panel === 'departments'" :key="title" class="d-print-none" :period="key()" :closed="!!d.completed_on" @changed="page.reload()" />
-        <ReportShare v-if="d && !editing && panel === 'share'" :key="title" class="d-print-none" :period="key()" :title="title" :start="parts" />
+        <ReportSigners v-if="d && !editing && (panel === 'sign' || (panel === 'share' && !ready))" :key="title + panel" class="d-print-none" :d="d" :period="key()" :title="title" :sharing="panel === 'share'" @changed="page.reload()" @complete="complete" />
+        <div v-if="d && !editing && panel === 'share' && !ready" class="blurred d-print-none" inert aria-hidden="true"><ReportShare :key="title" :period="key()" :title="title" :start="parts" /></div>
+        <ReportShare v-if="d && !editing && panel === 'share' && ready" :key="title + 'open'" class="d-print-none" :period="key()" :title="title" :start="parts" />
 
         <form v-if="d && editing" class="card" @submit.prevent="save"><div class="card-body d-grid gap-4">
             <div><h2 class="h4 mb-1">{{ title }}</h2><p class="text-secondary mb-0">{{ t('Write only the words. The app adds members, growth, attendance and money by itself. Sections left empty do not appear.', 'Andika maelezo tu. Mfumo unaongeza wanachama, ukuaji, mahudhurio na fedha wenyewe. Sehemu ulizoacha wazi hazitaonekana.') }}</p></div>
@@ -72,3 +76,5 @@ const reopen = async () => { if (await ask(t('Reopen this report? Its figures wi
         <ReportBody v-else-if="d" :d="d" :parts="parts" />
     </div>
 </template>
+
+<style scoped>.waiting { opacity: .6; } .blurred { filter: blur(5px); opacity: .55; pointer-events: none; user-select: none; max-height: 340px; overflow: hidden; }</style>

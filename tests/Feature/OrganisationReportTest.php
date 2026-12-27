@@ -97,6 +97,24 @@ class OrganisationReportTest extends TestCase
         $key = ['type' => 'quarter', 'year' => 2027, 'number' => 1];
         $this->actingAs($admin)->putJson('/api/kdtc-report', $key + ['texts' => ['message' => 'Karibuni sana', 'challenges' => 'Siri ya uongozi']])->assertOk();
         $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['nonsense']])->assertJsonValidationErrors('parts.0');
+        // nothing is shared before everyone has signed
+        $try = fn () => $this->actingAs($admin)->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['message']]);
+        $try()->assertStatus(409);
+        $ink = 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('favicon.png')));
+        $this->putJson('/api/kdtc-report/signatures', $key + ['people' => [['user_id' => $juma->id, 'role' => 'Imeandaliwa na'], ['user_id' => $admin->id, 'role' => 'Approved by']]])->assertOk();
+        $id = \App\Models\PeriodReport::first()->id;
+        $this->postJson("/api/sign-reports/$id", ['image' => $ink, 'agree' => true])->assertStatus(409);   // not completed yet
+        $this->postJson('/api/kdtc-report/complete', $key)->assertOk();
+        $this->postJson("/api/sign-reports/$id", ['image' => 'data:image/png;base64,'.base64_encode('no picture'), 'agree' => true])->assertJsonValidationErrors('image');
+        $this->postJson("/api/sign-reports/$id", ['image' => $ink, 'agree' => true])->assertOk();
+        $try()->assertStatus(409);
+        $this->actingAs($asha)->postJson("/api/sign-reports/$id", ['image' => $ink, 'agree' => true])->assertNotFound();
+        $this->actingAs($admin)->postJson('/api/kdtc-report/signatures/remind', $key)->assertOk();
+        $this->assertSame(2, \App\Models\Notice::where('user_id', $juma->id)->where('page', 'sign-reports')->count());
+        $this->actingAs($juma)->getJson("/api/sign-reports/$id")->assertOk()->assertJsonPath('signatures.0.role_en', 'Prepared by');
+        $this->postJson("/api/sign-reports/$id", ['image' => $ink, 'agree' => true])->assertOk();
+        $this->postJson("/api/sign-reports/$id", ['image' => $ink, 'agree' => true])->assertStatus(409);
+        $this->actingAs($admin);
         $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id, 9999], 'parts' => ['message']])->assertJsonValidationErrors('members');
         $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['projects', 'message', 'summary'], 'email' => true])->assertOk();
         $this->assertSame(1, \App\Models\Notice::where('user_id', $asha->id)->where('page', 'shared-reports')->count());
@@ -110,6 +128,7 @@ class OrganisationReportTest extends TestCase
         $r = $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertOk()->assertJsonPath('parts', ['message', 'summary', 'projects'])->assertJsonPath('texts.message', 'Karibuni sana');
         $this->assertSame(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_values(array_intersect(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_keys($r->json('figures')))));
         $this->assertCount(6, $r->json('figures'));
+        $this->assertSame($ink, $r->json('signatures.1.image'));
         foreach (['454545', '987654', 'Siri ya uongozi', 'Giver Name', 'spent'] as $secret) {
             $this->assertStringNotContainsString($secret, $r->getContent());
         }
@@ -117,6 +136,8 @@ class OrganisationReportTest extends TestCase
         $zip->open($this->get("/export/shared-report/$id.docx?lang=en")->assertOk()->baseResponse->getFile()->getPathname());
         $xml = $zip->getFromName('word/document.xml');
         $this->assertNotFalse(simplexml_load_string($xml));
+        $this->assertNotFalse($zip->getFromName('word/media/signature2.png'));
+        $this->assertNotFalse(simplexml_load_string($zip->getFromName('word/_rels/document.xml.rels')));
         $this->assertStringContainsString('Karibuni sana', $xml);
         foreach (['454,545', '987,654', 'Siri ya uongozi', 'Opening balance'] as $secret) {
             $this->assertStringNotContainsString($secret, $xml);
@@ -131,6 +152,10 @@ class OrganisationReportTest extends TestCase
         $list = $this->getJson('/api/kdtc-report/shares?type=quarter&year=2027&number=1')->assertOk()->assertJsonPath('shares.0.parts', ['finance'])->assertJsonPath('shares.0.opened', '2027-04-10')->json('shares');
         $this->assertSame(1, \App\Models\Notice::where('user_id', $asha->id)->where('page', 'shared-reports')->count());
         $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertJsonPath('figures.finance.income', 454545)->assertJsonMissingPath('texts.message');
+        // reopened: the signatures go, and it is closed to everyone until signed again
+        $this->actingAs($admin)->postJson('/api/kdtc-report/reopen', $key)->assertOk();
+        $this->assertSame(0, \App\Models\ReportSignature::whereNotNull('signed_at')->count());
+        $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertStatus(409);
         $this->actingAs($admin)->deleteJson('/api/kdtc-report/shares/'.$list[0]['id'])->assertOk();
         $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertNotFound();
     }

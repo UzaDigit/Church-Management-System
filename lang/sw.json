@@ -176,5 +176,14 @@
     "Sent. It is now part of the KDTC report.": "Imetumwa. Sasa ni sehemu ya Ripoti ya KDTC.",
     "Every department with a leader has sent its report.": "Kila idara yenye kiongozi imeshatuma ripoti yake.",
     "Reminder sent to :n leaders.": "Kumbusho limetumwa kwa viongozi :n.",
-    "Given back to the leader": "Imerudishwa kwa kiongozi"
+    "Given back to the leader": "Imerudishwa kwa kiongozi",
+    "Someone who has already signed cannot be taken off. Reopen the report first.": "Aliyekwisha kusaini hawezi kuondolewa. Fungua ripoti tena kwanza.",
+    "Complete the report first. Then it can be signed.": "Kamilisha ripoti kwanza. Kisha inaweza kusainiwa.",
+    "Notification sent": "Taarifa imetumwa",
+    "Sign in the box again.": "Saini tena ndani ya kisanduku.",
+    "You have already signed this report.": "Umeshasaini ripoti hii.",
+    "Your signature is on the report": "Saini yako imewekwa kwenye ripoti",
+    "You are not asked to sign this report.": "Hujaombwa kusaini ripoti hii.",
+    "The report can be shared when everyone required has signed it.": "Ripoti inaweza kushirikishwa pale wote wanaotakiwa watakapokuwa wamesaini.",
+    "This report is being corrected. It opens again when everyone has signed it.": "Ripoti hii inarekebishwa. Itafunguka tena wote wakishasaini."
 }

@@ -35,6 +35,7 @@ const router = createRouter({
                 page('growth-analysis', 'growth-analysis', () => import('./pages/GrowthAnalysis.vue'), 'admin'),
                 page('kdtc-report', 'kdtc-report', () => import('./pages/OrganisationReport.vue'), 'seeReport'),
                 page('department-report', 'department-report', () => import('./pages/DepartmentReport.vue'), 'department'),
+                page('sign-reports/:id(\\d+)?', 'sign-reports', () => import('./pages/SignReports.vue')),
                 page('shared-reports/:id(\\d+)?', 'shared-reports', () => import('./pages/SharedReports.vue')),
                 page('statement', 'statement', () => import('./pages/Statement.vue'), 'seeFinance'),
                 page('library', 'library', () => import('./pages/Library.vue')),

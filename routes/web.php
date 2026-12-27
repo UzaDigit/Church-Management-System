@@ -32,6 +32,7 @@ use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportShareController;
+use App\Http\Controllers\ReportSignatureController;
 use App\Http\Controllers\SeriesController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SiteController;
@@ -205,6 +206,9 @@ Route::prefix('api')->group(function () {
         });
         Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS);
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
+        Route::get('sign-reports', [ReportSignatureController::class, 'mine']);
+        Route::get('sign-reports/{report}', [ReportSignatureController::class, 'open'])->whereNumber('report');
+        Route::post('sign-reports/{report}', [ReportSignatureController::class, 'sign'])->whereNumber('report');
         Route::get('shared-reports', [ReportShareController::class, 'mine']);
         Route::get('shared-reports/{report}', [ReportShareController::class, 'open'])->whereNumber('report');
         Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
@@ -231,6 +235,8 @@ Route::prefix('api')->group(function () {
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
+            Route::put('kdtc-report/signatures', [ReportSignatureController::class, 'choose']);
+            Route::post('kdtc-report/signatures/remind', [ReportSignatureController::class, 'remind'])->middleware('throttle:20,10');
             Route::get('kdtc-report/shares', [ReportShareController::class, 'index']);
             Route::post('kdtc-report/shares', [ReportShareController::class, 'store'])->middleware('throttle:30,10');
             Route::post('kdtc-report/shares/{share}/email', [ReportShareController::class, 'email'])->middleware('throttle:60,10');

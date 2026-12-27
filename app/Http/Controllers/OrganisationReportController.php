@@ -47,6 +47,7 @@ class OrganisationReportController extends Controller
             // A completed report keeps its own figures, so later corrections do not change what was presented.
             'figures' => $saved?->completed_on ? $saved->figures : $report->build(...array_values($key)),
             'texts' => $saved?->texts ?: [], 'completed_on' => $saved?->completed_on, 'completed_by' => $saved?->completed_by,
+            'signatures' => $saved?->signatures->map(fn ($s) => $s->only(['id', 'user_id', 'name', 'role_sw', 'role_en']) + ['signed' => $s->signed_at?->toDateString(), 'asked' => $s->asked_at?->toDateString(), 'image' => $s->image ? 'data:image/png;base64,'.$s->image : null]) ?? [],
         ]), true);
     }
 
@@ -76,6 +77,7 @@ class OrganisationReportController extends Controller
         $row->fill(['figures' => $figures, 'completed_on' => now()->toDateString(), 'completed_by' => $request->user()->name])->save();
         AuditEntry::record('Completed KDTC report', $this->label($key));
         Notice::send([...User::office('finance_see'), ...User::allowed('report')->pluck('id')], 'KDTC report completed: '.$this->label($key), 'Ripoti ya KDTC imekamilishwa: '.$this->label($key), 'kdtc-report', 'report');
+        Notice::send($row->signatures()->pluck('user_id'), 'The KDTC report '.$this->label($key).' is waiting for your signature.', 'Ripoti ya KDTC '.$this->label($key).' inasubiri saini yako.', 'sign-reports', 'sign', true);
 
         return $this->done(__('Report completed'));
     }
@@ -83,7 +85,10 @@ class OrganisationReportController extends Controller
     public function reopen(Request $request)
     {
         $key = $this->key($request);
-        PeriodReport::where($key)->whereNotNull('completed_on')->firstOrFail()->update(['figures' => null, 'completed_on' => null, 'completed_by' => null]);
+        $row = PeriodReport::where($key)->whereNotNull('completed_on')->firstOrFail();
+        $row->update(['figures' => null, 'completed_on' => null, 'completed_by' => null]);
+        // What was signed is about to change, so everyone signs again.
+        $row->signatures()->update(['image' => null, 'signed_at' => null, 'asked_at' => null]);
         AuditEntry::record('Reopened KDTC report', $this->label($key));
 
         return $this->done(__('Report reopened'));

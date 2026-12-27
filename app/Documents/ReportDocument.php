@@ -302,7 +302,8 @@ class ReportDocument
             }
         }
         $written('thanks', 'Thanks', 'Shukrani');
-        $d->signatures($this->t('Prepared by', 'Imeandaliwa na'), $this->t('Approved by', 'Imeidhinishwa na'));
+        $report['signatures'] ? $d->signed(array_map(fn ($s) => ['image' => $s['image'] ? base64_decode(substr($s['image'], 22)) : null, 'name' => $s['name'], 'role' => $this->name($s, 'role'), 'day' => $s['signed'] ? $this->date($s['signed']) : $this->t('not signed yet', 'bado hajasaini')], $report['signatures']))
+            : $d->signatures($this->t('Prepared by', 'Imeandaliwa na'), $this->t('Approved by', 'Imeidhinishwa na'));
         $d->save($path);
     }
 }
