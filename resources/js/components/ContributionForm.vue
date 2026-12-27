@@ -2,11 +2,12 @@
 import { computed } from 'vue';
 import { fund, store, useForm } from '../store';
 import { money, t, today, tr } from '../i18n';
+import AccountField from './AccountField.vue';
 // record = the treasurer enters money received directly; pledge = a payment for one's own pledge
 const props = defineProps({ record: Boolean, pledge: Object });
 const emit = defineEmits(['close']);
 const open = store.state.funds.filter((f) => f.is_open);
-const form = useForm({ fund_id: props.pledge?.fund_id ?? open[0]?.id, pledge_id: props.pledge?.id ?? null, amount: '', method: props.record ? 'Cash' : 'M-Pesa', reference: '', paid_on: today(), user_id: null, payer_name: '', purpose: null });
+const form = useForm({ fund_id: props.pledge?.fund_id ?? open[0]?.id, pledge_id: props.pledge?.id ?? null, amount: '', account_id: null, method: (props.record ? store.state.accounts?.some((a) => a.is_open && a.method !== 'Cash') : store.state.pay_to.length) ? null : props.record ? 'Cash' : 'M-Pesa', reference: '', paid_on: today(), user_id: null, payer_name: '', purpose: null });
 const calling = computed({ get: () => form.data.purpose === 'calling', set: (v) => { form.data.purpose = v ? 'calling' : null; if (v && !(form.data.amount >= store.state.calling_amount)) form.data.amount = store.state.calling_amount; } });
 const send = async () => { if (!form.data.user_id) form.data.purpose = null; if (await form.send('POST', props.record ? 'contributions/record' : 'contributions')) emit('close'); };
 </script>
@@ -25,8 +26,8 @@ const send = async () => { if (!form.data.user_id) form.data.purpose = null; if 
             <div class="row g-3">
                 <div class="col-sm-6"><FormField name="amount" :form="form" type="number" inputmode="numeric" min="100" step="1" :label="t('Amount (TZS)', 'Kiasi (TZS)')" required /></div>
                 <div class="col-sm-6"><FormField name="paid_on" :form="form" type="date" :max="today()" :label="t('Date paid', 'Tarehe ya malipo')" required /></div>
-                <div class="col-sm-6"><FormField name="method" :form="form" :label="t('Paid by', 'Njia ya malipo')" :options="store.state.methods.map((m) => ({ value: m, label: m === 'Cash' ? t('Cash', 'Taslimu') : m === 'Bank' ? t('Bank', 'Benki') : m }))" /></div>
-                <div class="col-sm-6"><FormField name="reference" :form="form" :label="t('Transaction reference', 'Namba ya muamala')" :required="!record && form.data.method !== 'Cash'" maxlength="60" /></div>
+                <div class="col-12"><AccountField :form="form" :giving="!record" /></div>
+                <div class="col-12"><FormField name="reference" :form="form" :label="t('Transaction reference', 'Namba ya muamala')" :required="!record && form.data.method !== 'Cash'" maxlength="60" /></div>
             </div>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
             <button class="btn btn-primary" :disabled="form.sending">{{ record ? t('Save', 'Hifadhi') : t('Submit', 'Wasilisha') }}</button>

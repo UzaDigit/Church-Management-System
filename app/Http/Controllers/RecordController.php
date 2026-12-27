@@ -46,7 +46,7 @@ class RecordController extends Controller
         return ['total' => $rows->total(), 'pages' => $rows->lastPage(), 'rows' => collect($rows->items())->map(fn ($row) => ['id' => $row->id, 'title' => $this->records->title($type, $row),
             'sub' => collect($c['sub'])->map(fn ($s) => str_contains($s, ':') ? $this->records->title($type, $row, $s) : $row->getRawOriginal($s))->map(fn ($v) => $v === null ? null : mb_substr((string) $v, 0, 60))->all(),
             'on' => $this->records->state($type, $row), 'values' => collect($c['fields'])->map(fn ($f, $name) => $f[0] === 'time' ? substr((string) $row->getRawOriginal($name), 0, 5) ?: null : $row->getRawOriginal($name))->all()]),
-            'choices' => collect($c['fields'])->pluck(4)->filter()->unique()->mapWithKeys(fn ($table) => [$table => DB::table($table)->when($table === 'users', fn ($q) => $q->where('status', 'active'))->orderBy($table === 'users' ? 'name' : 'id')->get($table === 'users' ? ['id', 'name'] : ['id', 'name_sw', 'name_en'])])];
+            'choices' => collect($c['fields'])->pluck(4)->filter()->unique()->mapWithKeys(fn ($table) => [$table => DB::table($table)->when($table === 'users', fn ($q) => $q->where('status', 'active'))->orderBy($table === 'users' ? 'name' : 'id')->get(in_array($table, ['users', 'accounts'], true) ? ['id', 'name'] : ['id', 'name_sw', 'name_en'])])];
     }
 
     public function update(Request $request, string $type, int $id)

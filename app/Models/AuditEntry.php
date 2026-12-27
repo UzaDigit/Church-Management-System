@@ -15,9 +15,9 @@ class AuditEntry extends Model
 
     /** What an action is about, from its words; the first that fits. */
     private const KINDS = [
-        'money' => '/contribution|expense|budget|fund\b|funds|financial|calling gift|pledge|project/i', 'reports' => '/report|downloaded/i',
+        'money' => '/contribution|expense|budget|fund\b|funds|financial|calling gift|pledge|project|account\b|transfer|money|property/i', 'reports' => '/report|downloaded/i',
         'teaching' => '/class|librar|series|programme|weekly session|certificate|calling result/i', 'site' => '/public|about kdtc|testimon|terms|privacy|announcement/i',
-        'people' => '/member|leadership|appointed|permissions|password|partner|training|leader|user/i',
+        'people' => '/member|leadership|appointed|permissions|password|partner|training|leader|user|department|centre/i',
     ];
 
     public static function kind(string $action): string

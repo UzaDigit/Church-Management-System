@@ -7,6 +7,7 @@ use App\Models\Contribution;
 use App\Models\Notice;
 use App\Models\Pledge;
 use App\Models\User;
+use App\Services\Accounts;
 use App\Services\CallingGift;
 use App\Services\Receipts;
 use App\Services\StateBuilder;
@@ -42,7 +43,7 @@ class ContributionController extends Controller
             abort_if($pledge->paid() >= $pledge->amount, 409, __('This pledge is already fulfilled.'));
             $request->merge(['fund_id' => $pledge->fund_id, 'purpose' => null]);
         }
-        $data = $this->validated($request, $pledge !== null) + ['pledge_id' => $pledge?->id];
+        $data = $this->validated($request, true, $pledge !== null) + ['pledge_id' => $pledge?->id];
         if ($data['method'] !== 'Cash' && blank($data['reference'] ?? null)) {
             $this->refuse('reference', __('Add the transaction reference.'));
         }
@@ -56,7 +57,7 @@ class ContributionController extends Controller
     /** The treasurer records money received directly, for a member or a guest. */
     public function record(Request $request, Receipts $receipts)
     {
-        $data = $this->validated($request) + $request->validate(['user_id' => 'nullable|exists:users,id', 'payer_name' => 'nullable|required_without:user_id|string|max:120']);
+        $data = $this->validated($request, false) + $request->validate(['user_id' => 'nullable|exists:users,id', 'payer_name' => 'nullable|required_without:user_id|string|max:120']);
         if (($data['user_id'] ?? null) == $request->user()->id) {
             $this->refuse('user_id', __('Someone else must confirm your own contribution.'));
         }
@@ -73,11 +74,14 @@ class ContributionController extends Controller
 
     public function confirm(Request $request, Contribution $contribution, Receipts $receipts)
     {
-        abort_if($contribution->user_id === $request->user()->id, 403, __('Someone else must confirm your own contribution.'));
-        DB::transaction(function () use ($contribution, $receipts, $request) {
+        $this->mayAnswer($request, $contribution);
+        $data = $request->validate(['account_id' => 'nullable|integer']);
+        // The treasurer looked at the payment, so may put right the account the member chose.
+        $place = Accounts::place($data['account_id'] ?? $contribution->account_id, $contribution->method, false) ?? $this->refuse('account_id', __('Choose the account that received the money.'));
+        DB::transaction(function () use ($contribution, $receipts, $request, $place) {
             $row = Contribution::lockForUpdate()->findOrFail($contribution->id);
             abort_unless($row->status === 'pending', 409, __('Already handled.'));
-            $row->update(['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
+            $row->update($place + ['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
             $contribution->setRawAttributes($row->getAttributes(), true);
         });
         [$en, $sw] = ['', ''];
@@ -92,11 +96,14 @@ class ContributionController extends Controller
         return $this->done(__('Confirmed, receipt :no', ['no' => $contribution->receipt_no]));
     }
 
-    public function reject(Contribution $contribution)
+    public function reject(Request $request, Contribution $contribution)
     {
+        $this->mayAnswer($request, $contribution);
+        $why = $request->validate(['reason' => 'required|string|max:300'])['reason'];
         abort_unless($contribution->status === 'pending', 409, __('Already handled.'));
-        $contribution->update(['status' => 'rejected', 'handled_by' => auth()->id()]);
-        Notice::send($contribution->user_id, 'A contribution was not confirmed. Check the reference: '.$contribution->reference, 'Mchango haukuthibitishwa. Kagua namba ya muamala: '.$contribution->reference, 'my-contributions', 'contribution_answer');
+        $contribution->update(['status' => 'rejected', 'declined_reason' => $why, 'handled_by' => auth()->id()]);
+        $amount = 'TZS '.number_format($contribution->amount);
+        Notice::send($contribution->user_id, "Your contribution of $amount was not confirmed: $why", "Mchango wako wa $amount haukuthibitishwa: $why", 'my-contributions', 'contribution_answer');
         AuditEntry::record('Declined contribution', 'TZS '.number_format($contribution->amount));
 
         return $this->done(__('Declined'));
@@ -122,10 +129,19 @@ class ContributionController extends Controller
             abort_if($fund->balance() < $row->amount, 409, __('This money was already spent, so it cannot be voided.'));
             $row->update(['status' => 'voided', 'handled_by' => auth()->id()]);
         });
-        Notice::send([$contribution->user_id, ...User::office(null)], 'Contribution voided, receipt '.$contribution->receipt_no, 'Mchango umefutwa kwenye hesabu, risiti '.$contribution->receipt_no, 'my-contributions', 'contribution_answer');
+        $told = ['Contribution voided, receipt '.$contribution->receipt_no, 'Mchango umefutwa kwenye hesabu, risiti '.$contribution->receipt_no];
+        Notice::send($contribution->user_id, ...[...$told, 'my-contributions', 'contribution_answer']);
+        Notice::send(array_diff(User::office(null), [$contribution->user_id]), ...[...$told, 'finance', 'contribution_answer']);
         AuditEntry::record('Voided contribution', $contribution->receipt_no);
 
         return $this->done(__('Voided'));
+    }
+
+    /** Whoever handles the money, but never the giver. When the only one who handles it is the giver, an administrator answers. */
+    private function mayAnswer(Request $request, Contribution $contribution): void
+    {
+        abort_if($contribution->user_id === $request->user()->id, 403, __('Someone else must confirm your own contribution.'));
+        abort_unless($request->user()->mayConfirm($contribution), 403);
     }
 
     /** The one-time gift that opens the calling result: full amount, the chosen fund, and never twice. */
@@ -161,13 +177,14 @@ class ContributionController extends Controller
         }
     }
 
-    private function validated(Request $request, bool $closed = false): array
+    private function validated(Request $request, bool $giving, bool $closed = false): array
     {
         $data = $request->validate([
             'fund_id' => ['required', $closed ? Rule::exists('funds', 'id') : Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
-            'method' => ['required', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
+            'account_id' => 'nullable|integer', 'method' => ['nullable', 'required_without:account_id', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
             'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today', 'purpose' => ['nullable', Rule::in([CallingGift::PURPOSE])],
         ]);
+        $data = (Accounts::place($data['account_id'] ?? null, $data['method'] ?? null, $giving) ?? $this->refuse('account_id', $giving ? __('Choose the KDTC account you paid into.') : __('Choose the account that received the money.'))) + $data;
         $data['reference'] = filled($data['reference'] ?? null) ? mb_strtoupper(trim($data['reference'])) : null;
         if ($data['reference'] && Contribution::where('method', $data['method'])->where('reference', $data['reference'])->whereIn('status', ['pending', 'confirmed'])->exists()) {
             $this->refuse('reference', __('This transaction reference was already used.'));

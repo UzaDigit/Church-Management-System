@@ -24,16 +24,16 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded contributions');
 
-        return self::csv('kdtc-contributions', ['Date', 'Receipt', 'From', 'Fund', 'Amount TZS', 'Method', 'Reference', 'Status'],
-            Contribution::with(['user', 'fund'])->orderBy('id')->lazy()->map(fn ($c) => [$c->paid_on, $c->receipt_no, $c->payer(), $c->fund->name_sw, $c->amount, $c->method, $c->reference, $c->status]));
+        return self::csv('kdtc-contributions', ['Date', 'Receipt', 'From', 'Fund', 'Amount TZS', 'Method', 'Account', 'Reference', 'Status'],
+            Contribution::with(['user', 'fund', 'account'])->orderBy('id')->lazy()->map(fn ($c) => [$c->paid_on, $c->receipt_no, $c->payer(), $c->fund->name_sw, $c->amount, $c->method, $c->account?->name, $c->reference, $c->status]));
     }
 
     public function expenses()
     {
         AuditEntry::record('Downloaded expenses');
 
-        return self::csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
-            Expense::with(['user', 'fund', 'department', 'project'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->amount, $e->status, $e->user?->name]));
+        return self::csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Paid from', 'Amount TZS', 'Status', 'Requested by'],
+            Expense::with(['user', 'fund', 'department', 'project', 'account'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->account?->name, $e->amount, $e->status, $e->user?->name]));
     }
 
     public static function csv(string $name, array $header, iterable $rows): StreamedResponse

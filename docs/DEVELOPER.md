@@ -129,3 +129,14 @@ Sharing: `report_shares` holds which member reads which report and which parts. 
 ## Recent actions
 
 `GET /api/audit` (administrators) reads `audit_entries` forty at a time, by kind and words. `AuditEntry::kind()` decides the kind from the English action, so a new action may need a word there, and its Kiswahili in `lang/sw.json`. `ActionList.vue` puts them under days and folds repeats into one line.
+
+## Accounts (bank, mobile money, cash)
+
+`accounts` holds where the money is; funds say what it is for. A confirmed contribution has `account_id` (received into), a paid expense has `account_id` (paid from), and `account_moves` are transfers, which are neither income nor spending. `App\Services\Accounts` works everything out from these rows: balance = `opening_balance` + everything dated on or after `opening_on`. `Accounts::place()` decides the account and the method of a payment; while there are no accounts only the method is asked. Administrators add and change accounts, whoever has `finance_handle` moves money and confirms, `finance_see` reads. Members get only `pay_to` (name, number, holder), never a balance.
+
+## Answers that were missing before
+
+- Declining a member, a contribution or a testimony needs a reason (`declined_reason`), which the person reads. A declined person has the status `declined`, sees `AskAgain.vue`, and returns to `pending`.
+- `User::mayConfirm()`: nobody confirms their own gift; when the giver is the only one who handles money, an administrator does it.
+- Follow-ups and tasks given to nobody can be given later (`PUT /api/care/{id}`, `PUT /api/tasks/{id}`). A money request can be withdrawn while it waits.
+

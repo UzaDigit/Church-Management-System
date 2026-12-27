@@ -1,12 +1,11 @@
 <script setup>
-import { computed } from 'vue';
 import { store, useForm } from '../store';
 import { money, t, today } from '../i18n';
+import AccountField from './AccountField.vue';
 /** The one-time gift: how to give, the form, and what is waiting. */
 const props = defineProps({ gift: Object });
 const emit = defineEmits(['sent']);
-const form = useForm({ purpose: 'calling', fund_id: props.gift.fund_id, amount: props.gift.amount, method: 'M-Pesa', reference: '', paid_on: today() });
-const methods = computed(() => store.state.methods.map((m) => ({ value: m, label: m === 'Cash' ? t('Cash', 'Taslimu') : m === 'Bank' ? t('Bank', 'Benki') : m })));
+const form = useForm({ purpose: 'calling', fund_id: props.gift.fund_id, amount: props.gift.amount, account_id: null, method: store.state.pay_to.length ? null : 'M-Pesa', reference: '', paid_on: today() });
 const send = async () => { if (await form.send('POST', 'contributions')) emit('sent'); };
 </script>
 
@@ -19,7 +18,7 @@ const send = async () => { if (await form.send('POST', 'contributions')) emit('s
         <form v-else class="d-grid gap-3" @submit.prevent="send">
             <div class="wait"><b>{{ t('1. Send the gift', '1. Tuma sadaka') }}</b><div class="words">{{ gift.how }}</div></div><b>{{ t('2. Then record it here', '2. Kisha irekodi hapa') }}</b>
             <div class="row g-3"><div class="col-sm-6"><FormField name="amount" :form="form" type="number" inputmode="numeric" :min="gift.amount" step="1" :label="t('Amount (TZS)', 'Kiasi (TZS)')" required /></div><div class="col-sm-6"><FormField name="paid_on" :form="form" type="date" :max="today()" :label="t('Date paid', 'Tarehe ya malipo')" required /></div>
-                <div class="col-sm-6"><FormField name="method" :form="form" :label="t('Paid by', 'Njia ya malipo')" :options="methods" /></div><div class="col-sm-6"><FormField name="reference" :form="form" :label="t('Transaction reference', 'Namba ya muamala')" :required="form.data.method !== 'Cash'" maxlength="60" /></div></div>
+                <div class="col-12"><AccountField :form="form" giving /></div><div class="col-12"><FormField name="reference" :form="form" :label="t('Transaction reference', 'Namba ya muamala')" :required="form.data.method !== 'Cash'" maxlength="60" /></div></div>
             <p v-if="form.problem || form.errors.purpose || form.errors.fund_id" class="text-danger mb-0">{{ form.problem || form.errors.purpose || form.errors.fund_id }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('I have given', 'Nimetoa sadaka') }}</button>
         </form>
         <p class="small text-secondary mb-0">{{ t('Not able to give now? Speak with a KDTC leader. An administrator can open it for you.', 'Huwezi kwa sasa? Zungumza na kiongozi wa KDTC. Msimamizi anaweza kukufungulia.') }}</p>

@@ -15,7 +15,7 @@ class LeadershipController extends Controller
 {
     public function index()
     {
-        $holders = User::where('role', '!=', 'member')->where('status', '!=', 'pending')->orderBy('name')->get();
+        $holders = User::where('role', '!=', 'member')->whereNotIn('status', ['pending', 'declined'])->orderBy('name')->get();
         $teams = Leader::whereNotNull('user_id')->pluck('team', 'user_id');
 
         return [
@@ -65,7 +65,7 @@ class LeadershipController extends Controller
     public function appoint(Request $request, User $member)
     {
         $data = $request->validate(['leadership_id' => 'nullable|exists:leaderships,id', 'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader', 'team' => ['nullable', Rule::in(Leader::TEAMS)]]);
-        abort_if($member->status === 'pending', 409, __('Approve this member first.'));
+        abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
         $new = isset($data['leadership_id']) ? Leadership::find($data['leadership_id']) : null;
         if ($member->is($request->user()) && $new?->key !== 'admin') {
             $this->refuse('leadership_id', __('You cannot remove your own administrator access.'));

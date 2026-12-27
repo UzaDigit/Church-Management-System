@@ -10,17 +10,11 @@ use App\Models\Department;
 use App\Models\Expense;
 use App\Services\Analytics;
 use App\Services\FinancialStatement;
-use App\Services\ReportBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function show(Request $request, ReportBuilder $report)
-    {
-        return $report->build(...$this->period($request));
-    }
-
     /** One section of the advanced analytics, if this person may open it. */
     public function analytics(Request $request, string $section, Analytics $analytics)
     {
@@ -48,14 +42,6 @@ class ReportController extends Controller
         AuditEntry::record('Downloaded analytics', "{$from->toDateString()} - {$to->toDateString()} (".implode(', ', array_keys($parts)).')');
 
         return response()->download($path, "KDTC-uchambuzi-{$from->toDateString()}-{$to->toDateString()}.$format", ['Content-Type' => $format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
-    }
-
-    public function csv(Request $request, ReportBuilder $report)
-    {
-        [$from, $to] = $this->period($request);
-        AuditEntry::record('Downloaded report');
-
-        return $this->download($report->flat($from, $to), "kdtc-report-{$from->toDateString()}-{$to->toDateString()}");
     }
 
     /** Monthly, quarterly, half-year and yearly financial report. */

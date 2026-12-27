@@ -17,6 +17,7 @@ return [
         'leadership' => ['in' => 'security', 'sw' => 'Uteuzi wa kiongozi au ruhusa kubadilika', 'en' => 'A leader appointed, or permissions changed', 'to' => $all, 'email' => $all],
 
         'leader_page' => ['in' => 'people', 'sw' => 'Wasifu wa umma wa kiongozi', 'en' => 'Public profile of a leader', 'to' => $office, 'email' => []],
+        'account' => ['in' => 'security', 'sw' => 'Akaunti ya KDTC imeongezwa au imebadilishwa', 'en' => 'A KDTC account added or changed', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_new' => ['in' => 'money', 'sw' => 'Mchango mpya', 'en' => 'New contribution', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_answer' => ['in' => 'money', 'sw' => 'Risiti: mchango umethibitishwa, umekataliwa au umefutwa', 'en' => 'Receipt: contribution confirmed, declined or voided', 'to' => $all, 'email' => $all],
         'expense_new' => ['in' => 'money', 'sw' => 'Matumizi yanasubiri idhini', 'en' => 'Expense waiting for approval', 'to' => $office, 'email' => $office],
@@ -29,7 +30,7 @@ return [
 
         'member_new' => ['in' => 'people', 'sw' => 'Mwanachama mpya amejisajili', 'en' => 'New member registered', 'to' => $office, 'email' => ['admin', 'leader']],
         'partner_new' => ['in' => 'people', 'sw' => 'Kanisa au taasisi inaomba ushirika au mafunzo', 'en' => 'A church or organisation asks for partnership or training', 'to' => ['admin'], 'email' => ['admin']],
-        'member_approved' => ['in' => 'people', 'sw' => 'Uanachama umeidhinishwa', 'en' => 'Membership approved', 'to' => ['member'], 'email' => ['member']],
+        'member_approved' => ['in' => 'people', 'sw' => 'Uanachama umeidhinishwa au umekataliwa', 'en' => 'Membership approved or declined', 'to' => ['member'], 'email' => ['member']],
         'member_left' => ['in' => 'people', 'sw' => 'Mwanachama amefuta akaunti yake', 'en' => 'A member deleted their account', 'to' => $office, 'email' => ['admin']],
         'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],
 
@@ -40,7 +41,7 @@ return [
         'class_joined' => ['in' => 'classes', 'sw' => 'Mwanachama amejiunga na darasa', 'en' => 'A member joined a class', 'to' => $all, 'email' => []],
         'class_week' => ['in' => 'classes', 'sw' => 'Wiki mpya ya darasa imefunguliwa', 'en' => 'A new class week is open', 'to' => $all, 'email' => []],
 
-        'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limeahirishwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],
+        'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limefutwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],
         'announcement' => ['in' => 'ministry', 'sw' => 'Tangazo jipya', 'en' => 'New announcement', 'to' => $all, 'email' => []],
         'activity_new' => ['in' => 'ministry', 'sw' => 'Tukio jipya kwenye kalenda', 'en' => 'New event on the calendar', 'to' => $all, 'email' => []],
         'prayer' => ['in' => 'ministry', 'sw' => 'Ombi jipya la maombi (maneno yake hayatumwi)', 'en' => 'New prayer request (its words are never sent)', 'to' => $all, 'email' => []],

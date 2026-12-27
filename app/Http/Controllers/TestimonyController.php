@@ -22,7 +22,7 @@ class TestimonyController extends Controller
     {
         abort_unless($testimony->user_id === $request->user()->id, 403);
         // Changed words are read again before anyone sees them.
-        $testimony->update($this->validated($request) + ['status' => 'pending', 'on_public_page' => false]);
+        $testimony->update($this->validated($request) + ['status' => 'pending', 'on_public_page' => false, 'declined_reason' => null]);
         $this->tell($testimony);
 
         return $this->done(__('Sent for approval'));
@@ -46,11 +46,14 @@ class TestimonyController extends Controller
         return $this->done($testimony->public_consent ? __('Now on the public page') : __('Now visible to members'));
     }
 
-    public function reject(Testimony $testimony)
+    /** With the reason, so that the member can correct it and send it again. */
+    public function reject(Request $request, Testimony $testimony)
     {
+        $why = $request->validate(['reason' => 'required|string|max:300'])['reason'];
         abort_unless($testimony->status === 'pending', 409, __('Already handled.'));
-        $testimony->update(['status' => 'rejected']);
-        Notice::send($testimony->user_id, 'Your testimony was not published: '.$testimony->title, 'Ushuhuda wako haukuchapishwa: '.$testimony->title, 'testimonies', 'testimony_answer');
+        $testimony->update(['status' => 'rejected', 'declined_reason' => $why]);
+        Notice::send($testimony->user_id, "Your testimony \"{$testimony->title}\" was not published: $why", "Ushuhuda wako \"{$testimony->title}\" haukuchapishwa: $why", 'testimonies', 'testimony_answer');
+        AuditEntry::record('Declined testimony', $testimony->title);
 
         return $this->done(__('Declined'));
     }

@@ -116,24 +116,4 @@ class ReportBuilder
             'tasks_done' => $this->between(Task::query(), 'done_on', $from, $to)->count(),
         ];
     }
-
-    /** The same numbers as rows for Excel. */
-    public function flat(CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $r = $this->build($from, $to);
-        $f = $r['finance'];
-        $rows = [['Section', 'Item', 'Value', 'Detail'], ['Period', $r['from'], $r['to'], ''], ['Finance', 'Received TZS', $f['received'], ''], ['Finance', 'Spent TZS', $f['spent'], ''], ['Finance', 'Net TZS', (int) ($f['received'] - $f['spent']), ''], ['Finance', 'Contributions', $f['gifts'], ''], ['Finance', 'Members who gave', $f['givers'], ''], ['Finance', 'Pledged TZS', $f['pledged'], 'Paid '.$f['pledges_paid']]];
-        foreach ($f['months'] as $m) { $rows[] = ['Month', $m['month'], $m['in'], 'Spent '.$m['out']]; }
-        foreach ($f['funds'] as $x) { $rows[] = ['Fund', $x['name_sw'], $x['received'], 'Spent '.$x['spent'].', balance now '.$x['balance']]; }
-        foreach ($f['projects'] as $x) { $rows[] = ['Project spending', $x['name_sw'], $x['spent'], 'All time '.$x['spent_all'].', budget '.$x['budget']]; }
-        foreach ($f['departments'] as $x) { $rows[] = ['Department spending', $x['name_sw'], $x['spent'], 'Budget '.$f['budget_year'].': '.$x['budget']]; }
-        foreach (['active', 'pending', 'joined', 'graduated'] as $k) { $rows[] = ['Members', ucfirst($k), $r['members'][$k], '']; }
-        foreach ($r['members']['regions'] as $x) { $rows[] = ['Members by region', $x['label'] ?: '-', $x['value'], '']; }
-        foreach ($r['members']['departments'] as $x) { $rows[] = ['Members by department', $x['name_sw'], $x['value'], '']; }
-        foreach ($r['members']['centres'] as $x) { $rows[] = ['Members by centre', $x['label'], $x['value'], '']; }
-        foreach ($r['activities']['sessions'] as $x) { $rows[] = ['Attendance', $x['starts_on'].' '.$x['title_sw'], $x['attended'], 'Said yes '.$x['going']]; }
-        foreach (['testimonies', 'prayers', 'answered', 'classes', 'tasks_open', 'tasks_done'] as $k) { $rows[] = ['Community', ucfirst(str_replace('_', ' ', $k)), $r['community'][$k], '']; }
-
-        return $rows;
-    }
 }

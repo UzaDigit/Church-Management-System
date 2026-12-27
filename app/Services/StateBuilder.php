@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\SiteController;
+use App\Models\Account;
 use App\Models\Activity;
 use App\Models\Announcement;
 use App\Models\Centre;
@@ -48,10 +49,10 @@ class StateBuilder
         $state['me'] = $this->profile($user) + ['can' => [
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
-            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
+            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'property' => $user->isStaff() || $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [],
-        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
+        ], 'must_change_password' => $user->must_change_password, 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;
@@ -61,6 +62,8 @@ class StateBuilder
             'now' => now()->timestamp,
             'meetings' => app(Meetings::class)->today($user),
             'methods' => config('kdtc.payment_methods'),
+            // Where members may pay into. The balances are only for those who see the money, below.
+            'pay_to' => Account::open()->where('for_giving', true)->where('method', '!=', 'Cash')->orderBy('id')->get(['id', 'name', 'method', 'holder', 'number', 'note']),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en', 'kind']),
             'funds' => $this->funds($user),
             'my_contributions' => $user->contributions()->orderByDesc('paid_on')->orderByDesc('id')->get()->map(fn ($c) => $this->contribution($c, $user)),
@@ -81,7 +84,8 @@ class StateBuilder
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
                 'attendance' => $user->takesAttendance() ? AttendanceController::unticked()->count() : 0,
                 'partners' => $user->isAdmin() ? PartnerApplication::where('status', 'pending')->count() : 0,
-                'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+                // Given to this person, and for those who manage care also the ones nobody was given.
+                'care' => FollowUp::whereNull('done_on')->where(fn ($q) => $q->where('assigned_to', $user->id)->when($user->managesCare(), fn ($q) => $q->orWhereNull('assigned_to')))->count(),
             ],
         ];
 
@@ -96,6 +100,8 @@ class StateBuilder
         if ($user->seesFinance()) {
             $state['pending_contributions'] = Contribution::with('user', 'pledge')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
             $state['reports'] = $this->reports();
+            $balances = app(Accounts::class)->balances();
+            $state['accounts'] = Account::orderBy('id')->get(['id', 'name', 'method', 'is_open'])->map(fn ($a) => $a->toArray() + ['balance' => $balances[$a->id]]);
         }
         if ($user->handlesFinance()) {
             $state['calling_amount'] = app(CallingGift::class)->amount();
@@ -158,7 +164,8 @@ class StateBuilder
 
     public function contribution(Contribution $c, User $viewer): array
     {
-        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no', 'purpose', 'pledge_id'])
+        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no', 'purpose', 'pledge_id', 'account_id', 'declined_reason'])
+            + ['can_confirm' => $c->status === 'pending' && $viewer->seesFinance() && $viewer->mayConfirm($c)]
             + ($c->pledge_id && $c->status === 'pending' && $c->pledge ? ['pledge' => ['amount' => $c->pledge->amount, 'paid' => $c->pledge->paid()]] : []) + ['payer' => $c->payer(), 'mine' => $c->user_id === $viewer->id];
     }
 
@@ -197,7 +204,7 @@ class StateBuilder
                     'amens' => $t->amens->count(), 'amened' => $t->amens->contains('id', $user->id),
                 ];
 
-                return $mine || $user->may('testimonies') ? $row + $t->only(['name_display', 'public_consent', 'show_photo']) + ['photo_waiting' => $t->wantsPhoto() && ! $t->photoApproved()] : $row;
+                return $mine || $user->may('testimonies') ? $row + $t->only(['name_display', 'public_consent', 'show_photo', 'declined_reason']) + ['photo_waiting' => $t->wantsPhoto() && ! $t->photoApproved()] : $row;
             });
     }
 
@@ -227,7 +234,7 @@ class StateBuilder
         $names = fn ($list, $e) => $list->where('id', '!=', $e->user_id)->pluck('name')->values();
 
         return Expense::with('user')->when(! $user->seesFinance() && ! $user->approvesExpenses(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
-            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason']) + [
+            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason', 'account_id']) + [
                 'by' => $e->user?->name, 'mine' => $e->user_id === $user->id, 'can_approve' => $user->mayApprove($e),
                 // Who the request is waiting for, so nobody has to guess.
                 'waits_for' => $e->status === 'requested' ? $names($e->user?->role === 'admin' ? $forAdmins : $usual, $e) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),

@@ -8,6 +8,7 @@ use App\Models\Notice;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Looking after members. Seen by administrators, the Welfare leader and assistants, and the person given the follow-up. */
 class CareController extends Controller
@@ -21,7 +22,7 @@ class CareController extends Controller
 
         return [
             'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->orderByRaw('done_on is not null')->latest('id')->limit(300)->get()
-                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on']) + ['name' => $f->user->name, 'phone' => $f->user->phone, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
+                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to']) + ['name' => $f->user->name, 'phone' => $f->user->phone, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
             'absent' => $manage ? $this->absent() : [],
             'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
         ];
@@ -32,6 +33,19 @@ class CareController extends Controller
         abort_unless($request->user()->managesCare(), 403);
         $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => 'required|in:absent,new,salvation,visit,encourage,other', 'note' => 'nullable|string|max:1000', 'assigned_to' => 'nullable|exists:users,id']) + ['created_by' => $request->user()->id]);
         Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
+
+        return $this->done(__('Saved'));
+    }
+
+    /** Gives an open follow-up to someone, or to someone else. */
+    public function assign(Request $request, FollowUp $follow)
+    {
+        abort_unless($request->user()->managesCare(), 403);
+        abort_if($follow->done_on, 409, __('Already handled.'));
+        $follow->update($request->validate(['assigned_to' => ['required', 'integer', Rule::exists('users', 'id')->where('status', 'active')]]));
+        if ($follow->wasChanged('assigned_to')) {
+            Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
+        }
 
         return $this->done(__('Saved'));
     }

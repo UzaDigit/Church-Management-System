@@ -43,7 +43,7 @@ class MemberController extends Controller
         if ($request->user()->isAdmin() && $member->is($request->user()) && ($category?->key !== 'admin' || $data['status'] !== 'active')) {
             $this->refuse('role', __('You cannot remove your own administrator access.'));
         }
-        abort_if($member->status === 'pending', 409, __('Approve this member first.'));
+        abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
 
         $weeks = (int) $data['weeks_completed'];
         $before = $member->leadership()?->id;
@@ -81,8 +81,8 @@ class MemberController extends Controller
 
     public function approve(User $member)
     {
-        abort_unless($member->status === 'pending', 409, __('Already handled.'));
-        $member->update(['status' => 'active', 'joined_on' => now()->toDateString()]);
+        abort_unless(in_array($member->status, ['pending', 'declined'], true), 409, __('Already handled.'));
+        $member->update(['status' => 'active', 'declined_reason' => null, 'joined_on' => now()->toDateString()]);
         AuditEntry::record('Approved member', $member->name);
         Notice::send($member->id, 'Welcome to KDTC. Your membership is active.', 'Karibu KDTC. Uanachama wako umeidhinishwa.', 'home', 'member_approved');
 
@@ -91,6 +91,8 @@ class MemberController extends Controller
         if ($class) {
             $class->students()->syncWithoutDetaching([$member->id]);
             Notice::send($member->id, 'You joined the class: '.$class->english(), 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
+        } elseif ($member->wants_class_id) {
+            Notice::send($member->id, 'The class you asked for is no longer taking students. See the other classes.', 'Darasa uliloomba halipokei wanafunzi tena. Angalia madarasa mengine.', 'classes', 'class_joined');
         }
         // The programme they signed up for there. A weekly session that has passed gives its next day.
         $event = $member->wants_activity_id ? Activity::find($member->wants_activity_id) : null;
@@ -106,13 +108,16 @@ class MemberController extends Controller
         return $this->done(__(':name is now a member', ['name' => $member->name]));
     }
 
-    public function decline(User $member)
+    /** The person sees the reason when they open the app, and may ask again. "All records" deletes them for good. */
+    public function decline(Request $request, User $member)
     {
+        $why = $request->validate(['reason' => 'required|string|max:300'])['reason'];
         abort_unless($member->status === 'pending', 409, __('Already handled.'));
+        $member->update(['status' => 'declined', 'declined_reason' => $why]);
         AuditEntry::record('Declined membership', $member->name);
-        $member->delete();
+        Notice::send($member->id, "Your request to join KDTC was not accepted: $why", "Ombi lako la kujiunga na KDTC halikukubaliwa: $why", 'home', 'member_approved');
 
-        return $this->done(__('Request removed'));
+        return $this->done(__('Declined'));
     }
 
     public function resetPassword(Request $request, User $member)

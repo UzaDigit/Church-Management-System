@@ -24,6 +24,7 @@ class SetupController extends Controller
     {
         $data = $this->names($request);
         $department?->exists ? $department->update($data) : Department::create($data);
+        AuditEntry::record('Saved department', $data['name_sw']);
 
         return $this->done(__('Saved'));
     }
@@ -103,6 +104,7 @@ class SetupController extends Controller
     {
         $data = $request->validate(['name' => 'required|string|max:120', 'church' => 'nullable|string|max:160', 'region' => 'nullable|string|max:60', 'contact' => 'nullable|string|max:160', 'is_open' => 'required|boolean']);
         $centre?->exists ? $centre->update($data) : Centre::create($data);
+        AuditEntry::record('Saved centre', $data['name']);
 
         return $this->done(__('Saved'));
     }

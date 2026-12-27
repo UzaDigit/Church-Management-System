@@ -60,6 +60,18 @@ class AuthController extends Controller
         return $this->done();
     }
 
+    /** Someone who was declined has put right what was missing, and asks again. */
+    public function again(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->status === 'declined', 409, __('Already handled.'));
+        $data = $request->validate(['name' => 'sometimes|required|string|max:120', 'church' => 'sometimes|required|string|max:190', 'email' => 'nullable|email|max:190']);
+        $user->update($data + ['status' => 'pending', 'declined_reason' => null]);
+        Notice::send(User::office('members'), "Asks again to join: {$user->name}, {$user->phone}", "Anaomba tena kujiunga: {$user->name}, {$user->phone}", 'members', 'member_new');
+
+        return $this->done(__('Sent for approval'));
+    }
+
     public function logout(Request $request)
     {
         Auth::logout();

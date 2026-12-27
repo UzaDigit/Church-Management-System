@@ -16,6 +16,8 @@ class Contribution extends Model
 
     public function user() { return $this->belongsTo(User::class); }
 
+    public function account() { return $this->belongsTo(Account::class); }
+
     public function fund() { return $this->belongsTo(Fund::class); }
 
     public function pledge() { return $this->belongsTo(Pledge::class); }

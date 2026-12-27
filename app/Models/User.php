@@ -78,6 +78,16 @@ class User extends Authenticatable
         return $this->isAdmin() ? ! static::allowed('finance_handle')->exists() : $this->may('finance_handle');
     }
 
+    /** Nobody confirms their own gift. If the giver is the only one who handles the money, an administrator does it. */
+    public function mayConfirm(Contribution $c): bool
+    {
+        if ($c->user_id === $this->id) {
+            return false;
+        }
+
+        return $this->handlesFinance() || ($this->isAdmin() && ! static::allowed('finance_handle')->whereKeyNot($c->user_id ?? 0)->exists());
+    }
+
     public function seesFinance(): bool { return $this->may('finance_see'); }
 
     public function approvesExpenses(): bool { return $this->may('expenses_approve'); }

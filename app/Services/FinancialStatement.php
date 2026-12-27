@@ -54,7 +54,7 @@ class FinancialStatement
             'finished' => $to->toDateString() < now()->toDateString(), 'made_on' => now()->toDateString(),
             'opening' => $funds->sum('opening'), 'income' => $funds->sum('in'), 'income_before' => $funds->sum('in_before'),
             'spent' => $funds->sum('out'), 'spent_before' => array_sum($spentBefore), 'closing' => $funds->sum('closing'),
-            'funds' => $funds, 'projects' => $projects, 'months' => $months,
+            'funds' => $funds, 'projects' => $projects, 'months' => $months, 'accounts' => app(Accounts::class)->period($from->toDateString(), $to->toDateString()),
             'waiting' => ['count' => Contribution::where('status', 'pending')->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->count(), 'amount' => (int) Contribution::where('status', 'pending')->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])->sum('amount')],
             'unpaid' => ['count' => Expense::where('status', 'approved')->count(), 'amount' => (int) Expense::where('status', 'approved')->sum('amount')],
         ];
@@ -74,6 +74,10 @@ class FinancialStatement
         foreach ($s['projects'] as $p) { $rows[] = ['', $p['name_sw'], $p['out'], $p['out_before']]; }
         $rows = [...$rows, ['', 'Jumla ya matumizi', $s['spent'], $s['spent_before']], [], ['Ziada au upungufu', '', $s['income'] - $s['spent']], ['Salio la kufunga', '', $s['closing']], [], ['MIFUKO', 'Mfuko', 'Salio la kuanzia', 'Mapato', 'Matumizi', 'Salio la kufunga']];
         foreach ($s['funds'] as $f) { $rows[] = ['', $f['name_sw'], $f['opening'], $f['in'], $f['out'], $f['closing']]; }
+        if (count($s['accounts'] ?? [])) {
+            $rows = [...$rows, [], ['AKAUNTI', 'Akaunti', 'Salio la kuanzia', 'Zilizoingia', 'Zilizotoka', 'Uhamisho', 'Salio la kufunga']];
+            foreach ($s['accounts'] as $a) { $rows[] = ['', $a['name'], $a['opening'], $a['in'], $a['out'], $a['moved'], $a['closing']]; }
+        }
         $rows = [...$rows, [], ['MIEZI', 'Mwezi', 'Mapato', 'Matumizi']];
         foreach ($s['months'] as $m) { $rows[] = ['', $m['month'], $m['in'], $m['out']]; }
 

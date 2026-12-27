@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
@@ -62,6 +63,7 @@ Route::prefix('api')->group(function () {
 
     Route::middleware('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::post('membership/again', [AuthController::class, 'again'])->middleware('throttle:10,60');   // declined, and asks once more
         Route::put('about/salvation', [AuthController::class, 'salvation']);   // also while waiting for approval
         Route::put('password', [AuthController::class, 'password'])->middleware('throttle:20,15');
     });
@@ -146,11 +148,13 @@ Route::prefix('api')->group(function () {
 
         Route::get('tasks', [TaskController::class, 'index']);
         Route::post('tasks', [TaskController::class, 'store']);
+        Route::put('tasks/{task}', [TaskController::class, 'update']);
         Route::post('tasks/{task}/finish', [TaskController::class, 'finish']);
         Route::delete('tasks/{task}', [TaskController::class, 'destroy']);
 
         Route::get('care', [CareController::class, 'index']);
         Route::post('care', [CareController::class, 'store']);
+        Route::put('care/{follow}', [CareController::class, 'assign']);
         Route::post('care/{follow}/finish', [CareController::class, 'finish']);
 
         Route::middleware('can:staff')->group(function () {
@@ -160,6 +164,7 @@ Route::prefix('api')->group(function () {
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::post('expenses/{expense}/approve', [ExpenseController::class, 'approve']);
             Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject']);
+            Route::post('expenses/{expense}/withdraw', [ExpenseController::class, 'withdraw']);
         });
 
         // Checked in the controller: administrators, and the building leader and assistants.
@@ -170,15 +175,20 @@ Route::prefix('api')->group(function () {
 
         Route::middleware('can:see-finance')->group(function () {
             Route::get('contributions', [ContributionController::class, 'index']);
+            // Checked in the controller: whoever handles the money, never the giver.
+            Route::post('contributions/{contribution}/confirm', [ContributionController::class, 'confirm']);
+            Route::post('contributions/{contribution}/reject', [ContributionController::class, 'reject']);
+            Route::get('accounts', [AccountController::class, 'index']);
+            Route::get('accounts/{account}/ledger', [AccountController::class, 'ledger'])->whereNumber('account');
             Route::get('statement', [ReportController::class, 'statement']);
-            Route::get('report', [ReportController::class, 'show']);
             Route::put('budgets', [ReportController::class, 'saveBudget']);
         });
 
         Route::middleware('can:finance')->group(function () {
             Route::post('contributions/record', [ContributionController::class, 'record']);
-            Route::post('contributions/{contribution}/confirm', [ContributionController::class, 'confirm']);
-            Route::post('contributions/{contribution}/reject', [ContributionController::class, 'reject']);
+            Route::post('account-moves', [AccountController::class, 'move']);
+            Route::delete('account-moves/{move}', [AccountController::class, 'cancelMove']);
+            Route::put('accounts/assign', [AccountController::class, 'assign']);
             Route::post('contributions/{contribution}/void', [ContributionController::class, 'void']);
             Route::post('expenses/{expense}/pay', [ExpenseController::class, 'pay']);
         });
@@ -250,6 +260,9 @@ Route::prefix('api')->group(function () {
             Route::put('members/{member}/leadership', [LeadershipController::class, 'appoint']);
             Route::post('departments', [SetupController::class, 'saveDepartment']);
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
+            Route::post('accounts', [AccountController::class, 'save']);
+            Route::put('accounts/{account}', [AccountController::class, 'save'])->whereNumber('account');
+            Route::delete('accounts/{account}', [AccountController::class, 'destroy']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
             Route::put('kdtc-report/signatures', [ReportSignatureController::class, 'choose']);
@@ -309,7 +322,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
     Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
-    Route::get('report.csv', [ReportController::class, 'csv'])->middleware('can:see-finance');
+    Route::get('accounts/{account}.csv', [AccountController::class, 'csv'])->whereNumber('account')->middleware('can:see-finance');
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
 });
 

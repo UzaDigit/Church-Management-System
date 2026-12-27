@@ -80,7 +80,7 @@ class ActivityController extends Controller
         // Cancelled, not deleted, so the weekly schedule does not create it again.
         $activity->update(['cancelled' => true]);
         if (($activity->ends_on ?? $activity->starts_on) >= now()->toDateString()) {
-            Notice::send($this->coming($activity), 'Event cancelled: '.$activity->title_en.', '.$this->day($activity), 'Tukio limeahirishwa: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_cancelled');
+            Notice::send($this->coming($activity), 'Event cancelled: '.$activity->title_en.', '.$this->day($activity), 'Tukio limefutwa: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_cancelled');
         }
 
         return $this->done(__('Removed'));
@@ -89,6 +89,7 @@ class ActivityController extends Controller
     public function going(Request $request, Activity $activity)
     {
         abort_if($activity->cancelled, 404);
+        abort_if(! $activity->month_only && ($activity->ends_on ?? $activity->starts_on) < now()->toDateString(), 409, __('This event has already passed.'));
         $going = $request->validate(['going' => 'required|boolean'])['going'];
         $activity->people()->syncWithoutDetaching([$request->user()->id => ['going' => $going]]);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\AuditEntry;
 use App\Models\Expense;
 use App\Models\Fund;
@@ -25,6 +26,16 @@ class ExpenseController extends Controller
         Notice::send($approvers->pluck('id'), 'Expense waiting for approval: '.$this->label($expense), 'Matumizi yanasubiri idhini: '.$this->label($expense), 'expenses', 'expense_new');
 
         return $this->done(__('Sent for approval'));
+    }
+
+    /** Whoever asked takes the request back while it still waits. */
+    public function withdraw(Request $request, Expense $expense)
+    {
+        abort_unless($expense->user_id === $request->user()->id, 403);
+        abort_unless(Expense::whereKey($expense->id)->where('status', 'requested')->delete(), 409, __('Already handled.'));
+        AuditEntry::record('Withdrew own money request', $this->label($expense));
+
+        return $this->done(__('Removed'));
     }
 
     public function approve(Request $request, Expense $expense)
@@ -52,13 +63,21 @@ class ExpenseController extends Controller
     public function pay(Request $request, Expense $expense)
     {
         // Normally the project's fund; the treasurer may pay from another one.
-        $fundId = $request->validate(['fund_id' => 'nullable|exists:funds,id'])['fund_id'] ?? $expense->fund_id;
-        DB::transaction(function () use ($request, $expense, $fundId) {
+        $data = $request->validate(['fund_id' => 'nullable|exists:funds,id', 'account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('is_open', true)]]);
+        $fundId = $data['fund_id'] ?? $expense->fund_id;
+        if (! isset($data['account_id']) && Account::open()->exists()) {
+            $this->refuse('account_id', __('Choose the account the money was paid from.'));
+        }
+        DB::transaction(function () use ($request, $expense, $fundId, $data) {
+            $account = Account::lockForUpdate()->find($data['account_id'] ?? 0);
             $fund = Fund::lockForUpdate()->findOrFail($fundId);
             $row = Expense::lockForUpdate()->findOrFail($expense->id);
             abort_unless($row->status === 'approved', 409, __('Already handled.'));
             abort_if($fund->balance() < $row->amount, 409, __('This fund does not have enough money. Choose another fund.'));
-            $row->update(['fund_id' => $fundId, 'status' => 'paid', 'paid_on' => now()->toDateString(), 'paid_by' => $request->user()->id]);
+            if ($account && $account->balance() < $row->amount) {
+                $this->refuse('account_id', __('This account does not have enough money.'));
+            }
+            $row->update(['fund_id' => $fundId, 'account_id' => $account?->id, 'status' => 'paid', 'paid_on' => now()->toDateString(), 'paid_by' => $request->user()->id]);
         });
         // Money that leaves KDTC is told to administrators too.
         Notice::send([$expense->user_id, ...User::office(null)], 'Expense paid: '.$this->label($expense), 'Matumizi yamelipwa: '.$this->label($expense), 'expenses', 'expense_answer');

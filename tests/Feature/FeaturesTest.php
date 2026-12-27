@@ -289,14 +289,10 @@ class FeaturesTest extends TestCase
         $p = Project::first();
         Expense::create(['department_id' => Department::first()->id, 'fund_id' => $fund->id, 'project_id' => $p->id, 'description' => 'x', 'amount' => 400, 'requested_on' => '2026-10-01', 'paid_on' => '2026-10-10', 'status' => 'paid']);
         Centre::create(['name' => 'Kituo A']);
-        $url = '/api/report?from=2026-10-01&to=2026-11-30';
-        $this->actingAs($u)->getJson($url)->assertForbidden();
-        $r = $this->actingAs($this->person('treasurer'))->getJson($url)->assertOk();
-        $r->assertJsonPath('finance.received', 3000)->assertJsonPath('finance.spent', 400)->assertJsonPath('finance.received_before', 700)->assertJsonPath('finance.months.0', ['month' => '2026-10', 'in' => 1000, 'out' => 400])->assertJsonPath('finance.projects.0.spent', 400);
-        $this->assertStringNotContainsString('Secret Giver', $r->getContent());
-        $csv = $this->get('/export/report.csv?from=2026-10-01&to=2026-11-30')->assertOk()->streamedContent();
-        $this->assertStringContainsString('"Received TZS",3000', $csv);
-        $this->getJson('/api/report?from=2020-01-01&to=2027-01-01')->assertStatus(422);
+        $r = app(\App\Services\ReportBuilder::class)->build(\Carbon\CarbonImmutable::parse('2026-10-01'), \Carbon\CarbonImmutable::parse('2026-11-30'));
+        $f = json_decode(json_encode($r['finance']), true);
+        $this->assertSame([3000, 400, 700, ['month' => '2026-10', 'in' => 1000, 'out' => 400], 400], [$f['received'], $f['spent'], $f['received_before'], $f['months'][0], $f['projects'][0]['spent']]);
+        $this->assertStringNotContainsString('Secret Giver', json_encode($r));
     }
 
     public function test_notices_reach_the_member_and_can_be_read(): void
@@ -994,5 +990,106 @@ class FeaturesTest extends TestCase
             $this->assertFileExists(public_path("weeks/en-$n.jpg"));
         }
         $this->actingAs($admin)->getJson('/api/classes')->assertOk();
+    }
+
+    public function test_money_is_kept_in_accounts(): void
+    {
+        [$admin, $treasurer, $u] = [$this->person('admin'), $this->person('treasurer'), $this->person()];
+        $fund = Fund::first();
+        $pay = ['fund_id' => $fund->id, 'amount' => 50000, 'paid_on' => now()->toDateString()];
+        $this->actingAs($u)->postJson('/api/contributions', $pay + ['method' => 'M-Pesa', 'reference' => 'OLD1'])->assertOk();   // before there were accounts
+        $bank = ['name' => 'Benki A', 'method' => 'Bank', 'holder' => 'KDTC', 'number' => '0150', 'opening_balance' => 100000, 'opening_on' => now()->subDays(3)->toDateString(), 'for_giving' => true, 'is_open' => true];
+        $this->postJson('/api/accounts', $bank)->assertForbidden();
+        $this->actingAs($treasurer)->postJson('/api/accounts', $bank)->assertForbidden();
+        $this->actingAs($admin)->postJson('/api/accounts', $bank)->assertOk();
+        $this->postJson('/api/accounts', ['name' => 'M-Pesa Lipa', 'method' => 'M-Pesa', 'number' => '555', 'opening_balance' => 0] + $bank)->assertOk();
+        $this->postJson('/api/accounts', ['name' => 'Sanduku', 'method' => 'Cash', 'opening_balance' => 0, 'opening_on' => now()->toDateString()])->assertOk();
+        [$a, $m, $box] = \App\Models\Account::orderBy('id')->get()->all();
+        // members see where to pay, never what is there
+        $this->actingAs($u)->getJson('/api/state')->assertJsonCount(2, 'state.pay_to')->assertJsonMissingPath('state.accounts')->assertJsonMissingPath('state.pay_to.0.balance')->assertJsonMissingPath('state.pay_to.0.opening_balance');
+        $this->getJson('/api/accounts')->assertForbidden();
+        $this->postJson('/api/contributions', $pay + ['method' => 'M-Pesa', 'reference' => 'NEW1'])->assertJsonValidationErrors('account_id');
+        $this->postJson('/api/contributions', $pay + ['account_id' => $m->id, 'reference' => 'NEW1'])->assertOk()->assertJsonPath('state.my_contributions.0.method', 'M-Pesa')->assertJsonPath('state.my_contributions.0.account_id', $m->id);
+        $this->postJson('/api/contributions', $pay + ['method' => 'Cash'])->assertOk()->assertJsonPath('state.my_contributions.0.account_id', $box->id);
+        // confirming the old one asks for its account; the treasurer may put the other right
+        $id = fn ($ref) => Contribution::where('reference', $ref)->value('id');
+        $this->actingAs($treasurer)->postJson('/api/contributions/'.$id('OLD1').'/confirm')->assertJsonValidationErrors('account_id');
+        $this->postJson('/api/contributions/'.$id('OLD1').'/confirm', ['account_id' => $a->id])->assertOk();
+        $this->postJson('/api/contributions/'.$id('NEW1').'/confirm')->assertOk();
+        $this->assertSame([150000, 50000, 0], [$a->balance(), $m->balance(), $box->balance()]);
+        // transfers
+        $this->postJson('/api/account-moves', ['from_id' => $m->id, 'to_id' => $a->id, 'amount' => 60000, 'moved_on' => now()->toDateString()])->assertJsonValidationErrors('amount');
+        $this->postJson('/api/account-moves', ['from_id' => $m->id, 'to_id' => $a->id, 'amount' => 20000, 'moved_on' => now()->toDateString()])->assertOk();
+        $this->assertSame([170000, 30000], [$a->balance(), $m->balance()]);
+        // paying
+        $e = Expense::create(['department_id' => Department::first()->id, 'fund_id' => $fund->id, 'project_id' => Project::first()->id, 'description' => 'Viti', 'amount' => 40000, 'requested_on' => now()->toDateString(), 'status' => 'approved']);
+        $this->postJson("/api/expenses/{$e->id}/pay")->assertJsonValidationErrors('account_id');
+        $this->postJson("/api/expenses/{$e->id}/pay", ['account_id' => $m->id])->assertJsonValidationErrors('account_id');   // not enough there
+        $this->postJson("/api/expenses/{$e->id}/pay", ['account_id' => $a->id])->assertOk();
+        $x = $this->getJson("/api/accounts/{$a->id}/ledger?from=2020-01-01&to=".now()->toDateString())->assertOk()->json();
+        $this->assertSame([100000, 130000, 3], [$x['opening'], $x['closing'], count($x['rows'])]);
+        $this->getJson('/api/accounts')->assertJsonPath('total', 160000)->assertJsonPath('funds', 60000)->assertJsonCount(0, 'loose');
+        $csv = $this->get("/export/accounts/{$a->id}.csv?from=2020-01-01&to=".now()->toDateString().'&lang=en')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Closing balance",,,,130000', $csv);
+        $q = 'type=month&year='.now()->year.'&number='.now()->month;
+        $this->getJson("/api/statement?$q")->assertJsonPath('accounts.0.closing', 130000)->assertJsonPath('accounts.0.moved', 20000);
+        $this->get("/export/statement.docx?$q")->assertOk();
+        // rules that protect the records
+        $this->actingAs($admin)->deleteJson("/api/accounts/{$a->id}")->assertStatus(409);
+        $this->putJson("/api/accounts/{$a->id}", ['is_open' => false] + $bank)->assertJsonValidationErrors('is_open');
+        $this->putJson("/api/accounts/{$a->id}", ['method' => 'M-Pesa'] + $bank)->assertJsonValidationErrors('method');
+        $this->putJson("/api/accounts/{$a->id}", ['number' => '999'] + $bank)->assertOk();
+        $this->assertStringContainsString('details of a KDTC account were changed', \App\Models\Notice::where('user_id', $treasurer->id)->latest('id')->value('text_en'));
+        $move = \App\Models\AccountMove::first();
+        $this->actingAs($treasurer)->deleteJson("/api/account-moves/{$move->id}")->assertOk();
+        $this->assertSame([110000, 50000], [$a->balance(), $m->balance()]);
+        // money from before the opening day is already inside the opening balance
+        Contribution::create(['user_id' => $u->id, 'fund_id' => $fund->id, 'account_id' => $a->id, 'amount' => 7, 'method' => 'Bank', 'paid_on' => now()->subDays(9)->toDateString(), 'status' => 'confirmed']);
+        $this->assertSame(110000, $a->balance());
+    }
+
+    public function test_the_only_treasurer_can_give_too(): void
+    {
+        [$admin, $treasurer] = [$this->person('admin'), $this->person('treasurer')];
+        $row = Contribution::create(['user_id' => $treasurer->id, 'fund_id' => Fund::first()->id, 'amount' => 1000, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'pending']);
+        $other = Contribution::create(['user_id' => $this->person()->id, 'fund_id' => Fund::first()->id, 'amount' => 1000, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'pending']);
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$row->id}/confirm")->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/contributions/{$other->id}/confirm")->assertForbidden();   // the treasurer's work
+        $this->postJson("/api/contributions/{$row->id}/confirm")->assertOk();
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$other->id}/reject")->assertJsonValidationErrors('reason');
+        $this->postJson("/api/contributions/{$other->id}/reject", ['reason' => 'Hakuna muamala'])->assertOk();
+        $this->assertSame('Hakuna muamala', $other->fresh()->declined_reason);
+    }
+
+    public function test_a_declined_person_reads_why_and_asks_again(): void
+    {
+        [$admin, $u] = [$this->person('admin'), $this->person('member', ['status' => 'pending'])];
+        $this->actingAs($admin)->postJson("/api/members/{$u->id}/decline")->assertJsonValidationErrors('reason');
+        $this->postJson("/api/members/{$u->id}/decline", ['reason' => 'Jaza kanisa'])->assertOk();
+        $this->actingAs($u->fresh())->getJson('/api/state')->assertJsonPath('state.me.declined_reason', 'Jaza kanisa')->assertJsonMissingPath('state.funds');
+        $this->getJson('/api/library')->assertForbidden();
+        $this->postJson('/api/membership/again')->assertOk()->assertJsonPath('state.me.status', 'pending');
+        $this->postJson('/api/membership/again')->assertStatus(409);
+        $this->actingAs($admin)->postJson("/api/members/{$u->id}/approve")->assertOk();
+    }
+
+    public function test_work_given_to_nobody_can_be_given_later(): void
+    {
+        [$admin, $a, $b] = [$this->person('admin'), $this->person(), $this->person()];
+        $f = \App\Models\FollowUp::create(['user_id' => $a->id, 'reason' => 'salvation', 'created_by' => $a->id]);
+        $this->actingAs($b)->putJson("/api/care/{$f->id}", ['assigned_to' => $b->id])->assertForbidden();
+        $this->actingAs($admin)->getJson('/api/state')->assertJsonPath('state.counts.care', 1);
+        $this->putJson("/api/care/{$f->id}", ['assigned_to' => $b->id])->assertOk()->assertJsonPath('state.counts.care', 0);
+        $this->actingAs($b)->getJson('/api/state')->assertJsonPath('state.counts.care', 1);
+        $task = \App\Models\Task::create(['title' => 'Safisha', 'department_id' => Department::first()->id, 'created_by' => $admin->id]);
+        $this->putJson("/api/tasks/{$task->id}", ['title' => 'Safisha', 'department_id' => $task->department_id, 'assigned_to' => $b->id])->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/tasks/{$task->id}", ['title' => 'Safisha', 'department_id' => $task->department_id, 'assigned_to' => $b->id])->assertOk();
+        $this->assertDatabaseHas('notices', ['user_id' => $b->id, 'text_en' => 'New task: Safisha']);
+        // a money request is taken back only while it waits, and only by whoever asked
+        $e = Expense::create(['user_id' => $a->id, 'department_id' => Department::first()->id, 'fund_id' => Fund::first()->id, 'project_id' => Project::first()->id, 'description' => 'x', 'amount' => 400, 'requested_on' => now()->toDateString(), 'status' => 'requested']);
+        $this->postJson("/api/expenses/{$e->id}/withdraw")->assertForbidden();
+        $a->update(['role' => 'leader']);
+        $this->actingAs($a->fresh())->postJson("/api/expenses/{$e->id}/withdraw")->assertOk();
+        $this->assertDatabaseMissing('expenses', ['id' => $e->id]);
     }
 }

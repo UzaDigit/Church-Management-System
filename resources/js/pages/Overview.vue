@@ -10,7 +10,7 @@ import { MONEY, moneyRows } from '../charts';
 const r = computed(() => store.state.reports);
 const month = computed(() => r.value.months.at(-1));
 const todo = computed(() => [
-    [r.value.members.pending, t('membership requests', 'maombi ya uanachama'), 'members'], [store.state.expenses.filter((e) => e.status === 'requested').length, t('expense requests', 'maombi ya matumizi'), 'expenses'],
+    [r.value.members.pending, t('membership requests', 'maombi ya uanachama'), 'members'], [store.state.expenses.filter((e) => e.status === 'requested').length, t('expense requests', 'maombi ya matumizi'), 'expenses'], [store.state.counts.partners, t('churches and organisations to answer', 'makanisa na taasisi za kujibu'), 'partners'], [store.state.counts.care, t('follow-ups to do', 'ufuatiliaji wa kufanya'), 'care'],
     [store.state.testimonies.filter((x) => x.status === 'pending').length, t('testimonies to review', 'shuhuda za kukagua'), 'testimonies'], [store.state.pending_contributions.length, t('contributions to confirm', 'michango ya kuthibitisha'), 'finance']]);
 </script>
 
@@ -28,7 +28,7 @@ const todo = computed(() => [
 .overview { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .deep { padding-top: 1.25rem; margin-top: .25rem; border-top: 2px solid var(--bs-border-color); gap: 1rem !important; }
 .todo { display: grid; gap: .8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .todo a { display: flex; align-items: center; gap: .75rem; padding: .7rem .9rem; min-height: 64px; border: 1px solid var(--bs-border-color); border-radius: .75rem; background: var(--c-card); color: var(--t-dim); text-decoration: none; line-height: 1.2; } .todo b { font-size: 1.5rem; font-weight: 900; } .todo i { margin-left: auto; font-style: normal; font-size: 1.4rem; } .todo .some { color: inherit; border-color: var(--k-gold); box-shadow: inset 4px 0 0 var(--k-gold); } .todo a:hover { background: var(--c-soft); }
 .pair { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 992px) { .todo { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pair { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+@media (min-width: 992px) { .todo { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pair { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
 @media (max-width: 575px) { .todo a { padding: .6rem .7rem; gap: .5rem; } .todo i { display: none; } }
 /* "PDF" of the analytics prints the analytics alone. */
 @media print { .overview:has(.paper) > *:not(.deep) { display: none !important; } .deep { padding: 0; margin: 0; border: 0; } }

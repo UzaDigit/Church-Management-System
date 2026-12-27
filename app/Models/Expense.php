@@ -18,6 +18,8 @@ class Expense extends Model
 
     public function project() { return $this->belongsTo(Project::class); }
 
+    public function account() { return $this->belongsTo(Account::class); }
+
     public function fund() { return $this->belongsTo(Fund::class); }
 
     public function department() { return $this->belongsTo(Department::class); }

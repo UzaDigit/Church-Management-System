@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { can, me } from '../store';
+import AskAgain from '../components/AskAgain.vue';
 import { t } from '../i18n';
 import { useMenu } from '../menu';
 import { MENU_ICONS } from '../menuIcons';
@@ -30,7 +31,8 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
         <div class="work">
             <header class="bar sticky-top"><button type="button" class="top-btn d-lg-none" :aria-label="t('Menu', 'Menyu')" @click="menu = true"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><RouterLink v-if="ready" :to="{ name: 'notices' }" class="top-btn" :aria-label="t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></RouterLink><ThemeSwitch /><LangSwitch /></header>
             <main class="p-3 p-lg-4">
-                <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><SalvationCard v-if="me.status === 'pending' && me.about?.saved === 'no'" class="mt-3" />
+                <template v-if="me.status === 'pending'"><div class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><SalvationCard v-if="me.about?.saved === 'no'" class="mt-3" /></template>
+                <AskAgain v-else-if="me.status === 'declined'" />
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
                 <template v-else><MeetingBar /><RouterView /></template>
             </main>

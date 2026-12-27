@@ -108,6 +108,11 @@ class ReportDocument
         $funds = collect($s['funds'])->filter(fn ($f) => $f['opening'] || $f['in'] || $f['out'])->map(fn ($f) => [$this->name($f), $n($f['opening']), $n($f['in']), $n($f['out']), $n($f['closing'])])->values()->all();
         $this->d->heading($this->t('Movement of each fund', 'Mwenendo wa kila mfuko'), 2)->table([$this->t('Fund', 'Mfuko'), $this->t('Opening', 'Kuanzia'), $this->t('In', 'Mapato'), $this->t('Out', 'Matumizi'), $this->t('Closing', 'Kufunga')],
             [...$funds, [$this->t('Total', 'Jumla'), $n($s['opening']), $n($s['income']), $n($s['spent']), $n($s['closing'])]], ['widths' => [32, 17, 17, 17, 17], 'total' => [count($funds)]]);
+        if ($accounts = $s['accounts'] ?? []) {   // reports completed before there were accounts have none
+            $sum = fn ($k) => $n(array_sum(array_column($accounts, $k)));
+            $this->d->heading($this->t('Where the money is kept', 'Fedha zilipo'), 2)->table([$this->t('Account', 'Akaunti'), $this->t('Opening', 'Kuanzia'), $this->t('In', 'Zilizoingia'), $this->t('Out', 'Zilizotoka'), $this->t('Moved', 'Uhamisho'), $this->t('Closing', 'Kufunga')],
+                [...array_map(fn ($a) => [$a['name'], $n($a['opening']), $n($a['in']), $n($a['out']), $n($a['moved']), $n($a['closing'])], [...$accounts]), [$this->t('Total', 'Jumla'), $sum('opening'), $sum('in'), $sum('out'), $sum('moved'), $sum('closing')]], ['widths' => [25, 15, 15, 15, 15, 15], 'total' => [count($accounts)]]);
+        }
         $notes = [$this->t('Counts confirmed contributions and paid expenses only.', 'Inahesabu michango iliyothibitishwa na matumizi yaliyolipwa tu.')];
         if ($s['waiting']['count']) {
             $notes[] = $this->t('Not included: contributions waiting to be confirmed, ', 'Haijajumuishwa: michango inayosubiri kuthibitishwa, ').$s['waiting']['count'].' ('.$this->money($s['waiting']['amount']).').';
