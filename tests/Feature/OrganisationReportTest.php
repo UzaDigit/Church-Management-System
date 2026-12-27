@@ -67,6 +67,18 @@ class OrganisationReportTest extends TestCase
         $this->postJson('/api/kdtc-report/reopen', $key)->assertOk();
         $this->getJson($url)->assertJsonPath('figures.finance.income', 12777)->assertJsonPath('texts.message', 'Karibuni');
 
+        $this->putJson('/api/kdtc-report', $key + ['texts' => ['message' => "Mstari & <b>mmoja</b>\nMstari wa pili\x07"] + $texts])->assertOk();
+        foreach (['/export/kdtc-report.docx?type=quarter&year=2027&number=1&lang=en', '/export/statement.docx?type=year&year=2027&number=1'] as $i => $file) {
+            $path = $this->get($file)->assertOk()->baseResponse->getFile()->getPathname();
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path));
+            $xml = $zip->getFromName('word/document.xml');
+            $this->assertNotFalse(simplexml_load_string($xml));
+            $this->assertStringContainsString($i ? 'Jumla ya mapato' : 'Mstari &amp; &lt;b&gt;mmoja&lt;/b&gt;', $xml);
+            $this->assertStringNotContainsString('Giver Name', $xml);
+            $zip->close();
+        }
+
         $this->assertCount(12, $this->getJson('/api/kdtc-report?type=year&year=2027&number=1')->assertOk()->json('figures.finance.months'));
         $this->actingAs($this->person('treasurer'))->getJson($url)->assertOk();
         $this->putJson('/api/kdtc-report', $key + ['texts' => $texts])->assertForbidden();

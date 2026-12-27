@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\ReportDocument;
 use App\Models\AuditEntry;
 use App\Models\Budget;
 use App\Models\Department;
@@ -38,6 +39,16 @@ class ReportController extends Controller
         AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
 
         return $this->download($statement->rows($data), "kdtc-fedha-{$data['from']}-{$data['to']}");
+    }
+
+    public function statementWord(Request $request, FinancialStatement $statement, ReportDocument $document)
+    {
+        $data = json_decode(json_encode($statement->build(...$this->chosen($request))), true);
+        $path = tempnam(sys_get_temp_dir(), 'kdtc');
+        $document->statement($data, $path);
+        AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
+
+        return response()->download($path, "KDTC-ripoti-ya-fedha-{$data['from']}-{$data['to']}.docx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
     private function chosen(Request $request): array

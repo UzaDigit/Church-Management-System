@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\ReportDocument;
 use App\Models\AuditEntry;
 use App\Models\PeriodReport;
 use App\Services\FinancialStatement;
@@ -13,7 +14,22 @@ class OrganisationReportController extends Controller
 {
     public function show(Request $request, OrganisationReport $report)
     {
+        return $this->read($this->key($request), $report);
+    }
+
+    public function word(Request $request, OrganisationReport $report, ReportDocument $document)
+    {
         $key = $this->key($request);
+        $path = tempnam(sys_get_temp_dir(), 'kdtc');
+        // Through JSON, so new figures and stored ones have the same shape.
+        $document->organisation(json_decode(json_encode($this->read($key, $report)), true), $path);
+        AuditEntry::record('Downloaded KDTC report', $this->label($key));
+
+        return response()->download($path, 'KDTC-'.($key['type'] === 'year' ? 'ripoti-ya-mwaka-' : 'ripoti-').str_replace(' ', '-', $this->label($key)).'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
+    }
+
+    private function read(array $key, OrganisationReport $report): array
+    {
         $saved = PeriodReport::where($key)->first();
 
         return $key + [

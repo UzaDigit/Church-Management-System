@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { me, usePage } from '../store';
-import { date, t } from '../i18n';
+import { date, locale, t } from '../i18n';
 import { periodName, printAs, usePeriod } from '../period';
 import PeriodPicker from '../components/PeriodPicker.vue';
 import StatementBody from '../components/StatementBody.vue';
@@ -15,7 +15,7 @@ const title = computed(() => periodName(s.value.type, s.value.year, s.value.numb
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('Financial reports', 'Ripoti za fedha') }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="!s" @click="printAs(`KDTC ${t('financial report', 'ripoti ya fedha')} ${title}`)">{{ t('Save as PDF or print', 'Hifadhi PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/statement.csv?${query}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('Financial reports', 'Ripoti za fedha') }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="!s" @click="printAs(`KDTC ${t('financial report', 'ripoti ya fedha')} ${title}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-primary" :href="`/export/statement.docx?${query}&lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :href="`/export/statement.csv?${query}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div></div>
         <PeriodPicker :period="period" :kinds="['month', 'quarter', 'half', 'year']" />
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <article v-if="s" class="card paper"><div class="card-body p-3 p-lg-4">

@@ -73,3 +73,7 @@ Run them with `php artisan test`. They use an in-memory SQLite database.
 3. Activities, funds and reports filtered by partner centre.
 4. Move photos from the `photos` table to file storage when there are more than about 2,000.
 5. A monthly report sent to leaders by itself.
+
+## Word documents
+
+`GET /export/kdtc-report.docx` and `GET /export/statement.docx` (both `can:see-finance`) build Word files on the server. `app/Documents/DocxWriter.php` writes the file itself (PHP's zip extension only, no package); `app/Documents/ReportDocument.php` decides what goes in. A section added to `OrganisationReport.vue` must be added there too. PDFs come from the browser's print window.

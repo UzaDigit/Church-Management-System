@@ -148,6 +148,8 @@ Route::prefix('api')->group(function () {
 Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:admin');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
+    Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-finance');
+    Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
     Route::get('report.csv', [ReportController::class, 'csv'])->middleware('can:see-finance');
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
