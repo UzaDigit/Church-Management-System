@@ -906,4 +906,29 @@ class FeaturesTest extends TestCase
         $this->assertSame(10, $journey->weeks()->count());
         $this->getJson('/api/analytics/discipleship?from='.now()->subMonth()->toDateString().'&to='.now()->toDateString())->assertOk();
     }
+
+    public function test_the_meeting_link_of_a_programme_opens_at_its_time_and_only_for_members(): void
+    {
+        $this->travelTo(now()->next('Thursday')->setTime(19, 0));
+        $admin = $this->person('admin');
+        $member = $this->person('member');
+        \App\Models\WeeklySession::query()->delete();
+        $w = \App\Models\WeeklySession::create(['weekday' => 4, 'start_time' => '20:30', 'title_sw' => 'Uanafunzi wa mtandaoni', 'title_en' => 'Online', 'place_sw' => 'Mtandaoni', 'place_en' => 'Online']);
+        app(\App\Services\WeeklySchedule::class)->fill(0, 14);
+        $url = 'https://meet.google.com/abc-defg-hij';
+        $this->actingAs($member)->putJson("/api/programmes/weekly/{$w->id}", ['meeting_url' => $url])->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/programmes/weekly/{$w->id}", ['meeting_url' => 'http://x.y'])->assertJsonValidationErrors('meeting_url');
+        $this->putJson("/api/programmes/weekly/{$w->id}", ['meeting_url' => $url])->assertOk();
+        $see = fn () => $this->getJson('/api/public/programmes')->assertOk();
+        $this->assertSame($url, $see()->json('weekly.0.meeting_url'));
+        $this->actingAs($member);
+        $this->assertStringNotContainsString('abc-defg', $see()->assertJsonPath('weekly.0.meeting.live', false)->getContent());
+        $this->travelTo(now()->setTime(20, 30));
+        $see()->assertJsonPath('weekly.0.meeting.live', true)->assertJsonPath('weekly.0.meeting.url', $url)->assertJsonMissingPath('weekly.0.meeting_url');
+        auth()->logout();
+        $this->assertStringNotContainsString('abc-defg', $see()->assertJsonPath('weekly.0.meeting.live', true)->getContent());
+
+        $a = \App\Models\Activity::create(['title_sw' => 'Kadosh', 'title_en' => 'Kadosh', 'starts_on' => now()->addMonth()->startOfMonth()->toDateString(), 'month_only' => true, 'is_public' => true]);
+        $this->actingAs($admin)->putJson("/api/programmes/activity/{$a->id}", ['meeting_url' => $url])->assertJsonValidationErrors('meeting_url');
+    }
 }

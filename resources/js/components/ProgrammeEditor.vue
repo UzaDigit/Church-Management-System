@@ -1,14 +1,14 @@
 <script setup>
 import { nextTick, ref } from 'vue';
 import { useForm, usePage } from '../store';
-import { date, t, tr } from '../i18n';
+import { clock, date, dayName, t, tr } from '../i18n';
 import LegalText from './LegalText.vue';
 import ProgrammeFields from './ProgrammeFields.vue';
 /** Everything visitors read about one programme, in both languages. Day and time stay in the calendar and in System setup. */
 const props = defineProps({ programme: Object });
 const emit = defineEmits(['close', 'saved']);
 const p = props.programme; const weekly = p.weekday !== undefined;
-const KEYS = [...(weekly ? [] : ['details_sw', 'details_en']), 'about_sw', 'about_en', 'coordinator', 'coordinator_phone'];
+const KEYS = [...(weekly ? [] : ['details_sw', 'details_en']), 'about_sw', 'about_en', 'meeting_url', 'coordinator', 'coordinator_phone'];
 const form = useForm({}); form.reset({ ...Object.fromEntries(KEYS.map((k) => [k, p[k] ?? ''])), ...(weekly ? {} : { study_class_id: p.class?.id ?? null }), image: null, no_image: false });
 const classes = usePage('public/classes', { classes: [] });
 const lang = ref('sw'); const seeing = ref(false);
@@ -30,6 +30,7 @@ const save = async () => {
 
 <template>
     <AppModal wide :title="tr(p, 'title')" @close="emit('close')"><form class="d-grid gap-3" @submit.prevent="save">
+        <div class="link"><FormField name="meeting_url" type="url" :form="form" :label="t('Online meeting link', 'Link ya mkutano wa mtandaoni')" placeholder="https://meet.google.com/…" maxlength="500" :disabled="!p.start_time && !weekly" :hint="weekly ? t(`Google Meet, Zoom or YouTube. Every ${dayName(p.weekday)} at ${clock(p.start_time)} the button “Join now” opens by itself.`, `Google Meet, Zoom au YouTube. Kila ${dayName(p.weekday)} ${clock(p.start_time)} kitufe cha “Jiunge sasa” kitafunguka chenyewe.`) : p.start_time ? t(`On ${date(p.starts_on)} at ${clock(p.start_time)} the button “Join now” opens by itself.`, `${date(p.starts_on)}, ${clock(p.start_time)}, kitufe cha “Jiunge sasa” kitafunguka chenyewe.`) : t('Set the day and the time in the calendar first.', 'Weka kwanza siku na saa kwenye kalenda.')" /></div>
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in LANGS" :key="k" type="button" class="btn btn-sm" :class="lang === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="lang === k" @click="lang = k">{{ l }}</button><button type="button" class="btn btn-sm btn-outline-primary ms-auto" @click="seeing = !seeing">{{ seeing ? t('Edit', 'Hariri') : t('Preview', 'Ona litakavyoonekana') }}</button></div>
         <div v-if="seeing" class="seen"><p v-if="form.data[`details_${lang}`]" class="fw-bold">{{ form.data[`details_${lang}`] }}</p><LegalText :text="form.data[`about_${lang}`]" /></div>
         <template v-else><FormField v-if="!weekly" :key="'d' + lang" :name="`details_${lang}`" type="textarea" rows="2" :form="form" :label="t('Short words on the card', 'Maneno mafupi ya kwenye kadi')" maxlength="2000" />
@@ -40,4 +41,4 @@ const save = async () => {
         <button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
 </template>
 
-<style scoped>.seen { background: var(--c-soft); border-radius: .6rem; padding: 1rem 1.1rem; min-height: 9rem; overflow-wrap: anywhere; }</style>
+<style scoped>.link { background: var(--c-note); border-radius: .6rem; padding: .8rem 1rem; } .seen { background: var(--c-soft); border-radius: .6rem; padding: 1rem 1.1rem; min-height: 9rem; overflow-wrap: anywhere; }</style>

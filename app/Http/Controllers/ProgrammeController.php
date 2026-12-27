@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\AuditEntry;
+use App\Models\User;
 use App\Models\WeeklySession;
+use App\Services\Meetings;
 use App\Support\Phone;
 use App\Support\Picture;
 use Illuminate\Http\Request;
@@ -20,22 +22,34 @@ class ProgrammeController extends Controller
 
     public function index(Request $request)
     {
-        $me = $request->user()?->isActive() ? $request->user()->id : null;
+        $user = $request->user()?->isActive() ? $request->user() : null;
+        $me = $user?->id;
         $going = $me ? DB::table('activity_user')->where('user_id', $me)->where('going', true)->pluck('activity_id')->all() : [];
-        $next = Activity::whereNotNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->get(['id', 'weekly_session_id', 'starts_on'])->unique('weekly_session_id')->keyBy('weekly_session_id');
+        $next = Activity::with('weeklySession:id,meeting_url')->whereNotNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->get()->unique('weekly_session_id')->keyBy('weekly_session_id');
 
         return [
-            'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + ['online' => $w->meeting_url !== null, 'sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
+            'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + self::online($w, $next[$w->id] ?? null, $user, $going) + ['sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
             'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
-                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'starts_on', 'enrolling']) : null, 'online' => $a->meeting_url !== null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
+                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + self::online($a, $a, $user, $going) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
         ];
     }
 
-    /** The words, picture and coordinator, from the public page or "Website and policies". Day and time are not touched here. */
+    /** The meeting of the next day. Members get the link when its time comes; visitors only learn that it is on; the administrator also sees the link itself. */
+    private static function online(Activity|WeeklySession $x, ?Activity $day, ?User $user, array $going): array
+    {
+        $meeting = $day ? Meetings::ofActivity($day, $user?->managesActivitiesOf($day->department_id) ?? false, in_array($day->id, $going)) : null;
+
+        return ['online' => $x->meeting_url !== null, 'meeting' => $user || ! $meeting ? $meeting : ['url' => null, 'mark' => null] + $meeting] + ($user?->isAdmin() ? ['meeting_url' => $x->meeting_url] : []);
+    }
+
+    /** The words, picture, meeting link and coordinator, from the public page or "Website and policies". Day and time are not touched here. */
     public function update(Request $request, string $kind, int $id)
     {
         $x = $kind === 'weekly' ? WeeklySession::where('is_open', true)->findOrFail($id) : Activity::where('cancelled', false)->whereNull('weekly_session_id')->findOrFail($id);
-        $data = self::phone($request->validate(['about_sw' => self::ABOUT, 'about_en' => self::ABOUT] + ($kind === 'weekly' ? [] : ['details_sw' => 'nullable|string|max:2000', 'details_en' => 'nullable|string|max:2000', 'study_class_id' => ['nullable', 'integer', Rule::exists('study_classes', 'id')->where('is_open', true)]]) + self::RULES));
+        $data = self::phone($request->validate(['about_sw' => self::ABOUT, 'about_en' => self::ABOUT] + ($kind === 'weekly' ? [] : ['details_sw' => 'nullable|string|max:2000', 'details_en' => 'nullable|string|max:2000', 'study_class_id' => ['nullable', 'integer', Rule::exists('study_classes', 'id')->where('is_open', true)]]) + self::RULES + ['meeting_url' => Meetings::RULE]));
+        if (filled($data['meeting_url'] ?? null) && ($kind === 'activity') && ($x->month_only || ! $x->start_time)) {
+            $this->refuse('meeting_url', __('Set the day and the time of this programme in the calendar first, then add the link.'));
+        }
         $picture = self::checked($data);
         // One language left empty: the other is shown in both.
         foreach (['about', 'details'] as $f) {
