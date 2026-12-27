@@ -22,6 +22,7 @@ use App\Http\Controllers\NumberController;
 use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\InfoController;
+use App\Http\Controllers\LeaderController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
@@ -40,6 +41,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
+    Route::get('public/leaders', [LeaderController::class, 'index']);
     Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
@@ -214,6 +216,11 @@ Route::prefix('api')->group(function () {
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::get('settings/site', [SiteController::class, 'show']);
+            Route::get('settings/leaders', [LeaderController::class, 'all']);
+            Route::post('settings/leaders', [LeaderController::class, 'store']);
+            Route::put('settings/leaders/{leader}', [LeaderController::class, 'update']);
+            Route::post('settings/leaders/{leader}/up', [LeaderController::class, 'up']);
+            Route::delete('settings/leaders/{leader}', [LeaderController::class, 'destroy']);
             Route::put('settings/info', [InfoController::class, 'save']);
             Route::post('settings/founder-photo', [InfoController::class, 'savePhoto']);
             Route::put('settings/front', [SiteController::class, 'saveFront']);
@@ -253,6 +260,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
 });
 
+Route::get('photos/leaders/{leader}', [LeaderController::class, 'photo']);
 Route::get('photos/founder', [InfoController::class, 'photo']);
 Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
 Route::middleware(['auth', 'active'])->group(function () {

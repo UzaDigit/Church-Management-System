@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../i18n';
 /** Shortcuts to the parts of the public page. A part that is not on the page (no library yet, no campaign) has no shortcut. */
-const ALL = [['who', () => t('Who we are', 'Sisi ni nani')], ['services', () => t('Services', 'Huduma')], ['classes', () => t('Classes', 'Madarasa')], ['library', () => t('Library', 'Maktaba')], ['programmes', () => t('Programmes', 'Programu')], ['testimonies', () => t('Testimonies', 'Shuhuda')], ['campaign', () => t('Contribute', 'Changia')], ['serve', () => t('Serve', 'Kutumika')], ['partner', () => t('Partner churches', 'Makanisa washirika')], ['contacts', () => t('Contacts', 'Mawasiliano')]];
+const ALL = [['who', () => t('Who we are', 'Sisi ni nani')], ['leaders', () => t('Leaders', 'Viongozi')], ['services', () => t('Services', 'Huduma')], ['classes', () => t('Classes', 'Madarasa')], ['library', () => t('Library', 'Maktaba')], ['programmes', () => t('Programmes', 'Programu')], ['testimonies', () => t('Testimonies', 'Shuhuda')], ['campaign', () => t('Contribute', 'Changia')], ['serve', () => t('Serve', 'Kutumika')], ['partner', () => t('Partner churches', 'Makanisa washirika')], ['contacts', () => t('Contacts', 'Mawasiliano')]];
 const here = ref([]); const now = ref(''); const bar = ref(null); let watcher;
 const look = () => { const found = ALL.filter(([id]) => document.getElementById(id)); if (found.length !== here.value.length) here.value = found; };
 const follow = () => {

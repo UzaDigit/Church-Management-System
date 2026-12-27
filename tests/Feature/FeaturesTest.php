@@ -659,4 +659,24 @@ class FeaturesTest extends TestCase
         $this->putJson('/api/settings/info', ['restore' => true])->assertOk();
         $this->getJson('/api/public/info')->assertJsonPath('own', false)->assertJsonCount(6, 'info.work');
     }
+
+    public function test_leaders_on_the_public_page(): void
+    {
+        $this->getJson('/api/public/leaders')->assertOk()->assertJsonCount(1, 'leaders');
+        $new = ['name' => 'Mch. Neema', 'role_sw' => 'Mratibu', 'bio_sw' => 'Anaratibu.', 'shown' => true];
+        $this->actingAs($this->person())->postJson('/api/settings/leaders', $new)->assertForbidden();
+        $this->actingAs($this->person('admin'))->postJson('/api/settings/leaders', ['image' => 'x'] + $new)->assertJsonValidationErrors('image');
+        $im = imagecreatetruecolor(60, 75); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
+        $this->postJson('/api/settings/leaders', ['image' => 'data:image/jpeg;base64,'.base64_encode($jpg)] + $new)->assertOk();
+        $neema = \App\Models\Leader::where('name', 'Mch. Neema')->first();
+        $this->assertSame('Mratibu', $neema->role_en);
+        $this->postJson("/api/settings/leaders/{$neema->id}/up")->assertOk();
+        $list = $this->getJson('/api/public/leaders')->assertJsonPath('leaders.0.name', 'Mch. Neema')->assertJsonMissingPath('leaders.0.photo_version')->json('leaders');
+        $this->get($list[0]['photo'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->putJson("/api/settings/leaders/{$neema->id}", ['shown' => false] + $new)->assertOk();
+        $this->assertNotNull($neema->fresh()->photo_version);
+        auth()->logout();
+        $this->getJson('/api/public/leaders')->assertJsonCount(1, 'leaders');
+        $this->get("/photos/leaders/{$neema->id}")->assertNotFound();
+    }
 }

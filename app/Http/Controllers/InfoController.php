@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\Setting;
+use App\Support\Picture;
 use Illuminate\Http\Request;
 
 /** The "About KDTC" page: config/info.php, or the administrator's own words, and the founder's photo. */
@@ -42,12 +43,8 @@ class InfoController extends Controller
         if (! $data) {
             Setting::where('key', 'founder_photo')->delete();
         } else {
-            $bytes = str_starts_with($data, 'data:image/jpeg;base64,') ? base64_decode(substr($data, 23), true) : false;
-            $size = $bytes ? @getimagesizefromstring($bytes) : false;
-            if (! $size || $size[2] !== IMAGETYPE_JPEG || $size[0] > 1000 || $size[1] > 1000) {
-                $this->refuse('image', __('This picture cannot be used. Choose another one.'));
-            }
-            Setting::updateOrCreate(['key' => 'founder_photo'], ['value' => ['v' => now()->getTimestampMs(), 'data' => base64_encode($bytes)]]);
+            $picture = Picture::jpeg($data) ?? $this->refuse('image', __('This picture cannot be used. Choose another one.'));
+            Setting::updateOrCreate(['key' => 'founder_photo'], ['value' => ['v' => now()->getTimestampMs(), 'data' => $picture]]);
         }
         AuditEntry::record('Changed the About KDTC page');
 
