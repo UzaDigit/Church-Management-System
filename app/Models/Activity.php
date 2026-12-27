@@ -18,6 +18,9 @@ class Activity extends Model
 
     public function weeklySession() { return $this->belongsTo(WeeklySession::class); }
 
+    /** The class people enrol in for this programme. */
+    public function studyClass() { return $this->belongsTo(StudyClass::class); }
+
     public function people() { return $this->belongsToMany(User::class)->withPivot('going', 'attended'); }
 
     /** The day it is over: month-only activities last until the month ends. */

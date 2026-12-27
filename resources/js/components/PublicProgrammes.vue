@@ -1,7 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { act, me, store, usePage } from '../store';
-import { clock, date, dayName, t, tr } from '../i18n';
+import { clock, date, dayName, t, today, tr } from '../i18n';
 import Icon from './Icon.vue';
 import LegalText from './LegalText.vue';
 import ProgrammeEditor from './ProgrammeEditor.vue';
@@ -21,6 +21,13 @@ const sign = async (p) => {
     if (!active.value) { gate.value = p; open.value = null; return; }
     if (await act('POST', `activities/${p.sign}/going`, { going: !p.going })) { await page.reload(); if (open.value) open.value = [...page.data.weekly, ...page.data.special].find((x) => x.sign === p.sign) ?? null; }
 };
+// Closes the window and goes to the class, where joining begins.
+const toClass = async (id) => {
+    open.value = null; await nextTick();
+    const el = document.getElementById(`class-${id}`) ?? document.getElementById('classes'); if (!el) return;
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true }); el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 4000);
+};
 // Whoever logs in is signed up at once (App.vue).
 const remember = () => { try { sessionStorage.setItem('kdtc-programme', String(gate.value.sign)); } catch { /* private mode */ } };
 const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page.data.weekly], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
@@ -34,6 +41,7 @@ const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page
 
         <ProgrammeEditor v-if="editing" :programme="editing" @close="editing = null" @saved="saved" />
         <AppModal v-if="open" :title="tr(open, 'title')" @close="open = null"><img v-if="open.picture" :src="open.picture" alt="" class="w-100 rounded mb-3"><p class="fw-bold mb-2">{{ when(open) }}</p><p v-if="tr(open, 'details')" class="mb-2">{{ tr(open, 'details') }}</p><LegalText :text="tr(open, 'about')" />
+            <div v-if="open.class" class="klass"><div>{{ t('Class of this programme', 'Darasa la programu hii') }}<b class="d-block fs-5">{{ open.class.name }}</b><span class="small">{{ (open.class.starts_on > today() ? t('Starts ', 'Linaanza ') : t('Started ', 'Lilianza ')) + date(open.class.starts_on) }}</span></div><button type="button" class="btn btn-gold" @click="toClass(open.class.id)">{{ open.class.enrolling ? t('Go to the class and join', 'Nenda kwenye darasa ujiunge') : t('See the class', 'Tazama darasa') }}</button></div>
             <div v-if="open.coordinator" class="coord"><div>{{ t('Coordinator', 'Mratibu') }}<b class="d-block fs-5">{{ open.coordinator }}</b></div><div v-if="open.coordinator_phone" class="d-flex gap-2"><a class="btn btn-primary btn-sm" :href="`tel:${open.coordinator_phone}`"><Icon name="phone" /> {{ t('Call', 'Piga simu') }}</a><a class="btn btn-primary btn-sm wa" :href="wa(open)" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a></div></div>
             <button v-if="open.sign" type="button" class="btn w-100 mt-3" :class="open.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(open)">{{ open.going ? t('Take my name off', 'Ondoa jina langu') : open.weekday === undefined ? t('Sign up for this programme', 'Jisajili kwenye programu hii') : t('Sign up for ', 'Jisajili kwa ') + date(open.next_on) }}</button></AppModal>
 
@@ -48,5 +56,5 @@ const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page
 .body { display: flex; flex-direction: column; flex: 1; padding: 1.1rem 1.25rem 1.2rem; } .when { margin: 0 0 .3rem; color: var(--k-act); font-weight: 800; } h3 { font-size: 1.45rem; line-height: 1.15; margin-bottom: .35rem; } .text { margin: 0 0 .9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .btn.wa { background: #0f7a45; border-color: #0f7a45; } .acts { margin-top: auto; display: flex; gap: .6rem; } .acts .btn { flex: 1 1 0; min-width: 0; padding-inline: .5rem; white-space: nowrap; }
 @media (max-width: 575px) { .shot:has(.big) { aspect-ratio: 3 / 1; } .big { padding: .8rem 1.25rem; } .big b { font-size: 2.1rem; } .big span { font-size: 1.15rem; } }
-.btn .icon { margin-right: .4rem; } .coord .btn { flex: 1; white-space: nowrap; } .coord > .d-flex { flex: 1 1 240px; } .coord { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; background: #e4eae0; border-radius: .7rem; padding: .9rem 1rem; }
+.btn .icon { margin-right: .4rem; } .klass { display: grid; gap: .8rem; background: var(--k-teal); color: var(--k-cream); border-radius: .7rem; padding: 1rem; margin-bottom: .8rem; } .coord .btn { flex: 1; white-space: nowrap; } .coord > .d-flex { flex: 1 1 240px; } .coord { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; background: #e4eae0; border-radius: .7rem; padding: .9rem 1rem; }
 </style>

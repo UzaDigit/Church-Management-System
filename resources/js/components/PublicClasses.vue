@@ -24,7 +24,7 @@ const hide = (e) => { e.target.style.display = 'none'; };
 <template>
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
         <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`The Purpose Discovery Journey: ten weeks, ten classes. Take at least ${data.needed} and graduate with a certificate.`, `Safari ya Kugundua Kusudi: wiki kumi, madarasa kumi. Hudhuria angalau ${data.needed} uhitimu na upate cheti.`) }}</p>
-        <article v-for="c in data.classes" :key="c.id" class="mb-5">
+        <article v-for="c in data.classes" :id="`class-${c.id}`" :key="c.id" class="klass mb-5" tabindex="-1">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ c.name }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div>
                 <button v-if="c.enrolling" class="btn btn-primary btn-lg" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button><span v-else class="badge b-plain">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span></div>
             <div class="weeks"><div v-for="w in c.weeks" :key="w.week" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }">
@@ -48,6 +48,7 @@ const hide = (e) => { e.target.style.display = 'none'; };
 </template>
 
 <style scoped>
+.klass { outline: 0; scroll-margin-top: 150px; border-radius: .6rem; transition: box-shadow .4s; } .klass.found { box-shadow: 0 0 0 10px var(--bs-body-bg, #f4f1e6), 0 0 0 14px var(--k-gold); }
 .band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); } .soft { background: #e6ebe1; } .lead { max-width: 44em; margin-bottom: 1.5rem; }
 .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1rem; } .card { overflow: hidden; }
 .shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; background: linear-gradient(135deg, #1C3D47, #1F6B61); overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 60px; } .kind { color: var(--k-cream); font-size: 1.5rem; font-weight: 900; }

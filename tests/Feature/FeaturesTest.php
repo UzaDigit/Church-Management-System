@@ -824,6 +824,13 @@ class FeaturesTest extends TestCase
         $this->assertSame([trim($long), trim($long), $w->start_time], array_values($w->fresh()->only(['about_sw', 'about_en', 'start_time'])));
         $this->putJson("/api/programmes/activity/{$a->id}", ['about_sw' => "## Kichwa\n- moja", 'about_en' => 'Words', 'details_sw' => 'Fupi', 'details_en' => 'Short'])->assertOk();
         $this->assertSame(['Words', 'Fupi', $a->starts_on], array_values($a->fresh()->only(['about_en', 'details_sw', 'starts_on'])));
+        $c = \App\Models\StudyClass::create(['name' => 'Safari', 'starts_on' => now()->addWeek()->toDateString(), 'is_open' => true, 'enrolling' => true]);
+        $this->putJson("/api/programmes/activity/{$a->id}", ['study_class_id' => $c->id])->assertOk();
+        $class = fn () => collect($this->getJson('/api/public/programmes')->json('special'))->firstWhere('id', $a->id)['class'];
+        $this->assertSame($c->id, $class()['id']);
+        $c->update(['is_open' => false]);   // a class that ended is not offered
+        $this->assertNull($class());
+        $this->putJson("/api/programmes/activity/{$a->id}", ['study_class_id' => $c->id])->assertJsonValidationErrors('study_class_id');
         $this->putJson("/api/programmes/activity/{$a->id}", ['about_sw' => str_repeat('a', 12001)])->assertJsonValidationErrors('about_sw');
     }
 

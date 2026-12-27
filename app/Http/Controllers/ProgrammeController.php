@@ -9,6 +9,7 @@ use App\Support\Phone;
 use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Programmes on the public page: what each one is, its picture, who coordinates it, and signing up. */
 class ProgrammeController extends Controller
@@ -25,8 +26,8 @@ class ProgrammeController extends Controller
 
         return [
             'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + ['online' => $w->meeting_url !== null, 'sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
-            'special' => Activity::upcoming()->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
-                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $a->meeting_url !== null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
+            'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
+                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'starts_on', 'enrolling']) : null, 'online' => $a->meeting_url !== null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
         ];
     }
 
@@ -34,7 +35,7 @@ class ProgrammeController extends Controller
     public function update(Request $request, string $kind, int $id)
     {
         $x = $kind === 'weekly' ? WeeklySession::where('is_open', true)->findOrFail($id) : Activity::where('cancelled', false)->whereNull('weekly_session_id')->findOrFail($id);
-        $data = self::phone($request->validate(['about_sw' => self::ABOUT, 'about_en' => self::ABOUT] + ($kind === 'weekly' ? [] : ['details_sw' => 'nullable|string|max:2000', 'details_en' => 'nullable|string|max:2000']) + self::RULES));
+        $data = self::phone($request->validate(['about_sw' => self::ABOUT, 'about_en' => self::ABOUT] + ($kind === 'weekly' ? [] : ['details_sw' => 'nullable|string|max:2000', 'details_en' => 'nullable|string|max:2000', 'study_class_id' => ['nullable', 'integer', Rule::exists('study_classes', 'id')->where('is_open', true)]]) + self::RULES));
         $picture = self::checked($data);
         // One language left empty: the other is shown in both.
         foreach (['about', 'details'] as $f) {
