@@ -178,7 +178,7 @@ class ReportDocument
         $kinds = collect($c['categories'])->map(fn ($v, $k) => $this->choice('category', $k).' '.$v)->join(', ');
         $d->text($this->t('Testimonies approved', 'Shuhuda zilizokubaliwa').": {$c['testimonies']}".($kinds ? " ($kinds)" : '').' · '.$this->t('prayer requests', 'maombi ya kuombewa').": {$c['prayers']}, ".$this->t('answered', 'yaliyojibiwa').": {$c['answered']}");
 
-        $d->heading($this->t('Activities', 'Shughuli'))->heading($this->t('Weekly discipleship', 'Discipleship ya kila wiki'), 2);
+        $d->heading($this->t('Activities', 'Shughuli'))->heading($this->t('Weekly discipleship', 'Uanafunzi wa kila wiki'), 2);
         count($a['weekly']) ? $d->table([$this->t('Session', 'Kipindi'), $this->t('Held', 'Vilivyofanyika'), $this->t('Average attendance', 'Wastani wa mahudhurio')], collect($a['weekly'])->map(fn ($w) => [$this->name($w, 'title'), $w['sessions'], $w['recorded'] ? $w['average'] : $this->t('not recorded', 'haijarekodiwa')])->all(), ['widths' => [44, 24, 32]]) : $d->text($this->t('None recorded.', 'Hakuna iliyorekodiwa.'));
         $d->heading($this->t('Special programmes', 'Programu maalum'), 2);
         $reached = 0;

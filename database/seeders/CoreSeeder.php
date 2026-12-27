@@ -47,8 +47,8 @@ class CoreSeeder extends Seeder
         }
 
         if (! WeeklySession::exists()) {
-            WeeklySession::create(['weekday' => 0, 'start_time' => '16:30', 'title_sw' => 'Discipleship ya Jumapili', 'title_en' => 'Sunday discipleship', 'place_sw' => 'Kituoni', 'place_en' => 'At the centre']);
-            WeeklySession::create(['weekday' => 4, 'start_time' => '20:30', 'title_sw' => 'Discipleship ya mtandaoni', 'title_en' => 'Online discipleship', 'place_sw' => 'Mtandaoni', 'place_en' => 'Online']);
+            WeeklySession::create(['weekday' => 0, 'start_time' => '16:30', 'title_sw' => 'Uanafunzi wa Jumapili', 'title_en' => 'Sunday discipleship', 'place_sw' => 'Kituoni', 'place_en' => 'At the centre']);
+            WeeklySession::create(['weekday' => 4, 'start_time' => '20:30', 'title_sw' => 'Uanafunzi wa mtandaoni', 'title_en' => 'Online discipleship', 'place_sw' => 'Mtandaoni', 'place_en' => 'Online']);
         }
 
         if (! Activity::whereNull('weekly_session_id')->exists()) {

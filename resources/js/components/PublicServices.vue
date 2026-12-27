@@ -9,7 +9,7 @@ const app = (path) => (active.value ? `/app/${path}` : '/register');
 const go = computed(() => (active.value ? t('Open', 'Fungua') : t('Join to begin', 'Jiunge uanze')));
 const services = computed(() => [
     { name: t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi'), text: t('Ten weeks of classes that end with a certificate.', 'Madarasa ya wiki kumi, unahitimu na kupata cheti.'), where: t('Our centre and partner churches', 'Kituo chetu na makanisa washirika'), to: '/#classes', act: t('See the classes', 'Tazama madarasa') },
-    { name: t('Weekly discipleship', 'Discipleship ya kila wiki'), text: t('Learn the Word together every week.', 'Tunajifunza Neno pamoja kila wiki.'), to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') },
+    { name: t('Weekly discipleship', 'Uanafunzi wa kila wiki'), text: t('Learn the Word together every week.', 'Tunajifunza Neno pamoja kila wiki.'), to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') },
     page.value.programmes.length && { name: t('Special programmes', 'Programu maalum'), text: t('Gatherings and teachings through the year.', 'Makusanyiko na mafundisho ya mwaka mzima.'), to: '/#special', act: t('See the programmes', 'Tazama programu') },
     { name: t('Calling Discovery', 'Ugunduzi wa Wito'), text: t('Questions that help you see how God has made you to serve.', 'Maswali yanayokusaidia kuona namna Mungu alivyokuumba kutumika.'), where: t('In the app', 'Ndani ya app'), to: app('calling'), act: go.value },
     { name: t('Spiritual growth check', 'Kupima ukuaji wa kiroho'), text: t('See where you stand and what your next step is.', 'Ona ulipo na hatua yako inayofuata.'), where: t('In the app', 'Ndani ya app'), to: app('growth'), act: go.value },
