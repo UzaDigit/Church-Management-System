@@ -28,11 +28,11 @@ const has = computed(() => all.value.some((v) => v));
 
 <template>
     <div>
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 small"><span class="d-flex flex-wrap gap-3"><span v-for="s in series" :key="s.name" class="d-inline-flex align-items-center gap-2"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" :style="{ stroke: s.color }" :stroke-width="s.dash ? 2 : 3" :stroke-dasharray="s.dash ? '4 3' : null" /></svg>{{ s.name }}</span></span>
-            <button v-if="has" type="button" class="btn btn-link btn-sm p-0 d-print-none" @click="table = !table">{{ table ? t('Show chart', 'Onyesha chati') : t('Show numbers', 'Onyesha namba') }}</button></div>
+        <div v-if="has" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 small"><span class="d-flex flex-wrap gap-3"><span v-for="s in series" :key="s.name" class="d-inline-flex align-items-center gap-2"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" :style="{ stroke: s.color }" :stroke-width="s.dash ? 2 : 3" :stroke-dasharray="s.dash ? '4 3' : null" /></svg>{{ s.name }}</span></span>
+            <button type="button" class="btn btn-link btn-sm p-0 d-print-none" @click="table = !table">{{ table ? t('Show chart', 'Onyesha chati') : t('Show numbers', 'Onyesha namba') }}</button></div>
         <div v-if="table && has" class="scroll"><table class="table table-sm mb-0"><thead><tr><th></th><th v-for="s in series" :key="s.name" class="text-end">{{ s.name }}</th></tr></thead><tbody><tr v-for="(l, i) in titles" :key="i"><td>{{ l }}</td><td v-for="s in series" :key="s.name" class="text-end num">{{ s.values[i] === null ? '–' : s.values[i].toLocaleString('en-US') }}</td></tr></tbody></table></div>
-        <div v-show="!table || !has" ref="box" class="box" :tabindex="has ? 0 : -1" role="img" :aria-label="series.map((s) => s.name).join(', ')" @pointermove="near" @pointerdown="near" @pointerleave="on = null" @blur="on = null" @keydown="key">
-            <p v-if="!has" class="none">{{ t('No figures for this period yet. The line begins with the first record.', 'Bado hakuna takwimu za kipindi hiki. Mstari utaanza rekodi ya kwanza ikiingia.') }}</p>
+        <div v-show="!table || !has" ref="box" class="box" :class="{ bare: !has }" :tabindex="has ? 0 : -1" role="img" :aria-label="series.map((s) => s.name).join(', ')" @pointermove="near" @pointerdown="near" @pointerleave="on = null" @blur="on = null" @keydown="key">
+            <p v-if="!has" class="none">{{ t('No figures for this period yet.', 'Bado hakuna takwimu za kipindi hiki.') }}</p>
             <svg v-else :width="wide" :height="H"><g v-for="v in ticks" :key="v"><line :x1="L" :x2="wide - R" :y1="Y(v)" :y2="Y(v)" :style="{ stroke: v === 0 ? 'var(--g-grey)' : 'var(--c-line)' }" /><text :x="L - 8" :y="Y(v) + 4" text-anchor="end">{{ v < 0 ? '-' + short(-v) : short(v) }}</text></g>
                 <template v-for="(l, i) in labels" :key="i"><text v-if="i % every === 0" :x="X(i)" :y="H - 8" :text-anchor="i === 0 && labels.length > 1 ? 'start' : 'middle'">{{ l }}</text></template>
                 <path v-if="shade" :d="shade" :style="{ fill: series[0].color }" opacity=".12" /><line v-if="on !== null" :x1="X(on)" :x2="X(on)" :y1="T" :y2="H - B" style="stroke: var(--g-grey)" />
@@ -42,6 +42,6 @@ const has = computed(() => all.value.some((v) => v));
 </template>
 
 <style scoped>
-.box { position: relative; min-height: 120px; touch-action: pan-y; border-radius: .4rem; } .box:focus-visible { outline: 3px solid #e9b44c; outline-offset: 3px; } svg { display: block; } text { font-size: 13px; fill: var(--t-dim); } .none { padding: 2rem 0; margin: 0; color: var(--t-dim); } .scroll { max-height: 280px; overflow: auto; }
+.box { position: relative; min-height: 80px; touch-action: pan-y; border-radius: .4rem; } .box:focus-visible { outline: 3px solid #e9b44c; outline-offset: 3px; } svg { display: block; } text { font-size: 13px; fill: var(--t-dim); } .bare { min-height: 0; } .none { padding: 0; margin: 0; color: var(--t-dim); } .scroll { max-height: 280px; overflow: auto; }
 .tip { position: absolute; top: 6px; z-index: 3; pointer-events: none; max-width: 78%; background: var(--c-raise); border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 7px 11px; font-size: .9rem; box-shadow: 0 4px 14px #142e3626; } .tip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 </style>

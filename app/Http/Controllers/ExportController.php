@@ -16,8 +16,8 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded member list');
 
-        return self::csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Joined', ...array_column(About::questions(), 'en')],
-            User::with(['department', 'details'])->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->leadership()?->name_sw ?? 'Mwanachama', $u->weeks_completed, $u->status, $u->joined_on, ...array_map(fn ($key) => $u->details?->words($key) ?? '', array_keys(About::questions()))]));
+        return self::csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Registered', 'Joined', ...array_column(About::questions(), 'en')],
+            User::with(['department', 'details'])->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->leadership()?->name_sw ?? 'Mwanachama', $u->weeks_completed, $u->status, $u->created_at?->format('Y-m-d H:i'), $u->joined_on, ...array_map(fn ($key) => $u->details?->words($key) ?? '', array_keys(About::questions()))]));
     }
 
     public function contributions()

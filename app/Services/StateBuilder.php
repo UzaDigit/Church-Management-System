@@ -136,6 +136,7 @@ class StateBuilder
     private function profile(User $u): array
     {
         return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on', 'centre_id', 'completed_on'])
+            + ['registered_at' => $u->created_at?->format('Y-m-d H:i')]
             + ['leadership_id' => $u->leadership()?->id, 'title_sw' => $u->leadership()?->name_sw, 'title_en' => $u->leadership()?->name_en]
             + ['photo' => $u->photo_version ? "/photos/members/{$u->id}?v={$u->photo_version}" : null];
     }

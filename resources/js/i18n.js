@@ -49,3 +49,5 @@ export function clock(value) {
 }
 export const money = (n) => `TZS ${Number(n || 0).toLocaleString('en-US')}`;
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** '2026-12-27 20:20' from the server as a date and a time of day. */
+export const moment = (at) => (at ? `${date(at.slice(0, 10))} · ${clock(at.slice(11, 16))}` : '');
