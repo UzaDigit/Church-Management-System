@@ -93,7 +93,7 @@ class OrganisationReportTest extends TestCase
         [$admin, $asha, $juma] = [$this->person('admin'), $this->person('member', ['name' => 'Asha', 'email' => 'asha@example.com']), $this->person('member', ['name' => 'Juma'])];
         $p = Project::first();
         $p->update(['budget' => 987654]);
-        Contribution::create(['payer_name' => 'Giver Name', 'fund_id' => 1, 'amount' => 454545, 'method' => 'Cash', 'paid_on' => '2027-02-01', 'status' => 'confirmed']);
+        Contribution::create(['payer_name' => 'Giver Name', 'fund_id' => \App\Models\Fund::first()->id, 'amount' => 454545, 'method' => 'Cash', 'paid_on' => '2027-02-01', 'status' => 'confirmed']);
         $key = ['type' => 'quarter', 'year' => 2027, 'number' => 1];
         $this->actingAs($admin)->putJson('/api/kdtc-report', $key + ['texts' => ['message' => 'Karibuni sana', 'challenges' => 'Siri ya uongozi']])->assertOk();
         $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['nonsense']])->assertJsonValidationErrors('parts.0');
@@ -101,6 +101,11 @@ class OrganisationReportTest extends TestCase
         $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['projects', 'message', 'summary'], 'email' => true])->assertOk();
         $this->assertSame(1, \App\Models\Notice::where('user_id', $asha->id)->where('page', 'shared-reports')->count());
         $id = \App\Models\PeriodReport::first()->id;
+        $this->assertNull(\App\Models\ReportShare::first()->emailed_at);   // email is not connected yet
+        \App\Models\Setting::updateOrCreate(['key' => 'mail'], ['value' => ['key' => \Illuminate\Support\Facades\Crypt::encryptString('k'), 'from' => 'kdtc@example.com', 'name' => 'KDTC']]);
+        $this->postJson('/api/kdtc-report/shares/'.\App\Models\ReportShare::first()->id.'/email')->assertOk();
+        $this->assertNotNull(\App\Models\ReportShare::first()->emailed_at);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($q) => str_contains($q['htmlContent'], "/app/shared-reports/$id") && $q['messageVersions'][0]['to'][0]['email'] === 'asha@example.com');
 
         $r = $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertOk()->assertJsonPath('parts', ['message', 'summary', 'projects'])->assertJsonPath('texts.message', 'Karibuni sana');
         $this->assertSame(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_values(array_intersect(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_keys($r->json('figures')))));
