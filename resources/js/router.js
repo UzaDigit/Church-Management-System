@@ -57,6 +57,7 @@ const router = createRouter({
                 page('finance', 'finance', () => import('./pages/Finance.vue'), 'seeFinance'),
                 page('expenses', 'expenses', () => import('./pages/Expenses.vue'), 'staff'),
                 page('reports', 'reports', () => import('./pages/Reports.vue')),
+                page('records', 'records', () => import('./pages/Records.vue'), 'admin'),
                 page('setup', 'setup', () => import('./pages/Setup.vue'), 'admin'),
             ],
         },

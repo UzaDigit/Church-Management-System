@@ -30,6 +30,7 @@ use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicClassController;
+use App\Http\Controllers\RecordController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportShareController;
 use App\Http\Controllers\ReportSignatureController;
@@ -214,6 +215,15 @@ Route::prefix('api')->group(function () {
         Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
 
         Route::middleware('can:admin')->group(function () {
+            Route::get('records', [RecordController::class, 'index']);
+            Route::get('records-bin', [RecordController::class, 'bin']);
+            Route::get('records-history', [RecordController::class, 'history']);
+            Route::post('records-bin/{bin}', [RecordController::class, 'restore']);
+            Route::delete('records-bin/{bin}', [RecordController::class, 'forget']);
+            Route::get('records/{type}', [RecordController::class, 'rows']);
+            Route::put('records/{type}/{id}', [RecordController::class, 'update'])->whereNumber('id');
+            Route::post('records/{type}/{id}/switch', [RecordController::class, 'switch'])->whereNumber('id');
+            Route::delete('records/{type}/{id}', [RecordController::class, 'destroy'])->whereNumber('id');
             Route::get('certificates', [CertificateController::class, 'index']);
             Route::put('certificates/start', [CertificateController::class, 'start']);
             Route::put('certificates/mail', [CertificateController::class, 'mail']);

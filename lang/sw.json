@@ -185,5 +185,15 @@
     "Your signature is on the report": "Saini yako imewekwa kwenye ripoti",
     "You are not asked to sign this report.": "Hujaombwa kusaini ripoti hii.",
     "The report can be shared when everyone required has signed it.": "Ripoti inaweza kushirikishwa pale wote wanaotakiwa watakapokuwa wamesaini.",
-    "This report is being corrected. It opens again when everyone has signed it.": "Ripoti hii inarekebishwa. Itafunguka tena wote wakishasaini."
+    "This report is being corrected. It opens again when everyone has signed it.": "Ripoti hii inarekebishwa. Itafunguka tena wote wakishasaini.",
+    "It cannot be put back: something it belonged to is gone, or another record now uses the same number.": "Haiwezi kurudishwa: kitu ilichokuwa chini yake hakipo tena, au rekodi nyingine sasa inatumia namba ileile.",
+    "You cannot do this to your own account.": "Huwezi kufanya hivi kwa akaunti yako mwenyewe.",
+    "KDTC needs at least one administrator.": "KDTC inahitaji angalau msimamizi mkuu mmoja.",
+    "This would leave the fund \":name\" below zero, because its money was already spent.": "Hili lingeacha mfuko wa \":name\" chini ya sifuri, kwa sababu fedha zake zimeshatumika.",
+    "It is still used by :n other records (:what). Suspend it instead, or move them first.": "Bado inatumiwa na rekodi nyingine :n (:what). Isimamishe badala ya kuifuta, au zihamishe kwanza.",
+    "It works again": "Inafanya kazi tena",
+    "Suspended": "Imesimamishwa",
+    "Deleted. You can put it back from the bin within 30 days.": "Imefutwa. Unaweza kuirudisha kutoka kwenye kapu ndani ya siku 30.",
+    "Put back": "Imerudishwa",
+    "Deleted for ever": "Imefutwa kabisa"
 }

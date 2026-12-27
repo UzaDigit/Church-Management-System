@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Resource extends Model
 {
+    use Concerns\CanBeSuspended;
+
     protected $guarded = ['id'];
 
     protected function casts(): array

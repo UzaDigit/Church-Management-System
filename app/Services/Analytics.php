@@ -387,7 +387,7 @@ class Analytics
             'categories' => $said->countBy('category')->map(fn ($n, $k) => ['key' => $k, 'value' => $n])->sortByDesc('value')->values(), 'answered' => $asked->where('answered', true)->count(),
             'reasons' => $care->groupBy('reason')->map(fn ($g, $k) => ['key' => $k, 'opened' => $g->count(), 'done' => $g->whereNotNull('done_on')->count()])->sortByDesc('opened')->values(),
             'care_days' => $done->isEmpty() ? null : round($done->avg(fn ($c) => max(0, CarbonImmutable::parse(substr($c->created_at, 0, 10))->diffInDays($c->done_on))), 1), 'care_done' => $done->count(),
-            'library' => DB::table('resources')->where('for_class', false)->groupBy('kind')->selectRaw('kind, count(*) as n')->pluck('n', 'kind')->map(fn ($n, $k) => ['key' => $k, 'value' => (int) $n])->values(),
+            'library' => DB::table('resources')->where('for_class', false)->whereNull('suspended_at')->groupBy('kind')->selectRaw('kind, count(*) as n')->pluck('n', 'kind')->map(fn ($n, $k) => ['key' => $k, 'value' => (int) $n])->values(),
         ];
     }
 }

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Task extends Model
 {
+    use Concerns\CanBeSuspended;
+
     protected $guarded = ['id'];
 
     public function assignee() { return $this->belongsTo(User::class, 'assigned_to'); }

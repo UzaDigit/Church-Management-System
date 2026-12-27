@@ -41,6 +41,7 @@ const lead = computed(() => [
     can.value.seeReport && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
     can.value.analytics.length > 1 && { to: 'reports', label: t('Advanced analytics', 'Uchambuzi wa kina') },
+    can.value.admin && { to: 'records', label: t('All records', 'Rekodi zote') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio ya mfumo') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
@@ -55,7 +56,7 @@ const GROUPS = computed(() => [
     { lead: true, key: 'spirit', label: () => t('Spiritual progress', 'Maendeleo ya kiroho'), to: ['bible-report', 'growth-analysis', 'giftings'] },
     { lead: true, key: 'money', label: () => t('Money and property', 'Fedha na mali'), to: ['finance', 'expenses', 'projects', 'budget', 'assets'] },
     { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'department-report', 'statement', ...(can.value.analytics?.length > 1 ? ['reports'] : [])] },
-    { lead: true, key: 'settings', label: () => t('Settings', 'Mipangilio'), to: ['setup', 'site', 'emails'] },
+    { lead: true, key: 'settings', label: () => t('Settings', 'Mipangilio'), to: ['setup', 'records', 'site', 'emails'] },
 ]);
 const groups = computed(() => { const listed = GROUPS.value.flatMap((g) => g.to); const made = GROUPS.value.map((g) => ({ ...g, items: g.to.map((k) => all.value.find((i) => i.to === k)).filter(Boolean) })); made.at(-1).items.push(...all.value.filter((i) => !listed.includes(i.to))); return made.filter((g) => g.items.length).map((g) => ({ ...g, n: g.items.reduce((sum, i) => sum + (i.n || 0), 0) })); });
 const firstLead = computed(() => groups.value.find((g) => g.lead));

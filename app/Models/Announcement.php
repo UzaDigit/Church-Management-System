@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Announcement extends Model
 {
+    use Concerns\CanBeSuspended;
+
     // Controllers only pass validated or fixed values.
     protected $guarded = ['id'];
 

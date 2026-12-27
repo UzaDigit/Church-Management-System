@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /** A teaching in several parts. One part may have a video, an audio and notes. */
 class MediaSeries extends Model
 {
+    use Concerns\CanBeSuspended;
+
     protected $table = 'media_series';
 
     protected $guarded = ['id'];
