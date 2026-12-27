@@ -931,4 +931,25 @@ class FeaturesTest extends TestCase
         $a = \App\Models\Activity::create(['title_sw' => 'Kadosh', 'title_en' => 'Kadosh', 'starts_on' => now()->addMonth()->startOfMonth()->toDateString(), 'month_only' => true, 'is_public' => true]);
         $this->actingAs($admin)->putJson("/api/programmes/activity/{$a->id}", ['meeting_url' => $url])->assertJsonValidationErrors('meeting_url');
     }
+
+    public function test_the_weeks_of_the_journey_have_pictures_in_both_languages(): void
+    {
+        $admin = $this->person('admin');
+        $class = \App\Models\StudyClass::create(['name' => 'Safari', 'starts_on' => now()->toDateString()]);
+        \App\Models\StudyClass::create(['name' => 'Nyingine', 'kind' => 'training', 'lessons' => 2, 'starts_on' => now()->subDay()->toDateString()]);
+        $class->weeks()->where('week', 2)->update(['title' => 'Mada yangu']);
+        $class->weeks()->where('week', 3)->update(['picture_version' => 5]);
+        $rows = collect($this->getJson('/api/public/classes')->assertOk()->json('classes'))->keyBy('name');
+        $weeks = $rows['Safari']['weeks'];
+        $this->assertSame(['/weeks/sw-1.jpg', '/weeks/en-1.jpg', 'Genesis 1:27'], [$weeks[0]['picture'], $weeks[0]['picture_en'], $weeks[0]['verse_en']]);
+        $this->assertNull($weeks[1]['picture']);                                  // another topic: the ready picture would say something else
+        $this->assertStringContainsString('/picha/somo/', $weeks[2]['picture']);  // the teacher's own
+        $this->assertNull($weeks[2]['picture_en']);
+        $this->assertNull($rows['Nyingine']['weeks'][0]['picture']);
+        foreach (range(1, 10) as $n) {
+            $this->assertFileExists(public_path("weeks/sw-$n.jpg"));
+            $this->assertFileExists(public_path("weeks/en-$n.jpg"));
+        }
+        $this->actingAs($admin)->getJson('/api/classes')->assertOk();
+    }
 }

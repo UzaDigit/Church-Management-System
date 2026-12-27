@@ -9,6 +9,9 @@ use Illuminate\Support\Collection;
 /** One week or lesson of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
 class ClassWeek extends Model
 {
+    /** The scriptures of the journey as an English reader knows them. */
+    private const VERSES_EN = [1 => 'Genesis 1:27', 'Isaiah 53:6', 'Luke 19:10', 'John 19:30', 'Romans 6:4', 'Romans 8:14', 'Romans 14:17', 'Ephesians 2:10', 'Hebrews 12:1–2', 'Revelation 21:3'];
+
     protected $guarded = ['id'];
 
     protected $hidden = ['meeting_url'];
@@ -29,11 +32,22 @@ class ClassWeek extends Model
         $usual = $this->studyClass->isJourney() ? $lessons[$this->week] ?? null : null;
         [$en, $sw] = $this->studyClass->part($this->week);
 
-        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse];
+        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? self::VERSES_EN[$this->week] ?? null : null];
     }
 
     /** Address of the lesson's picture, open to everyone. */
     public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }
+
+    /**
+     * The picture to show. A week of the journey that keeps its usual topic has one ready in both languages (public/weeks), because the topic is
+     * written on it; a picture put by the teacher takes its place, in either language.
+     */
+    public function pictures(): array
+    {
+        $ready = ! $this->picture_version && $this->title === null && $this->studyClass->isJourney();
+
+        return ['picture' => $ready ? "/weeks/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $ready ? "/weeks/en-{$this->week}.jpg" : null, 'own_picture' => (bool) $this->picture_version];
+    }
 
     /** The moment the lesson begins. Without a time, the whole day counts. */
     public function startsAt(): Carbon { return Carbon::parse(trim($this->held_on.' '.($this->start_time ?? $this->studyClass->start_time))); }

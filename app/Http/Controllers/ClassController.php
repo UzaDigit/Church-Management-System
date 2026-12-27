@@ -63,8 +63,8 @@ class ClassController extends Controller
     private function week(ClassWeek $w, StudyClass $c, Collection $lessons, User $me, bool $enrolled): array
     {
         $teach = $w->taughtBy($me);
-        $row = ['week' => $w->week] + $w->words($lessons) + [
-            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'can_teach' => $teach];
+        $row = ['week' => $w->week] + $w->words($lessons) + $w->pictures() + [
+            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
