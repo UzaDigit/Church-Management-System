@@ -1,0 +1,93 @@
+[
+ {
+  "table": "media_series",
+  "id": 1,
+  "title": "BARAKA",
+  "file": "s1",
+  "poster": {
+   "scene": "cup",
+   "sw": "Baraka",
+   "en": "Blessing",
+   "sub_sw": "Mfululizo wa masomo",
+   "sub_en": "Teaching series"
+  }
+ },
+ {
+  "table": "media_series",
+  "id": 2,
+  "title": "WITO WAKUBADILISHWA",
+  "file": "s2",
+  "poster": {
+   "scene": "butterfly",
+   "sw": "Wito wa kubadilishwa",
+   "en": "Called to be changed",
+   "sub_sw": "Mfululizo wa masomo",
+   "sub_en": "Teaching series"
+  }
+ },
+ {
+  "table": "resources",
+  "id": 1,
+  "title": "BARAKA",
+  "file": "r1",
+  "poster": {
+   "scene": "cup",
+   "sw": "Baraka",
+   "en": "Blessing",
+   "sub_sw": "Sehemu ya 1",
+   "sub_en": "Part 1"
+  }
+ },
+ {
+  "table": "resources",
+  "id": 3,
+  "title": "AUD 20250814 WA0079",
+  "file": "r3",
+  "poster": {
+   "scene": "cup",
+   "sw": "Baraka",
+   "en": "Blessing",
+   "sub_sw": "Sehemu ya 2",
+   "sub_en": "Part 2"
+  }
+ },
+ {
+  "table": "resources",
+  "id": 2,
+  "title": "KDTC ripoti Q4 2026",
+  "file": "r2",
+  "poster": {
+   "scene": "report",
+   "sw": "Ripoti ya KDTC",
+   "en": "KDTC report",
+   "sub_sw": "Robo ya 4, 2026",
+   "sub_en": "Quarter 4, 2026"
+  }
+ },
+ {
+  "table": "resources",
+  "id": 4,
+  "title": "AUD 20260502 WA0006",
+  "file": "r4",
+  "poster": {
+   "scene": "butterfly",
+   "sw": "Wito wa kubadilishwa",
+   "en": "Called to be changed",
+   "sub_sw": "Sehemu ya 1",
+   "sub_en": "Part 1"
+  }
+ },
+ {
+  "table": "resources",
+  "id": 5,
+  "title": "Uanafunzi na mabadiliko",
+  "file": "r5",
+  "poster": {
+   "scene": "growth",
+   "sw": "Uanafunzi na mabadiliko",
+   "en": "Discipleship and change",
+   "sub_sw": "",
+   "sub_en": ""
+  }
+ }
+]

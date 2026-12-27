@@ -24,7 +24,7 @@ class LibraryController extends Controller
 
         return [
             'items' => Resource::where('for_class', false)->latest('id')->get()->map(fn (Resource $r) => $r->present() + ['can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id)]),
-            'series' => MediaSeries::orderByDesc('updated_at')->get()->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['picture' => $s->picture(), 'can_edit' => SeriesController::mayEdit($me, $s)]),
+            'series' => MediaSeries::orderByDesc('updated_at')->get()->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['picture' => $s->picture(), 'picture_en' => $s->pictureEn(), 'poster' => $s->poster, 'can_edit' => SeriesController::mayEdit($me, $s)]),
             'uploads' => $this->storage->ready() ? collect(config('kdtc.uploads'))->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
         ];
     }
@@ -59,7 +59,7 @@ class LibraryController extends Controller
         abort_unless($week ? $week->taughtBy($request->user()) : $request->user()->managesLibrary(), 403);
         $data = $request->validate([
             'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600',
-            'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:200000',
+            'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:400000',
         ] + SeriesController::rules());
         $row = ['user_id' => $request->user()->id] + collect($data)->only(['title', 'description', 'kind'])->all();
 
@@ -109,7 +109,7 @@ class LibraryController extends Controller
     {
         abort_unless($resource->thumb && $resource->opensFor($request->user()), 404);
 
-        return response(base64_decode($resource->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+        return response(base64_decode($request->query('l') === 'en' && $resource->thumb_en ? $resource->thumb_en : $resource->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
     }
 
     /** Title, words, and the series it belongs to. */
@@ -123,15 +123,44 @@ class LibraryController extends Controller
         return $this->done(__('Saved'));
     }
 
+    /** A picture made in the app, in one language or two, or one's own (without a poster). For an item or for a series. */
+    public function setPoster(Request $request, Resource $resource)
+    {
+        abort_unless($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id), 403);
+
+        return $this->keepPoster($request, $resource);
+    }
+
+    public function setSeriesPoster(Request $request, MediaSeries $series)
+    {
+        abort_unless(SeriesController::mayEdit($request->user(), $series), 403);
+
+        return $this->keepPoster($request, $series);
+    }
+
+    private function keepPoster(Request $request, Resource|MediaSeries $x)
+    {
+        $data = $request->validate(['sw' => 'required|string|max:500000', 'en' => 'nullable|string|max:500000', 'poster' => 'nullable|array:scene,sw,en,sub_sw,sub_en', 'poster.scene' => 'required_with:poster|string|alpha|max:30', 'poster.*' => 'nullable|string|max:80']);
+        $sw = Picture::jpeg($data['sw']);
+        $en = Picture::jpeg($data['en'] ?? null);
+        if (! $sw || (filled($data['en'] ?? null) && ! $en)) {
+            $this->refuse('sw', __('This picture cannot be opened. Choose a JPG or PNG.'));
+        }
+        $x->update(['thumb' => $sw, 'thumb_en' => $en, 'poster' => $data['poster'] ?? null]);
+        AuditEntry::record('Changed a library picture', $x->title);
+
+        return $this->done(__('Saved'));
+    }
+
     /** Adds or replaces the picture shown for an item. */
     public function setThumb(Request $request, Resource $resource)
     {
         abort_unless($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id), 403);
-        $picture = Picture::jpeg($request->validate(['thumb' => 'required|string|max:200000'])['thumb']);
+        $picture = Picture::jpeg($request->validate(['thumb' => 'required|string|max:400000'])['thumb']);
         if (! $picture) {
             $this->refuse('thumb', __('This picture cannot be opened. Choose a JPG or PNG.'));
         }
-        $resource->update(['thumb' => $picture]);
+        $resource->update(['thumb' => $picture, 'thumb_en' => null, 'poster' => null]);
         AuditEntry::record('Changed a library picture', $resource->title);
 
         return $this->done(__('Saved'));

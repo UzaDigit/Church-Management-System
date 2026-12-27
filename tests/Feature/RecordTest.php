@@ -118,4 +118,29 @@ class RecordTest extends TestCase
         $this->actingAs($admin)->postJson("/api/contributions/{$waiting->id}/withdraw")->assertOk()->assertJsonCount(0, 'state.pending_contributions');
         $this->assertDatabaseHas('audit_entries', ['action' => 'Withdrew own waiting contribution', 'subject' => 'TZS 1,000,000, Bank CF369']);
     }
+
+    public function test_a_library_picture_is_made_in_two_languages_and_can_be_replaced(): void
+    {
+        $image = imagecreatetruecolor(8, 8);
+        $jpeg = function (int $red) use ($image) { imagefill($image, 0, 0, imagecolorallocate($image, $red, 0, 0)); ob_start(); imagejpeg($image); return base64_encode(ob_get_clean()); };
+        [$sw, $en] = [$jpeg(10), $jpeg(240)];
+        $x = Resource::create(['title' => 'Neema', 'kind' => 'link', 'url' => 'https://example.org/a']);
+        $s = \App\Models\MediaSeries::create(['title' => 'Baraka']);
+        $body = ['sw' => "data:image/jpeg;base64,$sw", 'en' => "data:image/jpeg;base64,$en", 'poster' => ['scene' => 'cup', 'sw' => 'Neema', 'en' => 'Grace', 'sub_sw' => '', 'sub_en' => '']];
+        $this->actingAs($this->person('member'))->putJson("/api/library/{$x->id}/poster", $body)->assertForbidden();
+        $this->putJson("/api/library/series/{$s->id}/poster", $body)->assertForbidden();
+        $this->actingAs($this->person('admin'))->putJson("/api/library/{$x->id}/poster", ['sw' => 'data:text/html;base64,PGI+'] + $body)->assertJsonValidationErrors('sw');
+        $this->putJson("/api/library/{$x->id}/poster", $body)->assertOk();
+        $this->putJson("/api/library/series/{$s->id}/poster", $body)->assertOk();
+        $row = $this->getJson('/api/library')->assertOk()->assertJsonPath('items.0.poster.en', 'Grace')->json('items.0');
+        $this->assertSame(base64_decode($sw), $this->get($row['thumb'])->assertOk()->getContent());
+        $this->assertSame(base64_decode($en), $this->get($row['thumb_en'])->assertOk()->getContent());
+        auth()->logout();
+        $seen = $this->getJson('/api/public/classes')->assertOk()->json('library.0');
+        $this->assertSame(base64_decode($en), $this->get($seen['picture_en'])->assertOk()->getContent());
+        $this->assertSame(base64_decode($en), $this->get($s->fresh()->pictureEn())->assertOk()->getContent());
+        // one's own picture takes the place of both
+        $this->actingAs(User::where('role', 'admin')->first())->putJson("/api/library/{$x->id}/poster", ['sw' => $body['en'], 'en' => null, 'poster' => null])->assertOk();
+        $this->getJson('/api/library')->assertJsonPath('items.0.thumb_en', null)->assertJsonPath('items.0.poster', null);
+    }
 }

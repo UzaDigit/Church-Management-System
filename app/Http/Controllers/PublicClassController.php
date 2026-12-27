@@ -10,6 +10,7 @@ use App\Models\Resource;
 use App\Models\StudyClass;
 use App\Support\Picture;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -36,9 +37,9 @@ class PublicClassController extends Controller
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
                     + ($w->isActive() ? ['has_notes' => $w->hasNotes(), 'read' => $w->readable() ? ['id' => $w->id, 'first' => $this->start($w->notes ?? $w->notes_en), 'first_en' => $this->start($w->notes_en ?? $w->notes)] : null] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
-            'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->whereHas('items')->latest('updated_at')->limit(12)->get()
-                ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first()]),
-            'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
+            'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')])->whereHas('items')->latest('updated_at')->limit(12)->get()
+                ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first(), 'picture_en' => $s->picture() ? $s->pictureEn() : $items->firstWhere('picture')['picture_en'] ?? null]),
+            'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
         ];
     }
 
@@ -68,7 +69,7 @@ class PublicClassController extends Controller
 
     private function item(Resource $r): array
     {
-        return $r->only(['id', 'title', 'description', 'kind']) + ['date' => $r->created_at->toDateString(), 'picture' => $r->has_thumb || Resource::youtube($r->url) ? "/picha/kifaa/{$r->id}?v=".$r->updated_at->timestamp : null];
+        return $r->only(['id', 'title', 'description', 'kind']) + ['date' => $r->created_at->toDateString(), 'picture' => $r->has_thumb || Resource::youtube($r->url) ? "/picha/kifaa/{$r->id}?v=".$r->updated_at->timestamp : null, 'picture_en' => $r->has_thumb_en ? "/picha/kifaa/{$r->id}?l=en&v=".$r->updated_at->timestamp : null];
     }
 
     public function weekPicture(ClassWeek $week)
@@ -80,7 +81,7 @@ class PublicClassController extends Controller
     }
 
     /** The picture of a library item. A YouTube picture is fetched once and kept, because its address would give the video away. */
-    public function itemPicture(Resource $resource)
+    public function itemPicture(Request $request, Resource $resource)
     {
         abort_if($resource->for_class, 404);
         if (! $resource->thumb && $id = Resource::youtube($resource->url)) {
@@ -93,7 +94,7 @@ class PublicClassController extends Controller
         }
         abort_unless($resource->thumb, 404);
 
-        return $this->jpeg($resource->thumb);
+        return $this->jpeg($request->query('l') === 'en' && $resource->thumb_en ? $resource->thumb_en : $resource->thumb);
     }
 
     private function jpeg(string $data)

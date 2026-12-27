@@ -4,6 +4,7 @@ import { api, useForm } from '../store';
 import { KINDS } from '../labels';
 import { t } from '../i18n';
 import { isFileName } from '../media';
+import { drawPoster, guess } from '../posters';
 import SeriesFields from './SeriesFields.vue';
 import { picture, shrink, thumbSize } from '../pictures';
 /** Adds one video, audio, document or link: to the library, or to one week of a class (weekId). */
@@ -23,13 +24,19 @@ const put = (to, f) => new Promise((resolve, reject) => {
     x.onerror = x.onabort = () => reject(new Error());
     x.send(f);
 });
+/** Without a chosen picture, a library item gets one made from its title. It can be changed afterwards. */
+const made = async (kind) => {
+    if (props.weekId) return null;
+    const s = props.series.find((x) => x.id === form.data.series_id)?.title ?? form.data.series_title; const words = (s || form.data.title).slice(0, 60);
+    try { return await drawPoster({ scene: guess(`${words} ${form.data.title}`, kind), title: words, sub: s && form.data.part ? t(`Part ${form.data.part}`, `Sehemu ya ${form.data.part}`) : '' }); } catch { return null; }
+};
 async function save() {
-    if (how.value === 'link') { form.data.thumb = thumb.value; if (await form.send('POST', 'library')) emit('saved'); return; }
+    if (how.value === 'link') { form.data.thumb = thumb.value ?? (/youtu\.?be/.test(form.data.url) ? null : await made(form.data.kind)); if (await form.send('POST', 'library')) emit('saved'); return; }
     if (!file.value) { form.problem = t('Choose a file first.', 'Chagua faili kwanza.'); return; }
     busy.value = true; form.errors = {}; form.problem = ''; sent.value = 0;
     try {
         const to = await api('POST', 'library/upload', { name: file.value.name, size: file.value.size });
-        const small = thumb.value ?? await picture(file.value);
+        const small = thumb.value ?? await picture(file.value) ?? await made(to.kind);
         await put(to, file.value).catch(() => { throw new Error(t('The upload stopped. Check your internet and try again.', 'Upakiaji umekatika. Kagua intaneti kisha jaribu tena.')); });
         await api('POST', 'library', { title: form.data.title, description: form.data.description, class_week_id: props.weekId ?? null, series_id: form.data.series_id, series_title: form.data.series_title, part: form.data.part, kind: to.kind, ticket: to.ticket, thumb: small });
         busy.value = false; emit('saved');
@@ -47,7 +54,7 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => { removeEventListe
         <template v-else><FormField name="url" type="url" :form="form" :label="t('Link', 'Kiungo')" placeholder="https://youtube.com/…" required /><FormField name="kind" :form="form" :label="t('Type', 'Aina')" :options="Object.entries(KINDS).map(([value, l]) => ({ value, label: l() }))" /></template>
         <SeriesFields v-if="!weekId" :form="form" :series="series" :items="items" />
         <FormField name="title" :form="form" :label="t('Title', 'Kichwa')" maxlength="160" required />
-        <div><label class="form-label" for="lib-thumb">{{ t('Thumbnail picture (optional)', 'Picha ya utambulisho (si lazima)') }}</label><div class="d-flex align-items-center gap-3"><img v-if="thumb" :src="thumb" class="chosen" :alt="t('Chosen thumbnail', 'Picha uliyochagua')"><input id="lib-thumb" type="file" accept="image/*" class="form-control" :disabled="busy" @change="chooseThumb"></div><button v-if="thumb" type="button" class="btn btn-sm btn-outline-danger mt-2" :disabled="busy" @click="thumb = null">{{ t('Remove picture', 'Ondoa picha') }}</button><div class="form-text">{{ thumbSize() }}</div><div v-if="!thumb" class="form-text">{{ t('Without one, a video uses its own picture.', 'Usipoweka, video itatumia picha yake yenyewe.') }}</div></div>
+        <div><label class="form-label" for="lib-thumb">{{ t('Thumbnail picture (optional)', 'Picha ya utambulisho (si lazima)') }}</label><div class="d-flex align-items-center gap-3"><img v-if="thumb" :src="thumb" class="chosen" :alt="t('Chosen thumbnail', 'Picha uliyochagua')"><input id="lib-thumb" type="file" accept="image/*" class="form-control" :disabled="busy" @change="chooseThumb"></div><button v-if="thumb" type="button" class="btn btn-sm btn-outline-danger mt-2" :disabled="busy" @click="thumb = null">{{ t('Remove picture', 'Ondoa picha') }}</button><div class="form-text">{{ thumbSize() }}</div><div v-if="!thumb" class="form-text">{{ t('Without one, a video uses its own picture, and anything else gets one made from its title.', 'Usipoweka, video itatumia picha yake, na vingine vitatengenezewa picha kutokana na kichwa.') }}</div></div>
         <FormField name="description" type="textarea" :form="form" :label="t('Description', 'Maelezo')" maxlength="600" />
         <div v-if="busy"><div class="progress"><div class="progress-bar" :style="{ width: sent + '%' }"></div></div><p class="small mb-0 mt-1">{{ sent < 100 ? t('Uploading', 'Inapakia') + ` ${sent}%. ` + t('Keep this page open.', 'Usifunge ukurasa huu.') : t('Finishing…', 'Inamalizia…') }}</p></div>
         <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="busy || form.sending">{{ how === 'file' ? t('Upload', 'Pakia') : t('Save', 'Hifadhi') }}</button>

@@ -21,6 +21,7 @@ class SeriesController extends Controller
         }
         if ($data['thumb'] ?? null) {
             $data['thumb'] = Picture::jpeg($data['thumb']) ?? $this->refuse('thumb', __('This picture cannot be opened. Choose a JPG or PNG.'));
+            $data += ['thumb_en' => null, 'poster' => null];
         } else {
             unset($data['thumb']);
         }
@@ -41,11 +42,11 @@ class SeriesController extends Controller
         return $this->done(__('Removed'));
     }
 
-    public function picture(MediaSeries $series)
+    public function picture(Request $request, MediaSeries $series)
     {
         abort_unless($series->thumb, 404);
 
-        return response(base64_decode($series->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=86400']);
+        return response(base64_decode($request->query('l') === 'en' && $series->thumb_en ? $series->thumb_en : $series->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=86400']);
     }
 
     public static function mayEdit(User $user, MediaSeries $series): bool { return $user->isAdmin() || ($user->managesLibrary() && $series->user_id === $user->id); }

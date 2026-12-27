@@ -139,6 +139,8 @@ Route::prefix('api')->group(function () {
         Route::delete('library/series/{series}', [SeriesController::class, 'destroy']);
         Route::put('library/{resource}', [LibraryController::class, 'update'])->whereNumber('resource');
         Route::put('library/{resource}/thumb', [LibraryController::class, 'setThumb']);
+        Route::put('library/{resource}/poster', [LibraryController::class, 'setPoster'])->whereNumber('resource');
+        Route::put('library/series/{series}/poster', [LibraryController::class, 'setSeriesPoster']);
         Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
 
         Route::get('tasks', [TaskController::class, 'index']);
