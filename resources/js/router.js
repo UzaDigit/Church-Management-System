@@ -17,6 +17,7 @@ const router = createRouter({
         { path: '/about', name: 'about', component: () => import('./pages/About.vue') },
         { path: '/partner', name: 'partner', component: () => import('./pages/Partner.vue') },
         { path: '/login', name: 'login', component: Login, meta: { guest: true } },
+        { path: '/forgot', name: 'forgot', component: () => import('./pages/Forgot.vue'), meta: { guest: true } },
         { path: '/register', name: 'register', component: () => import('./pages/Register.vue'), meta: { guest: true } },
         {
             path: '/app', component: MemberLayout, meta: { auth: true },
@@ -59,6 +60,9 @@ const router = createRouter({
                 page('finance', 'finance', () => import('./pages/Finance.vue'), 'seeFinance'),
                 page('expenses', 'expenses', () => import('./pages/Expenses.vue'), 'staff'),
                 page('reports', 'reports', () => import('./pages/Reports.vue')),
+                page('automation', 'automation', () => import('./pages/Automation.vue'), 'admin'),
+                page('my-centre', 'my-centre', () => import('./pages/MyCentre.vue'), 'centre'),
+                page('guide', 'guide', () => import('./pages/Guide.vue')),
                 page('records', 'records', () => import('./pages/Records.vue'), 'admin'),
                 page('setup', 'setup', () => import('./pages/Setup.vue'), 'admin'),
             ],

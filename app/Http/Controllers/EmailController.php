@@ -23,12 +23,12 @@ class EmailController extends Controller
         $people = User::active()->orderBy('name')->get(['id', 'name', 'email', 'role', 'wants_email', 'email_rule']);
 
         return [
-            'mail' => ['ready' => $this->mailer->ready(), 'from' => $this->mailer->setting()['from'], 'name' => $this->mailer->setting()['name']],
+            'mail' => $this->mailer->shown(),
             'groups' => config('notices.groups'), 'sections' => config('notices.sections'),
             'events' => collect(config('notices.events'))->map(fn ($e, $key) => ['key' => $key, 'start' => $e['email']] + $e)->values(),
             'setting' => $this->emails->setting(),
             'today' => Email::usedToday(), 'month' => (clone $month)->count(), 'by_event' => (clone $month)->selectRaw('event, count(*) as n')->groupBy('event')->pluck('n', 'event'),
-            'waiting' => Email::whereIn('status', ['failed', 'held'])->where('event', '!=', 'certificate')->where('created_at', '>', now()->subDays(3))->count(),
+            'waiting' => Email::whereIn('status', ['failed', 'held'])->whereNotIn('event', ['certificate', 'code'])->where('created_at', '>', now()->subDays(3))->count(),
             'people' => $people->map(fn (User $u) => $u->only(['id', 'name', 'role', 'email_rule', 'wants_email']) + ['has_email' => filled($u->email)]),
             'log' => Email::latest('id')->limit(40)->get()->map(fn (Email $e) => $e->only(['id', 'to', 'name', 'event', 'status', 'problem']) + ['text_sw' => $e->items[0]['sw'] ?? null, 'text_en' => $e->items[0]['en'] ?? null, 'at' => $e->created_at->format('Y-m-d H:i')]),
         ];

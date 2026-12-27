@@ -9,7 +9,7 @@ $all = ['admin', 'treasurer', 'leader', 'member'];
 $office = ['admin', 'treasurer', 'leader'];
 
 return [
-    'limit' => 250,   // emails in a day at the start; Brevo's free plan allows 300, and certificates need room too
+    'limit' => 250,   // emails in a day at the start; many free plans allow 300, and certificates need room too
     'groups' => ['admin' => ['sw' => 'Wasimamizi', 'en' => 'Administrators'], 'treasurer' => ['sw' => 'Mhazini', 'en' => 'Treasurer'], 'leader' => ['sw' => 'Viongozi', 'en' => 'Leaders'], 'member' => ['sw' => 'Wanachama', 'en' => 'Members']],
     'sections' => ['security' => ['sw' => 'Usalama', 'en' => 'Security'], 'money' => ['sw' => 'Fedha', 'en' => 'Money'], 'people' => ['sw' => 'Wanachama', 'en' => 'Members'], 'classes' => ['sw' => 'Madarasa', 'en' => 'Classes'], 'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry']],
     'events' => [
@@ -17,12 +17,15 @@ return [
         'leadership' => ['in' => 'security', 'sw' => 'Uteuzi wa kiongozi au ruhusa kubadilika', 'en' => 'A leader appointed, or permissions changed', 'to' => $all, 'email' => $all],
 
         'leader_page' => ['in' => 'people', 'sw' => 'Wasifu wa umma wa kiongozi', 'en' => 'Public profile of a leader', 'to' => $office, 'email' => []],
+        'backup' => ['in' => 'security', 'sw' => 'Nakala ya akiba haikutengenezwa', 'en' => 'A backup was not made', 'to' => ['admin'], 'email' => ['admin']],
         'account' => ['in' => 'security', 'sw' => 'Akaunti ya KDTC imeongezwa au imebadilishwa', 'en' => 'A KDTC account added or changed', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_new' => ['in' => 'money', 'sw' => 'Mchango mpya', 'en' => 'New contribution', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_answer' => ['in' => 'money', 'sw' => 'Risiti: mchango umethibitishwa, umekataliwa au umefutwa', 'en' => 'Receipt: contribution confirmed, declined or voided', 'to' => $all, 'email' => $all],
         'expense_new' => ['in' => 'money', 'sw' => 'Matumizi yanasubiri idhini', 'en' => 'Expense waiting for approval', 'to' => $office, 'email' => $office],
         'expense_pay' => ['in' => 'money', 'sw' => 'Matumizi ya kulipa', 'en' => 'Expense to pay', 'to' => $office, 'email' => $office],
         'expense_answer' => ['in' => 'money', 'sw' => 'Matumizi yameidhinishwa, yamekataliwa au yamelipwa', 'en' => 'Expense approved, declined or paid', 'to' => $office, 'email' => $office],
+        'pledge_due' => ['in' => 'money', 'sw' => 'Kukumbusha ahadi kabla ya siku yake', 'en' => 'Reminder before a pledge is due', 'to' => $all, 'email' => $all],
+        'monthly' => ['in' => 'money', 'sw' => 'Ripoti ya fedha ya kila mwezi', 'en' => 'Monthly financial report', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'pledge_new' => ['in' => 'money', 'sw' => 'Ahadi mpya ya mchango', 'en' => 'New pledge', 'to' => $office, 'email' => []],
         'report' => ['in' => 'money', 'sw' => 'Ripoti ya KDTC imekamilishwa', 'en' => 'KDTC report completed', 'to' => $office, 'email' => ['admin', 'treasurer']],
 
@@ -49,7 +52,7 @@ return [
         'testimony_answer' => ['in' => 'ministry', 'sw' => 'Jibu la ushuhuda', 'en' => 'Answer about a testimony', 'to' => $all, 'email' => []],
         'task' => ['in' => 'ministry', 'sw' => 'Kazi mpya, au kazi imekamilika', 'en' => 'New task, or a task finished', 'to' => $all, 'email' => $office],
         'calling' => ['in' => 'ministry', 'sw' => 'Matokeo ya wito yamefunguliwa', 'en' => 'Calling result opened', 'to' => $all, 'email' => []],
-        'bible_done' => ['in' => 'ministry', 'sw' => 'Mwanachama amemaliza Biblia nzima', 'en' => 'A member finished the whole Bible', 'to' => $office, 'email' => ['admin']],
+        'bible_done' => ['in' => 'ministry', 'sw' => 'Mwanachama amemaliza Biblia nzima', 'en' => 'A member finished the whole Bible', 'to' => $all, 'email' => ['admin']],
         'bible' => ['in' => 'ministry', 'sw' => 'Kumbusho la kusoma Biblia', 'en' => 'Bible reading reminder', 'to' => $all, 'email' => []],
         'growth' => ['in' => 'ministry', 'sw' => 'Kumbusho la kujitathmini', 'en' => 'Self-check reminder', 'to' => $all, 'email' => []],
     ],

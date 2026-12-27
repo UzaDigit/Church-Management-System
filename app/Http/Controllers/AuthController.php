@@ -55,6 +55,9 @@ class AuthController extends Controller
         });
         Auth::login($user, true);
         $request->session()->regenerate();
+        if ($user->centre_id && ($leader = $user->centre?->leader_id)) {
+            Notice::send((int) $leader, "New person at your centre, waiting for approval: {$user->name}, {$user->phone}", "Mtu mpya kwenye kituo chako, anasubiri kuidhinishwa: {$user->name}, {$user->phone}", 'my-centre', 'member_new');
+        }
         Notice::send(User::office('members'), "New member waiting for approval: {$user->name}, {$user->region}, {$user->phone}", "Mwanachama mpya anasubiri kuidhinishwa: {$user->name}, {$user->region}, {$user->phone}", 'members', 'member_new');
 
         return $this->done();

@@ -35,7 +35,7 @@ We do not sell your information.
 - Anyone who has the link to your certificate can see your name, the certificate number and its date.
 
 ## 5. Services we rely on
-The system and its data are kept by internet service companies outside Tanzania: Render (runs the system) and Neon (database and files). Emails are sent through Brevo. When a YouTube video or Google Drive file is opened, Google may receive information about your device. If you open WhatsApp, WhatsApp's own terms apply. By registering, you agree that your information is kept outside Tanzania for these purposes.
+The system and its data are kept by internet service companies outside Tanzania: Render (runs the system) and Neon (database and files). Emails are sent through the email service KDTC has chosen, and SMS (when used) through an SMS company. Each day a locked copy of the records is made, so that nothing is lost, and kept for up to six months. When a YouTube video or Google Drive file is opened, Google may receive information about your device. If you open WhatsApp, WhatsApp's own terms apply. By registering, you agree that your information is kept outside Tanzania for these purposes.
 
 ## 6. Security
 Communication with the system is encrypted (HTTPS), passwords are stored in a form that cannot be read, and library files open only for members. No system is completely secure. If a problem affects your information, we will act and inform you as the law requires.

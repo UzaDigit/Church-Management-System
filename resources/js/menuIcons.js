@@ -1,3 +1,6 @@
+import m45 from 'bootstrap-icons/icons/shield-check.svg?raw';
+import m46 from 'bootstrap-icons/icons/geo-alt.svg?raw';
+import m47 from 'bootstrap-icons/icons/question-circle.svg?raw';
 import m44 from 'bootstrap-icons/icons/wallet2.svg?raw';
 import m0 from 'bootstrap-icons/icons/house-door.svg?raw';
 import m1 from 'bootstrap-icons/icons/bell.svg?raw';
@@ -44,4 +47,4 @@ import m41 from 'bootstrap-icons/icons/box-arrow-right.svg?raw';
 import m42 from 'bootstrap-icons/icons/x-lg.svg?raw';
 import m43 from 'bootstrap-icons/icons/search.svg?raw';
 /** The sign of each page in the menu, by the name of its route. */
-export const MENU_ICONS = { 'accounts': m44, 'home': m0, 'notices': m1, 'activities': m2, 'tasks': m3, 'care': m4, 'sign-reports': m5, 'shared-reports': m6, 'bible': m7, 'classes': m8, 'library': m9, 'growth': m10, 'calling': m11, 'reports': m12, 'prayer': m13, 'testimonies': m14, 'my-contributions': m15, 'overview': m16, 'attendance': m17, 'members': m18, 'departments': m19, 'leadership': m20, 'certificates': m21, 'partners': m22, 'finance': m23, 'expenses': m24, 'projects': m25, 'budget': m26, 'assets': m27, 'kdtc-report': m28, 'department-report': m29, 'statement': m30, 'bible-report': m31, 'growth-analysis': m32, 'giftings': m33, 'setup': m34, 'site': m35, 'emails': m36, 'records': m37, 'profile': m38, 'public': m39, 'install': m40, 'logout': m41, 'close': m42, 'search': m43 };
+export const MENU_ICONS = { 'automation': m45, 'my-centre': m46, 'guide': m47, 'accounts': m44, 'home': m0, 'notices': m1, 'activities': m2, 'tasks': m3, 'care': m4, 'sign-reports': m5, 'shared-reports': m6, 'bible': m7, 'classes': m8, 'library': m9, 'growth': m10, 'calling': m11, 'reports': m12, 'prayer': m13, 'testimonies': m14, 'my-contributions': m15, 'overview': m16, 'attendance': m17, 'members': m18, 'departments': m19, 'leadership': m20, 'certificates': m21, 'partners': m22, 'finance': m23, 'expenses': m24, 'projects': m25, 'budget': m26, 'assets': m27, 'kdtc-report': m28, 'department-report': m29, 'statement': m30, 'bible-report': m31, 'growth-analysis': m32, 'giftings': m33, 'setup': m34, 'site': m35, 'emails': m36, 'records': m37, 'profile': m38, 'public': m39, 'install': m40, 'logout': m41, 'close': m42, 'search': m43 };

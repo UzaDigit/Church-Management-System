@@ -25,7 +25,7 @@ class CertificateController extends Controller
             'rows' => Certificate::valid()->with('user:id,email,phone')->latest('awarded_on')->latest('id')->get()->map(fn (Certificate $c) => $c->present() + [
                 'email' => $c->user->email, 'phone' => $c->user->phone, 'emailed' => $c->emailed_at?->toDateString(), 'whatsapp' => $c->whatsapp_at?->toDateString()]),
             'year' => $year, 'last' => $this->certificates->last($year), 'signed' => CertificatePdf::design() !== file_get_contents(resource_path('certificate/template.jpg')),
-            'mail' => ['ready' => $this->mailer->ready(), 'from' => $this->mailer->setting()['from'], 'name' => $this->mailer->setting()['name']],
+            'mail' => $this->mailer->shown(),
             'sample' => $this->sample(),
         ];
     }
@@ -57,12 +57,15 @@ class CertificateController extends Controller
 
     public function mail(Request $request)
     {
-        $data = $request->validate(['key' => 'nullable|string|max:300', 'from' => 'required|email|max:190', 'name' => 'required|string|max:80']);
-        $old = $this->mailer->setting()['key'];
+        $data = $request->validate(['way' => 'required|in:smtp,brevo', 'key' => 'nullable|string|max:300', 'from' => 'required|email|max:190', 'name' => 'required|string|max:80',
+            'host' => ['nullable', 'required_if:way,smtp', 'string', 'max:190', 'regex:/^[a-z0-9.-]+$/i'], 'port' => 'nullable|required_if:way,smtp|integer|in:25,465,587,2525', 'user' => 'nullable|string|max:190']);
+        $before = $this->mailer->setting();
+        // A saved password goes only to the server it was saved for.
+        $old = $before['way'] === $data['way'] && ($data['way'] === 'brevo' || $before['host'] === ($data['host'] ?? null)) ? $before['key'] : null;
         if (! $old && blank($data['key'] ?? null)) {
-            $this->refuse('key', __('Paste the API key.'));
+            $this->refuse('key', $data['way'] === 'smtp' ? __('Enter the password.') : __('Paste the API key.'));
         }
-        Setting::updateOrCreate(['key' => 'mail'], ['value' => ['key' => filled($data['key'] ?? null) ? Crypt::encryptString(trim($data['key'])) : $old, 'from' => $data['from'], 'name' => $data['name']]]);
+        Setting::updateOrCreate(['key' => 'mail'], ['value' => ['key' => filled($data['key'] ?? null) ? Crypt::encryptString(trim($data['key'])) : $old] + $data]);
         AuditEntry::record('Set up email', $data['from']);
 
         return $this->done(__('Saved'));

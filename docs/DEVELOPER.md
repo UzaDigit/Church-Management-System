@@ -63,7 +63,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Deleting an account removes the person; amounts stay in the accounts without the name.
 
 - The calendar is filled from the weekly sessions twelve months ahead, topped up once a day. A removed session stays removed; other events can be moved, last several days, or have only a month.
-- Certificates: `User::setWeeks` gives a graduate one (`Certificates::sync`), numbered `KDTC/year/PDJ/001`. `CertificatePdf` draws it over `resources/certificate/template.signed`, the design with the signatures, which is encrypted (AES-256-GCM) because the code is public; the key is the `CERTIFICATE_KEY` setting. Without it the design has empty signature lines. Administrators send it by email (Brevo, key kept encrypted in `settings`) or WhatsApp (a `wa.me` link with the member's own address `/cheti/{token}`).
+- Certificates: `User::setWeeks` gives a graduate one (`Certificates::sync`), numbered `KDTC/year/PDJ/001`. `CertificatePdf` draws it over `resources/certificate/template.signed`, the design with the signatures, which is encrypted (AES-256-GCM) because the code is public; the key is the `CERTIFICATE_KEY` setting. Without it the design has empty signature lines. Administrators send it by email (see Email sender below) or WhatsApp (a `wa.me` link with the member's own address `/cheti/{token}`).
 - The public page lists running classes, their weeks and the library (`PublicClassController`): names and pictures only. File and YouTube addresses are never sent to visitors. The notes of an open lesson are public at `/somo/{id}` (`Lesson.vue`), unless `class_weeks.notes_private`. Someone who registers from a class joins it when approved (`users.wants_class_id`).
 - A class week is not open yet, open (`activated_at`) or ended (`ended_at`: closed on its day or later). A class with `is_open` false is shown to visitors as ended.
 - Terms and privacy policy: `resources/legal/*.txt` is the text that comes with the system; the administrator's own text is in `settings` (`legal`). `## ` begins a heading and `- ` a list item (`LegalText.vue`). Public contacts are in `settings` (`contact`), see `SiteController`. When a feature changes what is collected, who sees it or which service is used, change the privacy policy too.
@@ -108,11 +108,9 @@ Run them with `php artisan test`. They use an in-memory SQLite database.
 
 ## Suggested next steps
 
-1. **SMS** (for example Africa's Talking): phone verification at sign-up, password reset, reminders. Today an administrator gives a temporary password.
-2. **Mobile money**: a payment aggregator with a signed callback that confirms contributions. Today members type the reference and the treasurer checks it.
-3. Activities, funds and reports filtered by partner centre.
-4. Move photos from the `photos` table to file storage when there are more than about 2,000.
-5. A monthly report sent to leaders by itself.
+1. **Mobile money**: a payment aggregator with a signed callback that confirms contributions. It needs a contract with a provider first. Today members type the reference and the treasurer checks it.
+2. Move photos from the `photos` table to file storage when there are more than about 2,000.
+3. Copy the library files (videos, audio, documents) to a second storage. The daily backup holds the database only.
 
 ## Word documents
 
@@ -140,3 +138,27 @@ Sharing: `report_shares` holds which member reads which report and which parts. 
 - `User::mayConfirm()`: nobody confirms their own gift; when the giver is the only one who handles money, an administrator does it.
 - Follow-ups and tasks given to nobody can be given later (`PUT /api/care/{id}`, `PUT /api/tasks/{id}`). A money request can be withdrawn while it waits.
 
+
+## Email sender, SMS and codes
+
+- `App\Services\Mailer` sends through what the administrator chose (`settings.mail`): `way` is `smtp` (any company; Symfony's `EsmtpTransport`) or `brevo` (their web address, for hosting that blocks email ports). The password or key is encrypted. With SMTP each person is one message; with Brevo the same words go in one call (`sendsMany()`).
+- `App\Services\Sms` sends through Africa's Talking (`settings.sms`), with a limit for a day; another company means changing `post()` only. The words are not kept, because some hold a code.
+- `App\Services\Codes`: six digits, hashed in `codes`, for fifteen minutes and five tries. `/forgot` uses them for a new password (by SMS when connected, otherwise by email) and always gives the same answer, so nobody learns who is a member. `users.phone_checked` is the number the person showed to be theirs.
+
+## Work done once a day
+
+`App\Services\Daily`: reminders before a pledge is due, last month's totals in the first week of a month, and the backup. The first visit of a day starts it after its answer was sent (`ClassClock::tick`). On your own server you may also put `php artisan kdtc:daily` on the timer, once a night; running it twice does no harm.
+
+## Backups
+
+`App\Services\Backups` writes every table to one compressed file, encrypted with a key made from `APP_KEY` (or `APP_SECRET`), puts it in the private storage (`backups/`, or `storage/app/private/backups` when there is no storage), reads it back and counts the rows. Kept: fourteen days, and the first of each month for six months. Library files are not inside.
+
+- See if the newest can be read: `php artisan kdtc:restore --check`
+- Put everything back: `php artisan kdtc:restore` (the newest) or `php artisan kdtc:restore /path/to/file.kdtc` (downloaded). The code must be the same version or newer, `php artisan migrate` must have run, and `APP_KEY` must be the one the backup was made with. All or nothing.
+- A new table is included by itself. Tables that need no copy are in `Backups::SKIP`.
+
+Try a restore on a test database every three months.
+
+## Leaders of centres, and the guide
+
+`centres.leader_id` is a member who sees `/app/my-centre` (`CentreController`): the people, classes and figures of that centre only; administrators see every centre. The user guide is `resources/js/guide.js`, in both languages; when a button's name changes, change it there too.

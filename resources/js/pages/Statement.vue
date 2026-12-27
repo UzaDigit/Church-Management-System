@@ -1,11 +1,11 @@
 <script setup>
 import { computed } from 'vue';
 import { me, usePage } from '../store';
-import { date, locale, t } from '../i18n';
+import { date, locale, t, today } from '../i18n';
 import { periodName, printAs, usePeriod } from '../period';
 import PeriodPicker from '../components/PeriodPicker.vue';
 import StatementBody from '../components/StatementBody.vue';
-const period = usePeriod('month');
+const period = usePeriod('month'); if (Number(today().slice(8)) <= 7) period.move(-1);   // in the first week, the month that has just ended
 const query = period.query;
 const page = usePage(() => `statement?${query.value}`, null);
 period.onChange(() => page.reload());

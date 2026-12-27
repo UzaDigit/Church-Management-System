@@ -35,7 +35,7 @@ Hatuuzi taarifa zako.
 - Mtu yeyote mwenye link ya cheti chako anaweza kuona jina lako, namba ya cheti na tarehe.
 
 ## 5. Watoa huduma tunaowatumia
-Mfumo na taarifa zake vinahifadhiwa na kampuni za huduma za mtandao zilizo nje ya Tanzania: Render (kuendesha mfumo) na Neon (hifadhidata na mafaili). Barua pepe zinatumwa kupitia Brevo. Video za YouTube na mafaili ya Google Drive yakifunguliwa, Google inaweza kupokea taarifa za kifaa chako. Ukifungua WhatsApp, masharti ya WhatsApp yanatumika. Kwa kujisajili unakubali taarifa zako zihifadhiwe nje ya Tanzania kwa madhumuni haya.
+Mfumo na taarifa zake vinahifadhiwa na kampuni za huduma za mtandao zilizo nje ya Tanzania: Render (kuendesha mfumo) na Neon (hifadhidata na mafaili). Barua pepe zinatumwa kupitia huduma ya barua pepe iliyochaguliwa na KDTC, na SMS (zikitumika) kupitia kampuni ya SMS. Kila siku nakala iliyofungwa ya rekodi inatengenezwa ili kisipotee chochote, na inatunzwa hadi miezi sita. Video za YouTube na mafaili ya Google Drive yakifunguliwa, Google inaweza kupokea taarifa za kifaa chako. Ukifungua WhatsApp, masharti ya WhatsApp yanatumika. Kwa kujisajili unakubali taarifa zako zihifadhiwe nje ya Tanzania kwa madhumuni haya.
 
 ## 6. Usalama
 Mawasiliano na mfumo yamefungwa (HTTPS), nenosiri linahifadhiwa kwa namna isiyosomeka, na mafaili ya Maktaba yanafunguka kwa wanachama tu. Hakuna mfumo ulio salama kwa asilimia mia moja. Likitokea tatizo linaloathiri taarifa zako, tutachukua hatua na kukujulisha kama sheria inavyotaka.

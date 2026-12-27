@@ -42,7 +42,7 @@ class MembershipTest extends TestCase
         $this->person('admin');
         $state = $this->getJson('/api/state')->assertOk()->json('state');
         $this->assertNull($state['me']);
-        $this->assertSame(['build', 'demo', 'public', 'me'], array_keys($state));
+        $this->assertSame(['build', 'demo', 'can_reset', 'public', 'me'], array_keys($state));
         $this->assertStringNotContainsString('+255711', json_encode($state));
         foreach (['members', 'contributions', 'testimonies'] as $url) {
             $this->postJson("/api/{$url}", [])->assertUnauthorized();

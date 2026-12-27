@@ -54,7 +54,7 @@ class Emails
     /** The administrator asks for the failed and held ones of the last three days. */
     public function retry(): int
     {
-        $rows = Email::whereIn('status', ['failed', 'held'])->where('event', '!=', 'certificate')->where('created_at', '>', now()->subDays(3))->orderBy('id')->limit(max(0, $this->setting()['limit'] - Email::usedToday()))->get();
+        $rows = Email::whereIn('status', ['failed', 'held'])->whereNotIn('event', ['certificate', 'code'])->where('created_at', '>', now()->subDays(3))->orderBy('id')->limit(max(0, $this->setting()['limit'] - Email::usedToday()))->get();
         // They count in today's limit, not in that of the day they failed.
         Email::whereIn('id', $rows->pluck('id'))->update(['created_at' => now()]);
         $this->deliver($rows);
@@ -106,14 +106,14 @@ class Emails
     {
         Email::where('created_at', '<', now()->subDays(90))->delete();
 
-        return Email::whereIn('status', ['failed', 'sending'])->where('event', '!=', 'certificate')->where('attempts', '<', self::TRIES)->whereBetween('created_at', [now()->subDay(), now()->subMinutes(5)])->where('updated_at', '<', now()->subMinutes(5))->limit(200)->get();
+        return Email::whereIn('status', ['failed', 'sending'])->whereNotIn('event', ['certificate', 'code'])->where('attempts', '<', self::TRIES)->whereBetween('created_at', [now()->subDay(), now()->subMinutes(5)])->where('updated_at', '<', now()->subMinutes(5))->limit(200)->get();
     }
 
     private function deliver(Collection $rows): void
     {
         $why = null;
         $end = microtime(true) + 25;
-        foreach ($rows->groupBy('batch') as $some) {
+        foreach ($rows->groupBy($this->mailer->sendsMany() ? 'batch' : 'id') as $some) {
             if (microtime(true) > $end) {
                 break;   // tried again with the next email
             }

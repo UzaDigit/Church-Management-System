@@ -98,7 +98,7 @@ class BibleTest extends TestCase
         $this->assertStringContainsString('Amemaliza', $this->get('/export/bible.csv')->assertOk()->streamedContent());
         $this->postJson('/api/bible/remind', ['who' => 'none'])->assertOk();
         $this->postJson('/api/bible/remind', ['who' => 'none'])->assertOk();
-        $this->assertSame([1, 0], [Notice::where('user_id', $juma->id)->count(), Notice::where('user_id', $asha->id)->where('page', 'bible')->count()]);
+        $this->assertSame([1, 1], [Notice::where('user_id', $juma->id)->count(), Notice::where('user_id', $asha->id)->where('page', 'bible')->count()]);   // Asha was told that she finished
 
         $this->actingAs($asha)->postJson('/api/bible/again', ['days' => 730])->assertOk();
         $this->assertSame([0, 1, null], [DB::table('bible_reads')->count(), BiblePlan::first()->times, BiblePlan::first()->finished_on]);

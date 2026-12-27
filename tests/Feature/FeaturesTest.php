@@ -365,8 +365,8 @@ class FeaturesTest extends TestCase
         // email
         \Illuminate\Support\Facades\Http::fake(['api.brevo.com/*' => \Illuminate\Support\Facades\Http::sequence()->push(['messageId' => 'x'], 201)->push(['message' => 'sender not valid'], 400)]);
         $this->postJson("/api/certificates/$id/email")->assertStatus(409);
-        $this->putJson('/api/certificates/mail', ['from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertJsonValidationErrors('key');
-        $this->putJson('/api/certificates/mail', ['key' => 'secret-key', 'from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertOk();
+        $this->putJson('/api/certificates/mail', ['way' => 'brevo', 'from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertJsonValidationErrors('key');
+        $this->putJson('/api/certificates/mail', ['way' => 'brevo', 'key' => 'secret-key', 'from' => 'kdtc@kdtc.test', 'name' => 'KDTC'])->assertOk();
         $this->assertStringNotContainsString('secret-key', $this->getJson('/api/certificates')->getContent().\App\Models\Setting::find('mail')->getRawOriginal('value'));
         $this->postJson("/api/certificates/$id/email")->assertOk();
         \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r->header('api-key')[0] === 'secret-key' && $r['to'][0]['email'] === 'asha@kdtc.test' && str_starts_with(base64_decode($r['attachment'][0]['content']), '%PDF'));

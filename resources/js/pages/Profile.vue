@@ -8,6 +8,7 @@ import SalvationCard from '../components/SalvationCard.vue';
 import AboutCard from '../components/AboutCard.vue';
 import MyPublicProfile from '../components/MyPublicProfile.vue';
 import PhotoPicker from '../components/PhotoPicker.vue';
+import PhoneCheck from '../components/PhoneCheck.vue';
 import PasswordForm from '../components/PasswordForm.vue';
 const form = useForm({ name: me.value.name, phone: me.value.phone, email: me.value.email, region: me.value.region, church: me.value.church, wants_email: me.value.wants_email, ...place(me.value.about) });
 const leaving = ref(false);
@@ -24,6 +25,7 @@ const leave = useForm({ current_password: '' });
             <div><h3 class="h5">{{ t('Where you live', 'Unapoishi') }}</h3><PlaceFields :form="form" /></div>
             <FormField name="wants_email" type="checkbox" :form="form" :label="t('Send me notices by email', 'Nitumie taarifa kwa barua pepe')" />
             <p class="text-secondary mb-0">{{ t('Department', 'Idara') }}: <b>{{ me.department_id ? tr(department(me.department_id)) : '–' }}</b> · {{ t('Joined', 'Ulijiunga') }} {{ date(me.joined_on) }}</p><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></div></form></div></div>
+        <PhoneCheck />
         <AboutCard />
         <SalvationCard v-if="me.about && me.about.saved !== 'yes'" />
         <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Password', 'Nenosiri') }}</h2><PasswordForm /></div></div>

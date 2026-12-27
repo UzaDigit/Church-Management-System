@@ -32,7 +32,7 @@ async function request(method, url, body) {
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const text = response.status >= 500 || !data.message ? t('Something went wrong. Try again.', 'Kuna hitilafu. Jaribu tena.') : data.message;
+        const text = (response.status >= 500 && response.status !== 502) || !data.message ? t('Something went wrong. Try again.', 'Kuna hitilafu. Jaribu tena.') : data.message;
         throw new ApiError(text, response.status, data.errors);
     }
     return data;

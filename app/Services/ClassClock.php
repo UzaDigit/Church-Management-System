@@ -23,6 +23,8 @@ class ClassClock
         if (! Cache::add('class-clock-'.now()->format('YmdHi'), true, 120)) {
             return;
         }
+        // Once a day there is more to do, after the answer was sent (Daily).
+        app()->runningUnitTests() || app()->terminating(fn () => app(Daily::class)->run());
         $today = now()->toDateString();
         foreach (ClassWeek::with('studyClass')->whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', $today)->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->orderBy('held_on')->get() as $week) {
             if ($week->startsAt()->lessThanOrEqualTo(now())) {

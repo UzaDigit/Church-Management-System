@@ -70,6 +70,7 @@ class BibleController extends Controller
             $plan->update(['finished_on' => now()->toDateString(), 'times' => $plan->times + 1]);
             $name = $request->user()->name;
             Notice::send(User::office('bible'), "$name has read the whole Bible.", "$name amemaliza kusoma Biblia nzima.", 'bible-report', 'bible_done');
+            Notice::send($id, 'Praise God! You have read the whole Bible.', 'Mungu asifiwe! Umemaliza kusoma Biblia nzima.', 'bible', 'bible_done', self: true);
         }
 
         return ['mine' => $this->mine($plan->fresh()), 'finished' => $finished];

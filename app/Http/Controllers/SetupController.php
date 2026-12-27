@@ -102,8 +102,12 @@ class SetupController extends Controller
 
     public function saveCentre(Request $request, ?Centre $centre = null)
     {
-        $data = $request->validate(['name' => 'required|string|max:120', 'church' => 'nullable|string|max:160', 'region' => 'nullable|string|max:60', 'contact' => 'nullable|string|max:160', 'is_open' => 'required|boolean']);
-        $centre?->exists ? $centre->update($data) : Centre::create($data);
+        $data = $request->validate(['name' => 'required|string|max:120', 'church' => 'nullable|string|max:160', 'region' => 'nullable|string|max:60', 'contact' => 'nullable|string|max:160', 'is_open' => 'required|boolean', 'leader_id' => ['nullable', Rule::exists('users', 'id')->where('status', 'active')]]);
+        $before = $centre?->leader_id;
+        $centre?->exists ? $centre->update($data) : $centre = Centre::create($data);
+        if ($centre->leader_id && (int) $centre->leader_id !== (int) $before) {
+            Notice::send((int) $centre->leader_id, "You were given the centre {$centre->name} to lead.", "Umepewa kuongoza kituo cha {$centre->name}.", 'my-centre', 'leadership');
+        }
         AuditEntry::record('Saved centre', $data['name']);
 
         return $this->done(__('Saved'));

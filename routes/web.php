@@ -7,6 +7,9 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AutomationController;
+use App\Http\Controllers\CentreController;
+use App\Http\Controllers\CodeController;
 use App\Http\Controllers\BibleController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
@@ -59,6 +62,8 @@ Route::prefix('api')->group(function () {
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
+    Route::post('password/forgot', [CodeController::class, 'forgot'])->middleware('throttle:code');
+    Route::post('password/reset', [CodeController::class, 'reset'])->middleware('throttle:login');
     Route::post('demo', [AuthController::class, 'demo']);
 
     Route::middleware('auth')->group(function () {
@@ -66,6 +71,8 @@ Route::prefix('api')->group(function () {
         Route::post('membership/again', [AuthController::class, 'again'])->middleware('throttle:10,60');   // declined, and asks once more
         Route::put('about/salvation', [AuthController::class, 'salvation']);   // also while waiting for approval
         Route::put('password', [AuthController::class, 'password'])->middleware('throttle:20,15');
+        Route::post('phone/code', [CodeController::class, 'checkPhone'])->middleware('throttle:3,15,phone-code');
+        Route::post('phone/confirm', [CodeController::class, 'confirmPhone'])->middleware('throttle:15,15,phone-try');
     });
 
     Route::middleware(['auth', 'active'])->group(function () {
@@ -98,6 +105,7 @@ Route::prefix('api')->group(function () {
         Route::delete('photo', [PhotoController::class, 'destroy']);
         Route::post('notices/read', [SetupController::class, 'readNotices']);
 
+        Route::get('my-centre', [CentreController::class, 'show']);
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::post('attendance', [AttendanceController::class, 'tick']);
         Route::get('classes', [ClassController::class, 'index']);
@@ -248,6 +256,11 @@ Route::prefix('api')->group(function () {
             Route::put('certificates/{certificate}', [CertificateController::class, 'update']);
             Route::post('certificates/{certificate}/email', [CertificateController::class, 'email']);
             Route::post('certificates/{certificate}/whatsapp', [CertificateController::class, 'whatsapp']);
+            Route::get('automation', [AutomationController::class, 'index']);
+            Route::put('automation', [AutomationController::class, 'save']);
+            Route::put('automation/sms', [AutomationController::class, 'sms']);
+            Route::post('automation/sms/test', [AutomationController::class, 'testSms'])->middleware('throttle:5,60,sms-test');
+            Route::post('automation/backup', [AutomationController::class, 'backup'])->middleware('throttle:5,60,backup');
             Route::get('emails', [EmailController::class, 'index']);
             Route::put('emails', [EmailController::class, 'save']);
             Route::put('emails/{member}', [EmailController::class, 'person']);
@@ -312,6 +325,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('calling-sample.docx', [CallingController::class, 'word']);
     Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
+    Route::get('backup/{backup}', [AutomationController::class, 'download'])->whereNumber('backup')->middleware('can:admin');
     Route::get('certificate-sample', [CertificateController::class, 'sampleFile'])->middleware('can:admin');
     Route::get('certificate/{certificate}', [CertificateController::class, 'file']);
     Route::get('bible.csv', [BibleController::class, 'csv']);

@@ -39,7 +39,7 @@ class StateBuilder
         $this->schedule->ensure();
         $this->clock->tick();
         // The browser compares 'build' to know that a newer version of the app is out.
-        $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'public' => $this->publicPage(), 'me' => null];
+        $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'can_reset' => app(Codes::class)->available(), 'public' => $this->publicPage(), 'me' => null];
 
         if (! $user) {
             return $state;
@@ -51,8 +51,8 @@ class StateBuilder
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'property' => $user->isStaff() || $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
-            'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [],
-        ], 'must_change_password' => $user->must_change_password, 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
+            'centre' => $user->isActive() && ($user->isAdmin() ? Centre::exists() : Centre::where('leader_id', $user->id)->exists()), 'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [],
+        ], 'must_change_password' => $user->must_change_password, 'phone_checked' => $user->phone_checked === $user->phone, 'can_check_phone' => app(Sms::class)->ready(), 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;
@@ -75,7 +75,7 @@ class StateBuilder
             'testimonies' => $this->testimonies($user),
             'prayers' => $this->prayers($user),
             'announcements' => $this->announcements($user),
-            'centres' => Centre::orderBy('name')->get(['id', 'name', 'church', 'region', 'contact', 'is_open']),
+            'centres' => Centre::orderBy('name')->get(['id', 'name', 'church', 'region', 'contact', 'is_open', ...($user->isAdmin() ? ['leader_id'] : [])]),
             'notices' => Notice::where('user_id', $user->id)->latest('id')->limit(20)->get()
                 ->map(fn ($n) => $n->only(['id', 'text_sw', 'text_en', 'page']) + ['read' => (bool) $n->read_at, 'date' => $n->created_at->toDateString(), 'time' => $n->created_at->format('H:i')]),
             'counts' => [
@@ -139,7 +139,7 @@ class StateBuilder
     private function profile(User $u): array
     {
         return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on', 'centre_id', 'completed_on'])
-            + ['registered_at' => $u->created_at?->format('Y-m-d H:i')]
+            + ['phone_ok' => $u->phone_checked !== null && $u->phone_checked === $u->phone, 'registered_at' => $u->created_at?->format('Y-m-d H:i')]
             + ['leadership_id' => $u->leadership()?->id, 'title_sw' => $u->leadership()?->name_sw, 'title_en' => $u->leadership()?->name_en]
             + ['photo' => $u->photo_version ? "/photos/members/{$u->id}?v={$u->photo_version}" : null];
     }
