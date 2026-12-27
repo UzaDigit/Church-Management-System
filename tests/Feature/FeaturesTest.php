@@ -455,7 +455,7 @@ class FeaturesTest extends TestCase
     public function test_churches_apply_and_the_centre_is_added_on_approval(): void
     {
         $admin = $this->person('admin');
-        $form = ['church' => 'Kanisa la Neema', 'denomination' => 'JCAC', 'members' => 120, 'region' => 'Mbeya', 'district' => 'Chunya', 'ward' => 'Itewe', 'pastor' => 'Mch. Juma', 'pastor_phone' => '0755000111', 'contact_name' => 'Asha', 'contact_role' => 'Katibu', 'contact_phone' => '0755000222', 'contact_email' => 'asha@church.test',
+        $form = ['purpose' => 'partner', 'kind' => 'church', 'umbrella' => 'cpct', 'church' => 'Kanisa la Neema', 'denomination' => 'JCAC', 'members' => 120, 'region' => 'Mbeya', 'district' => 'Chunya', 'ward' => 'Itewe', 'pastor' => 'Mch. Juma', 'pastor_phone' => '0755000111', 'contact_name' => 'Asha', 'contact_role' => 'Katibu', 'contact_phone' => '0755000222', 'contact_email' => 'asha@church.test',
             'students' => 30, 'seats' => 50, 'facilitators' => 2, 'equipment' => ['sound', 'power'], 'days' => 'Jumapili', 'start_on' => now()->addMonth()->toDateString(), 'reason' => 'Kukua', 'authorised' => true, 'agree' => true];
         $this->postJson('/api/public/partners', [])->assertJsonValidationErrors(['church', 'pastor_phone', 'reason', 'authorised', 'agree']);
         $this->postJson('/api/public/partners', ['company' => 'spam'] + $form)->assertOk();
@@ -761,5 +761,23 @@ class FeaturesTest extends TestCase
         $see($asha)->assertJsonCount(0, 'state.meetings');
         auth()->logout();
         $this->assertStringNotContainsString('zqxv', $this->getJson('/api/state')->assertJsonPath('state.public.weekly.0.online', fn ($x) => is_bool($x))->getContent());
+    }
+
+    public function test_an_organisation_requests_a_training_on_a_topic(): void
+    {
+        $admin = $this->person('admin');
+        $form = ['purpose' => 'training', 'kind' => 'organisation', 'umbrella' => 'other', 'church' => 'Taasisi ya Amani', 'members' => 80, 'region' => 'Mbeya', 'district' => 'Chunya', 'ward' => 'Itewe', 'pastor' => 'J', 'pastor_phone' => '0755000111', 'contact_name' => 'Asha', 'contact_role' => 'Katibu', 'contact_phone' => '0755000222',
+            'students' => 30, 'equipment' => [], 'days' => 'Jumamosi', 'start_on' => now()->addMonth()->toDateString(), 'reason' => 'Kukua', 'authorised' => true, 'agree' => true];
+        $this->postJson('/api/public/partners', $form)->assertJsonValidationErrors(['topic', 'umbrella_name'])->assertJsonMissingValidationErrors(['seats', 'denomination']);
+        $this->postJson('/api/public/partners', ['purpose' => 'partner'] + $form)->assertJsonValidationErrors(['seats', 'facilitators']);
+        $this->postJson('/api/public/partners', ['kind' => 'person'] + $form)->assertJsonValidationErrors('kind');
+        $form = ['umbrella' => 'bakwata', 'topic' => 'Darasa la uongozi'] + $form;
+        $this->postJson('/api/public/partners', $form)->assertOk()->assertJsonPath('number', 'KDTC-T-001');
+        $this->postJson('/api/public/partners', $form)->assertJsonValidationErrors('church');
+        $this->postJson('/api/public/partners', ['topic' => 'Uinjilisti'] + $form)->assertOk();
+        $before = Centre::count();
+        $this->actingAs($admin)->postJson('/api/partners/1/approve', ['note' => 'Tarehe 5'])->assertOk();
+        $this->assertSame($before, Centre::count());
+        $this->getJson('/api/partners')->assertJsonPath('rows.1.status', 'approved')->assertJsonPath('rows.1.umbrella', 'bakwata');
     }
 }

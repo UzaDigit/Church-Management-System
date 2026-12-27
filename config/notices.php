@@ -26,7 +26,7 @@ return [
         'report' => ['in' => 'money', 'sw' => 'Ripoti ya KDTC imekamilishwa', 'en' => 'KDTC report completed', 'to' => $office, 'email' => ['admin', 'treasurer']],
 
         'member_new' => ['in' => 'people', 'sw' => 'Mwanachama mpya amejisajili', 'en' => 'New member registered', 'to' => $office, 'email' => ['admin', 'leader']],
-        'partner_new' => ['in' => 'people', 'sw' => 'Kanisa linaomba ushirika', 'en' => 'A church applies for partnership', 'to' => ['admin'], 'email' => ['admin']],
+        'partner_new' => ['in' => 'people', 'sw' => 'Kanisa au taasisi inaomba ushirika au mafunzo', 'en' => 'A church or organisation asks for partnership or training', 'to' => ['admin'], 'email' => ['admin']],
         'member_approved' => ['in' => 'people', 'sw' => 'Uanachama umeidhinishwa', 'en' => 'Membership approved', 'to' => ['member'], 'email' => ['member']],
         'member_left' => ['in' => 'people', 'sw' => 'Mwanachama amefuta akaunti yake', 'en' => 'A member deleted their account', 'to' => $office, 'email' => ['admin']],
         'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],

@@ -128,7 +128,6 @@
     "off": "zimezimwa",
     ":n emails were sent.": "Barua pepe :n zimetumwa.",
     "Set the public numbers": "Alipanga namba za ukurasa wa umma",
-    "This church already has an application waiting. KDTC will contact you.": "Kanisa hili tayari lina ombi linalosubiri. KDTC itawasiliana nawe.",
     "Approved. The centre was added.": "Limekubaliwa. Kituo kimeongezwa.",
     "Answer this application first.": "Jibu kwanza ombi hili.",
     "Approved partner church": "Alikubali kanisa mshirika",
@@ -160,5 +159,8 @@
     "Changed the leaders on the public page": "Alibadili viongozi wanaoonekana kwa umma",
     "Changed a partner church on the public page": "Alibadili taarifa za kanisa mshirika kwa umma",
     "Reminder sent": "Ukumbusho umetumwa",
-    "Set the time the meeting begins.": "Weka saa mkutano unapoanza."
+    "Set the time the meeting begins.": "Weka saa mkutano unapoanza.",
+    "This request is already waiting. KDTC will contact you.": "Ombi hili tayari linasubiri. KDTC itawasiliana nawe.",
+    "Approved training request": "Alikubali ombi la mafunzo",
+    "Approved": "Limekubaliwa"
 }

@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/** Churches apply on the public page without an account; administrators approve or decline. */
+/** Churches and faith-based organisations apply on the public page without an account; administrators approve or decline. */
 class PartnerController extends Controller
 {
     public function store(Request $request)
@@ -23,14 +23,24 @@ class PartnerController extends Controller
         if (filled($request->input('company'))) {
             return ['number' => 'KDTC-P-0'];
         }
+        $training = $request->input('purpose') === 'training';
         $data = $request->validate([
-            'church' => 'required|string|max:160', 'denomination' => 'required|string|max:120', 'registration_no' => 'nullable|string|max:80', 'founded' => 'nullable|integer|min:1800|max:'.now()->year, 'members' => 'required|integer|min:1|max:1000000',
+            'purpose' => 'required|in:partner,training', 'kind' => 'required|in:church,organisation', 'topic' => 'nullable|required_if:purpose,training|string|max:160',
+            'umbrella' => ['required', Rule::in(PartnerApplication::UMBRELLAS)], 'umbrella_name' => 'nullable|required_if:umbrella,other|string|max:120',
+            'church' => 'required|string|max:160', 'denomination' => 'nullable|string|max:120', 'registration_no' => 'nullable|string|max:80', 'founded' => 'nullable|integer|min:1800|max:'.now()->year, 'members' => 'required|integer|min:1|max:1000000',
             'region' => 'required|string|max:60', 'district' => 'required|string|max:80', 'ward' => 'required|string|max:120', 'website' => 'nullable|url:http,https|max:190',
             'pastor' => 'required|string|max:120', 'pastor_phone' => 'required|string|max:30', 'contact_name' => 'required|string|max:120', 'contact_role' => 'required|string|max:80', 'contact_phone' => 'required|string|max:30', 'contact_email' => 'nullable|email|max:190',
-            'students' => 'required|integer|min:1|max:100000', 'seats' => 'required|integer|min:1|max:100000', 'facilitators' => 'required|integer|min:0|max:1000', 'equipment' => 'present|array', 'equipment.*' => ['distinct', Rule::in(PartnerApplication::EQUIPMENT)],
+            'students' => 'required|integer|min:1|max:100000', 'seats' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:1', 'max:100000'], 'facilitators' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:0', 'max:1000'], 'equipment' => 'present|array', 'equipment.*' => ['distinct', Rule::in(PartnerApplication::EQUIPMENT)],
             'days' => 'required|string|max:120', 'start_on' => 'required|date_format:Y-m-d|after_or_equal:today', 'reason' => 'required|string|max:2000', 'heard' => 'nullable|string|max:160', 'authorised' => 'accepted', 'agree' => 'accepted', 'logo' => 'nullable|string|max:300000', 'may_show' => 'boolean',
         ]);
         unset($data['authorised'], $data['agree']);
+        $data['denomination'] = $data['denomination'] ?? '';
+        $data['umbrella_name'] = $data['umbrella'] === 'other' ? $data['umbrella_name'] : null;
+        if ($training) {
+            $data = ['seats' => $data['seats'] ?? 0, 'facilitators' => 0, 'may_show' => false, 'logo' => null] + $data;
+        } else {
+            $data['topic'] = null;
+        }
         if (filled($data['logo'] ?? null)) {
             $data['logo'] = Picture::jpeg($data['logo']) ?? $this->refuse('logo', __('This picture cannot be used. Choose another one.'));
         }
@@ -38,13 +48,14 @@ class PartnerController extends Controller
             $data[$field] = Phone::normalize($data[$field]);
             Phone::valid($data[$field]) || $this->refuse($field, __('Check the phone number.'));
         }
-        if (PartnerApplication::where('status', 'pending')->where('contact_phone', $data['contact_phone'])->whereRaw('lower(church) = ?', [mb_strtolower($data['church'])])->exists()) {
-            $this->refuse('church', __('This church already has an application waiting. KDTC will contact you.'));
+        if (PartnerApplication::where('status', 'pending')->where('purpose', $data['purpose'])->where('topic', $data['topic'] ?? null)->where('contact_phone', $data['contact_phone'])->whereRaw('lower(church) = ?', [mb_strtolower($data['church'])])->exists()) {
+            $this->refuse('church', __('This request is already waiting. KDTC will contact you.'));
         }
         $row = PartnerApplication::create($data);
-        $row->update(['number' => 'KDTC-P-'.str_pad((string) $row->id, 3, '0', STR_PAD_LEFT)]);
+        $row->update(['number' => ($training ? 'KDTC-T-' : 'KDTC-P-').str_pad((string) $row->id, 3, '0', STR_PAD_LEFT)]);
         $what = "{$row->church}, {$row->region} ({$row->number})";
-        Notice::send(User::office(null), "A church asks to be a partner: $what", "Kanisa linaomba ushirika: $what", 'partners', 'partner_new');
+        $training ? Notice::send(User::office(null), "Training requested, {$row->topic}: $what", "Ombi la mafunzo, {$row->topic}: $what", 'partners', 'partner_new')
+            : Notice::send(User::office(null), "A church or organisation asks to be a partner: $what", "Kanisa au taasisi inaomba ushirika: $what", 'partners', 'partner_new');
 
         return ['number' => $row->number];
     }
@@ -58,6 +69,9 @@ class PartnerController extends Controller
     /** Creates the centre, so members can choose it when they register. */
     public function approve(Request $request, PartnerApplication $partner, Emails $emails)
     {
+        if ($partner->isTraining()) {
+            return $this->approveTraining($request, $partner, $emails);
+        }
         $data = $request->validate(['centre' => 'required|string|max:120', 'is_open' => 'required|boolean', 'note' => 'nullable|string|max:500', 'show' => 'boolean']);
         DB::transaction(function () use ($request, $partner, $data) {
             $row = PartnerApplication::lockForUpdate()->findOrFail($partner->id);
@@ -70,6 +84,18 @@ class PartnerController extends Controller
         $this->answer($emails, $partner, "Your church, {$partner->church}, is now a KDTC partner centre. We will contact you about the next steps.", "Kanisa lako, {$partner->church}, limekubaliwa kuwa kituo mshirika cha KDTC. Tutawasiliana nawe kuhusu hatua zinazofuata.", $data['note'] ?? null);
 
         return $this->done(__('Approved. The centre was added.'));
+    }
+
+    /** A training has no centre. The answer says when and how it will be held. */
+    private function approveTraining(Request $request, PartnerApplication $partner, Emails $emails)
+    {
+        $data = $request->validate(['note' => 'nullable|string|max:500']);
+        abort_unless($partner->status === 'pending', 409, __('Already handled.'));
+        $partner->update(['status' => 'approved', 'note' => $data['note'] ?? null, 'decided_by' => $request->user()->id, 'decided_at' => now()]);
+        AuditEntry::record('Approved training request', $partner->church.': '.$partner->topic);
+        $this->answer($emails, $partner, "KDTC accepted the training request of {$partner->church}: {$partner->topic}. We will contact you to agree on the arrangements.", "KDTC imekubali ombi la mafunzo la {$partner->church}: {$partner->topic}. Tutawasiliana nawe ili tukubaliane maandalizi.", $data['note'] ?? null);
+
+        return $this->done(__('Approved'));
     }
 
     /** The logo that came with the application. */
