@@ -2,11 +2,11 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { act, api, ask, can, useForm, usePage } from '../store';
 import { KINDS } from '../labels';
-import { t } from '../i18n';
+import { date, t } from '../i18n';
 const page = usePage('library', { items: [], uploads: null });
 const open = ref(false); const q = ref(''); const kind = ref(''); const watching = ref(null);
 const how = ref('file'); const file = ref(null); const sent = ref(0); const busy = ref(false);
-const form = useForm({ title: '', url: '', kind: 'video', week: null, description: '' });
+const form = useForm({ title: '', url: '', kind: 'video', description: '' });
 let sending = null;
 const rows = computed(() => page.data.items.filter((r) => (!kind.value || r.kind === kind.value) && [r.title, r.description, r.file_name].join(' ').toLowerCase().includes(q.value.toLowerCase())));
 const videos = computed(() => rows.value.filter((r) => r.kind === 'video')); const others = computed(() => rows.value.filter((r) => r.kind !== 'video'));
@@ -15,7 +15,7 @@ const accept = computed(() => Object.values(page.data.uploads ?? {}).flatMap((u)
 const size = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const poster = (r) => (r.youtube ? `https://i.ytimg.com/vi/${r.youtube}/hqdefault.jpg` : r.thumb);
 const canWatch = (r) => r.youtube || r.drive || r.file;
-const start = () => { form.reset({ title: '', url: '', kind: 'video', week: null, description: '' }); file.value = null; sent.value = 0; how.value = page.data.uploads ? 'file' : 'link'; open.value = true; };
+const start = () => { form.reset({ title: '', url: '', kind: 'video', description: '' }); file.value = null; sent.value = 0; how.value = page.data.uploads ? 'file' : 'link'; open.value = true; };
 const choose = (e) => { file.value = e.target.files[0] ?? null; form.errors = {}; form.problem = ''; if (file.value && !form.data.title) form.data.title = file.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 160); };
 
 /** One small picture from an uploaded video. Some phones cannot do it; then the card simply has no picture. */
@@ -44,7 +44,7 @@ async function save() {
         const to = await api('POST', 'library/upload', { name: file.value.name, size: file.value.size });
         const thumb = await picture(file.value);
         await put(to, file.value).catch(() => { throw new Error(t('The upload stopped. Check your internet and try again.', 'Upakiaji umekatika. Kagua intaneti kisha jaribu tena.')); });
-        await api('POST', 'library', { title: form.data.title, description: form.data.description, week: form.data.week, kind: to.kind, ticket: to.ticket, thumb });
+        await api('POST', 'library', { title: form.data.title, description: form.data.description, kind: to.kind, ticket: to.ticket, thumb });
         open.value = false; page.reload();
     } catch (e) { form.problem = Object.values(e.errors ?? {})[0]?.[0] ?? e.message; } finally { busy.value = false; sending = null; }
 }
@@ -63,9 +63,9 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => { removeEventListe
 
         <div v-if="videos.length" class="films"><article v-for="r in videos" :key="r.id" class="card">
             <component :is="canWatch(r) ? 'button' : 'a'" class="shot" :type="canWatch(r) ? 'button' : null" :href="canWatch(r) ? null : r.url" :target="canWatch(r) ? null : '_blank'" rel="noopener noreferrer" :aria-label="t('Play ', 'Cheza ') + r.title" @click="canWatch(r) && (watching = r)"><img v-if="poster(r)" :src="poster(r)" alt="" loading="lazy"><svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="33" fill="#142E36" fill-opacity=".85" /><path d="M27 20l23 14-23 14z" fill="#E9B44C" /></svg></component>
-            <div class="card-body"><h2 class="h5 mb-1">{{ r.title }}</h2><div class="small text-secondary">{{ [r.week && t('Week ', 'Wiki ') + r.week, r.file_size && size(r.file_size), r.youtube && 'YouTube'].filter(Boolean).join(' · ') }}</div><p v-if="r.description" class="small words mb-0 mt-1">{{ r.description }}</p><button v-if="r.can_delete" class="btn btn-sm btn-outline-danger mt-2" @click="remove(r)">{{ t('Remove', 'Ondoa') }}</button></div></article></div>
+            <div class="card-body"><h2 class="h5 mb-1">{{ r.title }}</h2><div class="small text-secondary">{{ [t('Uploaded ', 'Imepakiwa ') + date(r.date), r.file_size && size(r.file_size), r.youtube && 'YouTube'].filter(Boolean).join(' · ') }}</div><p v-if="r.description" class="small words mb-0 mt-1">{{ r.description }}</p><button v-if="r.can_delete" class="btn btn-sm btn-outline-danger mt-2" @click="remove(r)">{{ t('Remove', 'Ondoa') }}</button></div></article></div>
 
-        <div v-if="others.length || (page.ready && !rows.length)" class="card"><div class="card-body"><div v-for="r in others" :key="r.id" class="list-row"><div><b>{{ r.title }}</b> <span class="badge b-plain">{{ KINDS[r.kind]() }}</span><div class="small text-secondary">{{ [r.week && t('Week ', 'Wiki ') + r.week, r.file_name, r.file_size && size(r.file_size)].filter(Boolean).join(' · ') }}</div><p v-if="r.description" class="small words mb-0">{{ r.description }}</p><audio v-if="r.kind === 'audio' && r.file" :src="r.file" controls preload="none" class="w-100 mt-2"></audio></div>
+        <div v-if="others.length || (page.ready && !rows.length)" class="card"><div class="card-body"><div v-for="r in others" :key="r.id" class="list-row"><div><b>{{ r.title }}</b> <span class="badge b-plain">{{ KINDS[r.kind]() }}</span><div class="small text-secondary">{{ [t('Uploaded ', 'Imepakiwa ') + date(r.date), r.file_name, r.file_size && size(r.file_size)].filter(Boolean).join(' · ') }}</div><p v-if="r.description" class="small words mb-0">{{ r.description }}</p><audio v-if="r.kind === 'audio' && r.file" :src="r.file" controls preload="none" class="w-100 mt-2"></audio></div>
             <div class="d-flex flex-wrap gap-2"><a v-if="r.file" class="btn btn-sm" :class="r.kind === 'audio' ? 'btn-outline-primary' : 'btn-primary'" :href="r.kind === 'audio' ? r.file + '?save=1' : r.file" target="_blank" rel="noopener">{{ r.kind === 'audio' ? t('Download', 'Pakua') : t('Open', 'Fungua') }}</a><button v-else-if="r.drive" class="btn btn-sm btn-primary" @click="watching = r">{{ t('Open', 'Fungua') }}</button><a v-else class="btn btn-sm btn-primary" :href="r.url" target="_blank" rel="noopener noreferrer">{{ t('Open', 'Fungua') }}</a><button v-if="r.can_delete" class="btn btn-sm btn-outline-danger" @click="remove(r)">{{ t('Remove', 'Ondoa') }}</button></div></div>
             <p v-if="page.ready && !rows.length" class="text-secondary mb-0">{{ page.data.items.length ? t('Nothing matches.', 'Hakuna kinacholingana.') : t('Nothing here yet. Leaders can add videos, audio, documents and links.', 'Bado hakuna kitu. Viongozi wanaweza kuongeza video, sauti, hati na viungo.') }}</p></div></div>
 
@@ -76,7 +76,6 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => { removeEventListe
             <div v-if="how === 'file'"><label class="form-label" for="lib-file">{{ t('Video, audio or document', 'Video, sauti au hati') }}</label><input id="lib-file" type="file" class="form-control" :accept="accept" :disabled="busy" @change="choose"><div class="form-text">{{ t(`Video up to ${page.data.uploads.video.max} MB, audio ${page.data.uploads.audio.max} MB, documents ${page.data.uploads.document.max} MB. Put long videos on YouTube and add the link.`, `Video hadi MB ${page.data.uploads.video.max}, sauti MB ${page.data.uploads.audio.max}, hati MB ${page.data.uploads.document.max}. Video ndefu ziweke YouTube kisha uongeze kiungo.`) }}</div></div>
             <template v-else><FormField name="url" type="url" :form="form" :label="t('Link', 'Kiungo')" placeholder="https://youtube.com/…" required /><FormField name="kind" :form="form" :label="t('Type', 'Aina')" :options="Object.entries(KINDS).map(([value, l]) => ({ value, label: l() }))" /></template>
             <FormField name="title" :form="form" :label="t('Title', 'Kichwa')" maxlength="160" required />
-            <FormField name="week" :form="form" :label="t('Lesson week', 'Wiki ya somo')" :empty="t('Any', 'Yoyote')" :options="Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))" />
             <FormField name="description" type="textarea" :form="form" :label="t('Description', 'Maelezo')" maxlength="600" />
             <div v-if="busy"><div class="progress"><div class="progress-bar" :style="{ width: sent + '%' }"></div></div><p class="small mb-0 mt-1">{{ sent < 100 ? t('Uploading', 'Inapakia') + ` ${sent}%. ` + t('Keep this page open.', 'Usifunge ukurasa huu.') : t('Finishing…', 'Inamalizia…') }}</p></div>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="busy || form.sending">{{ how === 'file' ? t('Upload', 'Pakia') : t('Save', 'Hifadhi') }}</button>

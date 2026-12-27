@@ -20,7 +20,7 @@ class LibraryController extends Controller
         $me = $request->user();
 
         return [
-            'items' => Resource::orderByRaw('week is null')->orderBy('week')->latest('id')->get()->map(fn (Resource $r) => $r->only(['id', 'title', 'description', 'url', 'kind', 'week', 'file_name', 'file_size']) + [
+            'items' => Resource::latest('id')->get()->map(fn (Resource $r) => $r->only(['id', 'title', 'description', 'url', 'kind', 'file_name', 'file_size']) + [
                 'youtube' => self::youtube($r->url), 'drive' => preg_match('~^https://drive\.google\.com/file/d/([\w-]{10,})~', (string) $r->url, $m) ? $m[1] : null,
                 'file' => $r->file_key ? "/files/library/{$r->id}" : null, 'thumb' => $r->thumb ? "/files/library/{$r->id}/thumb" : null,
                 'date' => $r->created_at->toDateString(), 'can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id),
@@ -56,10 +56,10 @@ class LibraryController extends Controller
     {
         abort_unless($request->user()->managesLibrary(), 403);
         $data = $request->validate([
-            'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600', 'week' => 'nullable|integer|min:1|max:10',
+            'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600',
             'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:200000',
         ]);
-        $row = ['user_id' => $request->user()->id] + collect($data)->only(['title', 'description', 'week', 'kind'])->all();
+        $row = ['user_id' => $request->user()->id] + collect($data)->only(['title', 'description', 'kind'])->all();
 
         if ($data['ticket'] ?? null) {
             try {
