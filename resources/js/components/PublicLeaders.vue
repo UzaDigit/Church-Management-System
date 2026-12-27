@@ -11,7 +11,7 @@ const first = (n) => n.replace(/^((Eng|Dr|Rev|Mr|Mrs|Ms|Pr|Mwl|Mch|Askofu|Bishop
 </script>
 
 <template>
-    <section v-if="head" id="leaders" class="leaders"><div class="container-xl"><h2>{{ t('Our leader', 'Kiongozi wetu') }}</h2>
+    <section v-if="head" id="leaders" class="leaders"><div class="container-xl"><h2>{{ t('Our Visionary Leader', 'Kiongozi wetu wa Maono') }}</h2>
         <div class="head"><img v-if="head.photo" :src="head.photo" :alt="head.name" loading="lazy" width="600" height="750"><div v-else class="none" aria-hidden="true">{{ first(head.name) }}</div><div><h3>{{ head.name }}</h3><p class="role">{{ tr(head, 'role') }}</p><p v-if="tr(head, 'bio')" class="words bio">{{ tr(head, 'bio') }}</p><RouterLink to="/about">{{ t('Read our story', 'Soma habari yetu') }}</RouterLink></div></div></div></section>
     <section v-for="g in teams" :id="g.id" :key="g.id" class="leaders team"><div class="container-xl"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><h2 class="mb-0">{{ g.title }}</h2><RouterLink v-if="admin" class="btn btn-sm btn-primary" :to="`/app/site?leader=${g.id}`">{{ t('Add a person', 'Ongeza mtu') }}</RouterLink></div>
         <p v-if="!g.rows.length" class="mb-0">{{ t('Nobody is shown here yet, so visitors do not see this part. People you appoint appear after they agree on their profile page.', 'Bado hakuna anayeonekana hapa, kwa hiyo wageni hawaioni sehemu hii. Unaowateua wataonekana wakishakubali kwenye Wasifu wangu.') }}</p>
