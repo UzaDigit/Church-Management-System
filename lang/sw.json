@@ -126,5 +126,6 @@
     "The email service refused: :why": "Huduma ya barua pepe imekataa: :why",
     "Set email notifications": "Alipanga taarifa za barua pepe",
     "off": "zimezimwa",
-    ":n emails were sent.": "Barua pepe :n zimetumwa."
+    ":n emails were sent.": "Barua pepe :n zimetumwa.",
+    "Set the public numbers": "Alipanga namba za ukurasa wa umma"
 }

@@ -5,6 +5,7 @@ import { clock, date, dayName, money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import TentScene from '../components/TentScene.vue';
 import InstallApp from '../components/InstallApp.vue';
+import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
 const percent = computed(() => Math.min(100, (page.value.campaign.raised / page.value.campaign.goal) * 100));
@@ -27,6 +28,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
     </div></div><TentScene class="hero-art" /></section>
 
+    <PublicNumbers />
     <PublicClasses />
 
     <section id="programmes" class="band"><div class="container-xl"><div class="row g-4">

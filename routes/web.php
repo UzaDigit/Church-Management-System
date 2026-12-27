@@ -17,6 +17,7 @@ use App\Http\Controllers\GrowthController;
 use App\Http\Controllers\LeadershipController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\NumberController;
 use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
+    Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('demo', [AuthController::class, 'demo']);
@@ -188,6 +190,8 @@ Route::prefix('api')->group(function () {
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
+            Route::get('settings/numbers', [NumberController::class, 'index']);
+            Route::put('settings/numbers', [NumberController::class, 'save']);
             Route::put('settings/calling', [SetupController::class, 'callingGift']);
             Route::post('calling/open/{member}', [CallingController::class, 'open']);
             Route::post('centres', [SetupController::class, 'saveCentre']);

@@ -411,4 +411,20 @@ class FeaturesTest extends TestCase
         $this->actingAs($admin)->postJson("/api/members/{$new->id}/approve")->assertOk();
         $this->assertTrue($class->students()->whereKey($new->id)->exists());
     }
+
+    public function test_public_numbers_are_counted_and_controlled(): void
+    {
+        $admin = $this->person('admin');
+        $this->person('member', ['status' => 'pending']);
+        $see = fn () => collect($this->postJson('/api/public/visit')->assertOk()->json('rows'))->pluck('value', 'key');
+        $first = $this->postJson('/api/public/visit')->assertOk()->assertCookie('kdtc_visitor');
+        $this->assertSame(1, collect($first->json('rows'))->firstWhere('key', 'visits')['value']);
+        $this->withCredentials()->withCookie('kdtc_visitor', '1');
+        $this->assertSame([1, 1, false], [$see()['visits'], $see()['members'], $see()->has('graduates')]);   // same device; pending and zero are left out
+        $this->putJson('/api/settings/numbers', [])->assertUnauthorized();
+        $this->actingAs($admin)->putJson('/api/settings/numbers', ['min' => 5, 'hidden' => [], 'before' => ['visits' => 900]])->assertJsonValidationErrors('before');
+        $this->putJson('/api/settings/numbers', ['min' => 5, 'hidden' => ['testimonies'], 'before' => ['graduates' => 40, 'testimonies' => 9]])->assertOk();
+        $this->assertSame(['graduates' => 40], $see()->only(['members', 'visits', 'graduates', 'testimonies'])->all());
+        $this->getJson('/api/settings/numbers')->assertJsonPath('rows.0.count', 1);
+    }
 }
