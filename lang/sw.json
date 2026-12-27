@@ -76,5 +76,10 @@
     "Report completed": "Ripoti imekamilishwa",
     "Report reopened": "Ripoti imefunguliwa tena",
     "Completed KDTC report": "Amekamilisha ripoti ya KDTC",
-    "Reopened KDTC report": "Amefungua tena ripoti ya KDTC"
+    "Reopened KDTC report": "Amefungua tena ripoti ya KDTC",
+    "This kind of file cannot be uploaded.": "Aina hii ya faili haiwezi kupakiwa.",
+    "This file is too big. The limit is :max MB.": "Faili hili ni kubwa mno. Kikomo ni MB :max.",
+    "The upload did not finish. Try again.": "Upakiaji haujakamilika. Jaribu tena.",
+    "Uploading files is not set up yet.": "Kupakia mafaili bado hakujawekwa.",
+    "Added to the library": "Ameongeza kwenye maktaba"
 }

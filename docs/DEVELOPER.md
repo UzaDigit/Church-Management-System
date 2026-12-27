@@ -13,6 +13,7 @@
 | Analytics totals | `app/Services/ReportBuilder.php` |
 | Monthly, quarterly, half-year and yearly financial report | `app/Services/FinancialStatement.php` |
 | KDTC quarterly, half-year and annual report | `app/Services/OrganisationReport.php`, `resources/js/pages/OrganisationReport.vue` |
+| Library files, signed addresses | `app/Services/FileStorage.php`, limits in `config/kdtc.php` |
 | Spiritual growth statements | `config/growth.php` (keep the keys when changing words) |
 | Growth steps and group averages | `app/Services/Growth.php` |
 | Screens | `resources/js/pages`, layout in `resources/js/layouts` |
@@ -60,6 +61,8 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - A testimony is public only with the member's consent and an administrator's approval. Editing it sends it back for approval.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.
 - Deleting an account removes the person; amounts stay in the accounts without the name.
+
+- Library files are private. The browser uploads straight to the storage with a signed address, and only signed-in active members are sent to a file, for four hours at a time. `php artisan kdtc:storage-check` tests the storage.
 
 Run them with `php artisan test`. They use an in-memory SQLite database.
 

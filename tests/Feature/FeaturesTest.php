@@ -195,7 +195,7 @@ class FeaturesTest extends TestCase
         $this->actingAs($mate)->postJson('/api/library', $book)->assertForbidden();
         $this->actingAs($leader)->postJson('/api/library', ['url' => 'javascript:alert(1)'] + $book)->assertJsonValidationErrors('url');
         $this->postJson('/api/library', $book)->assertOk();
-        $this->actingAs($mate)->getJson('/api/library')->assertJsonCount(1);
+        $this->actingAs($mate)->getJson('/api/library')->assertJsonCount(1, 'items');
 
         $budget = ['year' => 2027, 'department_id' => $media, 'amount' => 500000];
         $this->actingAs($leader)->putJson('/api/budgets', $budget)->assertForbidden();

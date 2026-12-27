@@ -16,6 +16,7 @@ php artisan package:discover --ansi
 php artisan migrate --force
 php artisan db:seed --force
 php artisan kdtc:admin --if-missing --no-interaction || echo "Set ADMIN_PHONE and ADMIN_PASSWORD, then restart."
+php artisan kdtc:storage-check || true
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache

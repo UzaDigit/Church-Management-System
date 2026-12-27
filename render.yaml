@@ -22,6 +22,10 @@ services:
       - { key: CACHE_STORE, value: database }
       - { key: QUEUE_CONNECTION, value: sync }
       - { key: DEMO_MODE, value: "false" }
+      - { key: STORAGE_ENDPOINT, sync: false }       # Neon → Object Storage; leave empty to allow links only
+      - { key: STORAGE_BUCKET, sync: false }
+      - { key: STORAGE_KEY, sync: false }
+      - { key: STORAGE_SECRET, sync: false }
       - { key: ADMIN_NAME, sync: false }
       - { key: ADMIN_PHONE, sync: false }
       - { key: ADMIN_PASSWORD, sync: false }         # 8 characters or more; remove it after the first start

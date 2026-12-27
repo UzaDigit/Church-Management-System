@@ -75,6 +75,7 @@ Route::prefix('api')->group(function () {
         Route::delete('growth/{check}', [GrowthController::class, 'destroy']);
 
         Route::get('library', [LibraryController::class, 'index']);
+        Route::post('library/upload', [LibraryController::class, 'upload'])->middleware('throttle:60,60');
         Route::post('library', [LibraryController::class, 'store']);
         Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
 
@@ -153,7 +154,11 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
 });
 
 Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('files/library/{resource}', [LibraryController::class, 'file']);
+    Route::get('files/library/{resource}/thumb', [LibraryController::class, 'thumb']);
+});
 Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
 
 // Every other address opens the Vue app, which draws the right screen.
-Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|up$).*');
+Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|files/|up$).*');
