@@ -1,0 +1,333 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Controllers\PartnerPageController;
+use App\Models\Activity;
+use App\Models\Budget;
+use App\Models\Certificate;
+use App\Models\Contribution;
+use App\Models\Department;
+use App\Models\Expense;
+use App\Models\Fund;
+use App\Models\MemberDetail;
+use App\Models\PartnerApplication;
+use App\Models\Pledge;
+use App\Models\PrayerRequest;
+use App\Models\Project;
+use App\Models\StudyClass;
+use App\Models\Task;
+use App\Models\Testimony;
+use App\Models\User;
+use App\Models\WeeklySession;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Advanced analytics, one section at a time. Every movement is given in steps (weeks for up to 100 days, otherwise months) for the chosen period
+ * and for the same length of time just before it. "Engaged" = came to an activity, read the Bible or took a class lesson.
+ * No giver is named and private words are never read.
+ */
+class Analytics
+{
+    public const SECTIONS = ['overview', 'members', 'engagement', 'discipleship', 'finance', 'departments', 'partners', 'community'];
+
+    private CarbonImmutable $from;
+
+    private CarbonImmutable $to;
+
+    private CarbonImmutable $first;   // where the period before begins
+
+    /** @var array<int, array{0: string, 1: string}> */
+    private array $steps = [];
+
+    /** @var array<int, array{0: string, 1: string}> */
+    private array $stepsBefore = [];
+
+    private ?Collection $engaged = null;
+
+    public function __construct(private Growth $growth) {}
+
+    public function build(string $section, CarbonImmutable $from, CarbonImmutable $to, bool $names): array
+    {
+        [$this->from, $this->to] = [$from, $to];
+        $weekly = $from->diffInDays($to) <= 100;
+        $count = 0;
+        for ($d = $weekly ? $from : $from->startOfMonth(); $d <= $to; $d = $weekly ? $d->addDays(7) : $d->addMonthNoOverflow()) {
+            $end = $weekly ? $d->addDays(6) : $d->endOfMonth();
+            $this->steps[] = [max($d, $from)->toDateString(), min($end, $to)->toDateString()];
+            $count++;
+        }
+        $this->first = $weekly ? $from->subDays(7 * $count) : $from->startOfMonth()->subMonthsNoOverflow($count);
+        for ($i = 0; $i < $count; $i++) {
+            $d = $weekly ? $this->first->addDays(7 * $i) : $this->first->addMonthsNoOverflow($i);
+            $this->stepsBefore[] = [$d->toDateString(), ($weekly ? $d->addDays(6) : $d->endOfMonth())->toDateString()];
+        }
+
+        return ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'before' => [$this->first->toDateString(), $from->subDay()->toDateString()], 'unit' => $weekly ? 'week' : 'month', 'steps' => $this->steps] + $this->$section($names);
+    }
+
+    // ---------- Counting ----------
+
+    /** Puts dated amounts into the steps. @param iterable<array{0: string, 1: int}> $rows */
+    private function spread(iterable $rows): array
+    {
+        $out = ['now' => array_fill(0, count($this->steps), 0), 'before' => array_fill(0, count($this->steps), 0)];
+        foreach ($rows as [$day, $n]) {
+            foreach (['now' => $this->steps, 'before' => $this->stepsBefore] as $when => $steps) {
+                foreach ($steps as $i => [$a, $b]) {
+                    if ($day >= $a && $day <= $b) {
+                        $out[$when][$i] += $n;
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        return $out + ['total' => array_sum($out['now']), 'total_before' => array_sum($out['before'])];
+    }
+
+    /** Records by their day, counted or added up. */
+    private function by($query, string $column, ?string $sum = null): array
+    {
+        return $this->spread($query->whereBetween($column, [$this->first->toDateString(), $this->to->toDateString().' 23:59:59'])->get([DB::raw("$column as day"), ...($sum ? [DB::raw("$sum as n")] : [])])->map(fn ($r) => [substr((string) $r->day, 0, 10), $sum ? (int) $r->n : 1]));
+    }
+
+    /** How many there are at the end of each step. */
+    private function standing(Collection $days): array
+    {
+        $at = fn (string $end) => $days->filter(fn ($d) => $d && $d <= $end)->count();
+
+        return ['now' => array_map(fn ($s) => $at($s[1]), $this->steps), 'before' => array_map(fn ($s) => $at($s[1]), $this->stepsBefore), 'total' => $at($this->to->toDateString()), 'total_before' => $at($this->from->subDay()->toDateString())];
+    }
+
+    /** Different people in each step. */
+    private function people(Collection $rows): array
+    {
+        $in = fn (string $a, string $b) => $rows->filter(fn ($r) => $r->day >= $a && $r->day <= $b)->unique('user_id')->count();
+
+        return ['now' => array_map(fn ($s) => $in(...$s), $this->steps), 'before' => array_map(fn ($s) => $in(...$s), $this->stepsBefore), 'total' => $in($this->from->toDateString(), $this->to->toDateString()), 'total_before' => $in($this->first->toDateString(), $this->from->subDay()->toDateString())];
+    }
+
+    /** Who took part on which day, from six months before the period or earlier. */
+    private function engagedRows(): Collection
+    {
+        $since = min($this->first, $this->to->subMonths(6)->startOfMonth())->toDateString();
+
+        return $this->engaged ??= DB::table('activity_user')->join('activities', 'activities.id', '=', 'activity_user.activity_id')->where('attended', true)->where('starts_on', '>=', $since)->get(['user_id', 'starts_on as day'])
+            ->concat(DB::table('bible_reads')->where('read_on', '>=', $since)->distinct()->get(['user_id', 'read_on as day']))
+            ->concat(DB::table('lesson_progress')->where('created_at', '>=', $since)->get(['user_id', 'created_at as day'])->each(fn ($r) => $r->day = substr($r->day, 0, 10)));
+    }
+
+    private function active(): Collection { return User::active()->get(['id', 'name', 'region', 'department_id', 'position', 'joined_on', 'weeks_completed', 'completed_on']); }
+
+    private function attendance(): Collection
+    {
+        return Activity::where('cancelled', false)->where('month_only', false)->whereBetween('starts_on', [$this->first->toDateString(), min($this->to, now())->toDateString()])
+            ->withCount(['people as attended' => fn ($q) => $q->where('activity_user.attended', true), 'people as going' => fn ($q) => $q->where('activity_user.going', true)])->orderBy('starts_on')->get();
+    }
+
+    private function balance(string $day): int
+    {
+        return (int) Contribution::where('status', 'confirmed')->where('paid_on', '<=', $day)->sum('amount') - (int) Expense::where('status', 'paid')->where('paid_on', '<=', $day)->sum('amount');
+    }
+
+    private function inPeriod(string $day): bool { return $day >= $this->from->toDateString() && $day <= $this->to->toDateString(); }
+
+    // ---------- Sections ----------
+
+    private function overview(): array
+    {
+        $users = $this->active();
+        $rows = $this->attendance();
+        $income = $this->by(Contribution::where('status', 'confirmed'), 'paid_on', 'amount');
+        $spent = $this->by(Expense::where('status', 'paid'), 'paid_on', 'amount');
+        $engaged = $this->people($this->engagedRows()->whereIn('user_id', $users->pluck('id')));
+
+        return [
+            'cards' => [
+                ['key' => 'members'] + $this->standing($users->pluck('joined_on')),
+                ['key' => 'engaged', 'of' => $users->count()] + $engaged,
+                ['key' => 'visits'] + $this->spread($rows->map(fn ($a) => [$a->starts_on, $a->attended])),
+                ['key' => 'chapters'] + $this->by(DB::table('bible_reads'), 'read_on'),
+                ['key' => 'graduates'] + $this->spread($users->pluck('completed_on')->filter()->map(fn ($d) => [substr($d, 0, 10), 1])),
+                ['key' => 'testimonies'] + $this->by(Testimony::where('status', 'approved'), 'created_at'),
+                ['key' => 'income', 'money' => true] + $income,
+                ['key' => 'spent', 'money' => true] + $spent,
+            ],
+            'drifting' => $this->drifting($users)->count(), 'balance' => $this->balance($this->to->toDateString()),
+        ];
+    }
+
+    private function members(): array
+    {
+        $users = $this->active();
+        $details = MemberDetail::whereIn('user_id', $users->pluck('id'))->get();
+        $answers = fn (string $key) => ['told' => ($told = $details->pluck($key)->filter())->count(), 'rows' => collect(config("about.$key.options"))->map(fn ($w, $k) => ['label_sw' => $w[0], 'label_en' => $w[1], 'value' => $told->filter(fn ($v) => $v === $k)->count()])->values()];
+        $steps = $this->growth->steps($users);
+        $since = $this->from->toDateString();
+
+        return [
+            'total' => $this->standing($users->pluck('joined_on')), 'joined' => $this->spread($users->pluck('joined_on')->filter()->map(fn ($d) => [$d, 1])),
+            'waiting' => User::where('status', 'pending')->count(), 'suspended' => User::where('status', 'suspended')->count(),
+            'gender' => $answers('gender'), 'age' => $answers('age_group'), 'work' => $answers('work'), 'heard' => $answers('heard'),
+            'regions' => $users->groupBy(fn ($u) => $u->region ?: '')->map(fn ($g, $r) => ['name' => $r, 'members' => $g->count(), 'joined' => $g->filter(fn ($u) => $u->joined_on && $this->inPeriod($u->joined_on))->count(), 'graduated' => $g->whereNotNull('completed_on')->count()])->sortByDesc('members')->values(),
+            'journey' => collect(Growth::STEPS)->map(fn ($s) => ['key' => $s, 'value' => $steps->where($s, true)->count()]),
+            'cohorts' => $this->cohorts($users),
+        ];
+    }
+
+    /** Of the people who joined in one month, how many took part in each month after it. */
+    private function cohorts(Collection $users): array
+    {
+        $seen = $this->engagedRows()->map(fn ($r) => $r->user_id.'|'.substr($r->day, 0, 7))->flip();
+        $out = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = $this->to->startOfMonth()->subMonthsNoOverflow($i);
+            $group = $users->filter(fn ($u) => substr((string) $u->joined_on, 0, 7) === $month->format('Y-m'));
+            if ($group->isEmpty()) {
+                continue;
+            }
+            $row = [];
+            for ($k = 0; $k <= $i; $k++) {
+                $m = $month->addMonthsNoOverflow($k)->format('Y-m');
+                $row[] = (int) round($group->filter(fn ($u) => isset($seen["{$u->id}|$m"]))->count() / $group->count() * 100);
+            }
+            $out[] = ['month' => $month->format('Y-m'), 'size' => $group->count(), 'kept' => $row];
+        }
+
+        return $out;
+    }
+
+    /** Took part 30 to 90 days before the end of the period, and not since. */
+    private function drifting(Collection $users): Collection
+    {
+        $rows = $this->engagedRows()->filter(fn ($r) => $r->day <= $this->to->toDateString())->groupBy('user_id');
+        [$recent, $old] = [$this->to->subDays(30)->toDateString(), $this->to->subDays(90)->toDateString()];
+
+        return $users->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'last' => isset($rows[$u->id]) ? $rows[$u->id]->max('day') : null])->filter(fn ($p) => $p['last'] && $p['last'] < $recent && $p['last'] >= $old)->sortBy('last')->values();
+    }
+
+    private function engagement(bool $names): array
+    {
+        $users = $this->active();
+        $all = $this->attendance();
+        $now = $all->filter(fn ($a) => $this->inPeriod($a->starts_on));
+        $sessions = WeeklySession::whereIn('id', $all->pluck('weekly_session_id')->filter()->unique())->orderBy('id')->get(['id', 'title_sw', 'title_en']);
+        $average = fn (Collection $rows) => ($r = $rows->where('attended', '>', 0))->isEmpty() ? null : (int) round($r->avg('attended'));
+        $times = DB::table('activity_user')->where('attended', true)->whereIn('activity_id', $now->pluck('id'))->groupBy('user_id')->selectRaw('user_id, count(*) as n')->pluck('n', 'user_id');
+        $drifting = $this->drifting($users);
+
+        return [
+            'engaged' => $this->people($this->engagedRows()->whereIn('user_id', $users->pluck('id'))) + ['of' => $users->count()],
+            'visits' => $this->spread($all->map(fn ($a) => [$a->starts_on, $a->attended])),
+            // One line for each weekly session: the average of each step.
+            'sessions' => $sessions->map(fn ($s) => $s->only(['title_sw', 'title_en']) + ['now' => array_map(fn ($st) => $average($all->where('weekly_session_id', $s->id)->whereBetween('starts_on', $st)), $this->steps)]),
+            'table' => $now->where('starts_on', '<=', now()->toDateString())->groupBy(fn ($a) => $a->weekly_session_id ? "w{$a->weekly_session_id}" : "a{$a->id}")->map(fn ($g) => $g[0]->only(['title_sw', 'title_en']) + ['held' => $g->count(), 'recorded' => $g->where('attended', '>', 0)->count(), 'average' => $average($g), 'best' => $g->max('attended'), 'promised' => (int) $g->sum('going'),
+                'before' => $g[0]->weekly_session_id ? $average($all->where('weekly_session_id', $g[0]->weekly_session_id)->where('starts_on', '<', $this->from->toDateString())) : null])->sortByDesc('average')->values(),
+            'often' => collect([[0, 0], [1, 2], [3, 5], [6, 10], [11, null]])->map(fn ($r) => ['from' => $r[0], 'to' => $r[1], 'value' => $users->filter(fn ($u) => ($times[$u->id] ?? 0) >= $r[0] && ($r[1] === null || ($times[$u->id] ?? 0) <= $r[1]))->count()]),
+            'drifting' => ['count' => $drifting->count(), 'people' => $names ? $drifting->take(30) : null],
+        ];
+    }
+
+    private function discipleship(): array
+    {
+        $users = $this->active();
+        $ids = $users->pluck('id');
+        $took = DB::table('lesson_progress')->whereNotNull('study_class_id')->groupBy('study_class_id', 'week')->selectRaw('study_class_id, week, count(*) as n')->get()->groupBy('study_class_id');
+        $reads = DB::table('bible_reads')->where('read_on', '>=', $this->first->toDateString())->get(['user_id', 'read_on as day']);
+        $growth = $this->growth->overview($this->to);
+
+        return [
+            'lessons' => $this->by(DB::table('lesson_progress'), 'created_at'), 'graduates' => $this->spread($users->pluck('completed_on')->filter()->map(fn ($d) => [substr($d, 0, 10), 1])),
+            'certificates' => $this->by(Certificate::valid(), 'awarded_on'), 'readers' => $this->people($reads), 'chapters' => $this->spread($reads->countBy('day')->map(fn ($n, $d) => [$d, $n])->values()),
+            // How far the members have come: a person at week 6 also passed weeks 1 to 5.
+            'weeks' => collect(range(1, StudyClass::WEEKS))->map(fn ($w) => ['week' => $w, 'value' => $users->where('weeks_completed', '>=', $w)->count()]),
+            'classes' => StudyClass::with(['teacher:id,name', 'weeks:id,study_class_id,week,held_on'])->withCount(['students', 'students as graduated' => fn ($q) => $q->whereNotNull('completed_on')])->where('starts_on', '<=', $this->to->toDateString())->latest('starts_on')->limit(12)->get()
+                ->map(fn ($c) => ['name' => $c->name, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'graduated' => $c->graduated,
+                    'weeks' => $c->weeks->map(fn ($w) => $w->held_on > now()->toDateString() ? null : (int) (($took[$c->id] ?? collect())->firstWhere('week', $w->week)->n ?? 0))]),
+            'growth' => collect(config('growth.areas'))->map(fn ($a, $k) => ['name_sw' => $a['sw'], 'name_en' => $a['en'], 'first' => $growth['first'][$k] ?? null, 'now' => ($growth['last'] ?? $growth['now'])[$k] ?? null])->values(),
+            'growth_people' => ['took' => $growth['took_part'], 'compared' => $growth['compared'], 'least' => $growth['least'], 'of' => $ids->count()],
+        ];
+    }
+
+    private function finance(): array
+    {
+        $gifts = Contribution::where('status', 'confirmed')->whereBetween('paid_on', [$this->first->toDateString(), $this->to->toDateString()])->get(['user_id', 'fund_id', 'amount', 'method', 'paid_on']);
+        $bills = Expense::where('status', 'paid')->whereBetween('paid_on', [$this->first->toDateString(), $this->to->toDateString()])->get(['project_id', 'department_id', 'fund_id', 'amount', 'paid_on']);
+        [$in, $out] = [$gifts->filter(fn ($g) => $this->inPeriod($g->paid_on)), $bills->filter(fn ($g) => $this->inPeriod($g->paid_on))];
+        [$wasIn, $wasOut] = [$gifts->filter(fn ($g) => ! $this->inPeriod($g->paid_on)), $bills->filter(fn ($g) => ! $this->inPeriod($g->paid_on))];
+        $known = $in->whereNotNull('user_id')->groupBy('user_id')->map(fn ($g) => $g->sum('amount'))->sortDesc()->values();
+        $months = max(1, $this->from->diffInDays($this->to) / 30.44);
+        $balance = $this->balance($this->to->toDateString());
+        $pledges = Pledge::where('cancelled', false)->get();
+
+        return [
+            'income' => $this->spread($gifts->map(fn ($g) => [$g->paid_on, $g->amount])), 'spent' => $this->spread($bills->map(fn ($g) => [$g->paid_on, $g->amount])),
+            'balance' => ['now' => array_map(fn ($s) => $this->balance($s[1]), $this->steps), 'total' => $balance, 'total_before' => $this->balance($this->from->subDay()->toDateString())],
+            'givers' => $this->people($gifts->whereNotNull('user_id')->map(fn ($g) => (object) ['user_id' => $g->user_id, 'day' => $g->paid_on])),
+            'gift' => ['average' => (int) round($in->avg('amount') ?? 0), 'average_before' => (int) round($wasIn->avg('amount') ?? 0), 'middle' => (int) ($in->median('amount') ?? 0), 'count' => $in->count()],
+            // How much depends on a few people. Shown only when at least five gave, so nobody's gifts can be worked out.
+            'top_share' => $known->count() >= 5 && $known->sum() ? (int) round($known->take((int) ceil($known->count() / 5))->sum() / $known->sum() * 100) : null,
+            'runway' => $out->sum('amount') > 0 && $balance > 0 ? round($balance / ($out->sum('amount') / $months), 1) : null,
+            'funds' => Fund::orderBy('id')->get()->map(fn ($f) => $f->only(['name_sw', 'name_en', 'goal']) + ['in' => (int) $in->where('fund_id', $f->id)->sum('amount'), 'before' => (int) $wasIn->where('fund_id', $f->id)->sum('amount'), 'out' => (int) $out->where('fund_id', $f->id)->sum('amount'), 'balance' => $f->balance()])->filter(fn ($f) => $f['in'] || $f['before'] || $f['out'] || $f['balance'])->values(),
+            'methods' => $in->groupBy('method')->map(fn ($g, $m) => ['label' => $m, 'value' => (int) $g->sum('amount'), 'count' => $g->count()])->sortByDesc('value')->values(),
+            'projects' => Project::orderBy('id')->get()->map(fn ($p) => $p->only(['name_sw', 'name_en', 'budget']) + ['spent' => (int) $out->where('project_id', $p->id)->sum('amount'), 'before' => (int) $wasOut->where('project_id', $p->id)->sum('amount'), 'all' => (int) $p->expenses()->where('status', 'paid')->sum('amount')])->filter(fn ($p) => $p['spent'] || $p['before'] || $p['budget'])->values(),
+            'pledges' => ['count' => $pledges->count(), 'amount' => (int) $pledges->sum('amount'), 'paid' => (int) $pledges->sum(fn ($p) => $p->paid())],
+        ];
+    }
+
+    private function departments(): array
+    {
+        $users = $this->active()->groupBy('department_id');
+        $rows = $this->attendance()->filter(fn ($a) => $this->inPeriod($a->starts_on));
+        $budget = Budget::where('year', $this->to->year)->pluck('amount', 'department_id');
+        $year = Expense::where('status', 'paid')->whereBetween('paid_on', [$this->to->startOfYear()->toDateString(), $this->to->toDateString()])->groupBy('department_id')->selectRaw('department_id, sum(amount) as n')->pluck('n', 'department_id');
+        $tasks = Task::get(['department_id', 'due_on', 'done_on', 'created_at']);
+        $came = $this->engagedRows()->filter(fn ($r) => $this->inPeriod($r->day))->pluck('user_id')->flip();
+
+        return [
+            'year' => $this->to->year, 'done' => $this->by(Task::query(), 'done_on'), 'made' => $this->by(Task::query(), 'created_at'),
+            'rows' => Department::orderBy('id')->get()->map(function ($d) use ($users, $rows, $budget, $year, $tasks, $came) {
+                $team = $users[$d->id] ?? collect();
+                $mine = $tasks->where('department_id', $d->id);
+                $done = $mine->filter(fn ($t) => $t->done_on && $this->inPeriod($t->done_on));
+
+                return $d->only(['name_sw', 'name_en']) + ['people' => $team->count(), 'engaged' => $team->filter(fn ($u) => isset($came[$u->id]))->count(), 'events' => $rows->where('department_id', $d->id)->whereNull('weekly_session_id')->count(),
+                    'done' => $done->count(), 'on_time' => $done->filter(fn ($t) => ! $t->due_on || $t->done_on <= $t->due_on)->count(), 'open' => $mine->whereNull('done_on')->count(), 'late' => $mine->filter(fn ($t) => ! $t->done_on && $t->due_on && $t->due_on < now()->toDateString())->count(),
+                    'budget' => (int) ($budget[$d->id] ?? 0), 'spent' => (int) ($year[$d->id] ?? 0)];
+            }),
+        ];
+    }
+
+    private function partners(): array
+    {
+        $rows = app(PartnerPageController::class)->rows(false);
+        $asked = PartnerApplication::whereBetween('created_at', [$this->from->startOfDay(), $this->to->endOfDay()])->get();
+
+        return [
+            'total' => $this->standing($rows->pluck('partner_since')), 'requests' => $this->by(PartnerApplication::where('purpose', '!=', 'training'), 'created_at'), 'training' => $this->by(PartnerApplication::where('purpose', 'training'), 'created_at'),
+            'rows' => $rows->map(fn ($c) => ['name' => $c['church'], 'kind' => $c['kind'], 'place' => $c['place'] ?: $c['region'], 'members' => $c['church_members'], 'classes' => $c['classes'], 'trained' => $c['trained'], 'graduated' => $c['graduated']])->sortByDesc('trained')->values(),
+            'status' => ['approved' => $asked->where('status', 'approved')->count(), 'pending' => $asked->where('status', 'pending')->count(), 'declined' => $asked->where('status', 'declined')->count()],
+            'answer_days' => ($d = $asked->whereNotNull('decided_at'))->isEmpty() ? null : round($d->avg(fn ($p) => $p->created_at->diffInHours($p->decided_at) / 24), 1),
+            'umbrellas' => $asked->countBy(fn ($p) => $p->umbrella ?? 'none')->map(fn ($n, $k) => ['key' => $k, 'value' => $n])->values(), 'topics' => $asked->whereNotNull('topic')->countBy('topic')->sortDesc()->map(fn ($n, $k) => ['label' => $k, 'value' => $n])->values(),
+        ];
+    }
+
+    private function community(): array
+    {
+        $said = Testimony::where('status', 'approved')->whereBetween('created_at', [$this->from->startOfDay(), $this->to->endOfDay()])->get(['category']);
+        $asked = PrayerRequest::whereBetween('created_at', [$this->from->startOfDay(), $this->to->endOfDay()])->get(['answered']);
+        $care = DB::table('follow_ups')->whereBetween('created_at', [$this->from->startOfDay(), $this->to->endOfDay()])->get(['reason', 'created_at', 'done_on']);
+        $done = $care->whereNotNull('done_on');
+
+        return [
+            'testimonies' => $this->by(Testimony::where('status', 'approved'), 'created_at'), 'prayers' => $this->by(PrayerRequest::query(), 'created_at'), 'care' => $this->by(DB::table('follow_ups'), 'created_at'),
+            'categories' => $said->countBy('category')->map(fn ($n, $k) => ['key' => $k, 'value' => $n])->sortByDesc('value')->values(), 'answered' => $asked->where('answered', true)->count(),
+            'reasons' => $care->groupBy('reason')->map(fn ($g, $k) => ['key' => $k, 'opened' => $g->count(), 'done' => $g->whereNotNull('done_on')->count()])->sortByDesc('opened')->values(),
+            'care_days' => $done->isEmpty() ? null : round($done->avg(fn ($c) => max(0, CarbonImmutable::parse(substr($c->created_at, 0, 10))->diffInDays($c->done_on))), 1), 'care_done' => $done->count(),
+            'library' => DB::table('resources')->where('for_class', false)->groupBy('kind')->selectRaw('kind, count(*) as n')->pluck('n', 'kind')->map(fn ($n, $k) => ['key' => $k, 'value' => (int) $n])->values(),
+        ];
+    }
+}

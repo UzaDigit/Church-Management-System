@@ -37,9 +37,10 @@ const lead = computed(() => [
     can.value.staff && { to: 'projects', label: t('Projects', 'Miradi') },
     can.value.staff && { to: 'budget', label: t('Budget', 'Bajeti') },
     (can.value.staff || can.value.assets) && { to: 'assets', label: t('Property', 'Mali za KDTC') },
+    can.value.department && (can.value.admin || me.value.department_id) && { to: 'department-report', label: can.value.admin ? t('Department reports', 'Ripoti za idara') : t('My department’s report', 'Ripoti ya idara yangu') },
     can.value.seeReport && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
-    can.value.seeFinance && { to: 'reports', label: t('Analytics', 'Takwimu') },
+    can.value.seeReport && { to: 'reports', label: t('Advanced analytics', 'Uchambuzi wa kina') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio ya mfumo') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
@@ -53,7 +54,7 @@ const GROUPS = [
     { lead: true, key: 'people', label: () => t('People', 'Watu'), to: ['members', 'attendance', 'care', 'departments', 'leadership', 'certificates', 'partners'] },
     { lead: true, key: 'spirit', label: () => t('Spiritual progress', 'Maendeleo ya kiroho'), to: ['bible-report', 'growth-analysis', 'giftings'] },
     { lead: true, key: 'money', label: () => t('Money and property', 'Fedha na mali'), to: ['finance', 'expenses', 'projects', 'budget', 'assets'] },
-    { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'statement', 'reports'] },
+    { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'department-report', 'statement', 'reports'] },
     { lead: true, key: 'settings', label: () => t('Settings', 'Mipangilio'), to: ['setup', 'site', 'emails'] },
 ];
 const groups = computed(() => { const listed = GROUPS.flatMap((g) => g.to); const made = GROUPS.map((g) => ({ ...g, items: g.to.map((k) => all.value.find((i) => i.to === k)).filter(Boolean) })); made.at(-1).items.push(...all.value.filter((i) => !listed.includes(i.to))); return made.filter((g) => g.items.length).map((g) => ({ ...g, n: g.items.reduce((sum, i) => sum + (i.n || 0), 0) })); });

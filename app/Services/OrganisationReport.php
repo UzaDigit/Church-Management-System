@@ -6,9 +6,12 @@ use App\Models\Activity;
 use App\Http\Controllers\PartnerPageController;
 use App\Models\Asset;
 use App\Models\BiblePlan;
+use App\Models\Budget;
 use App\Models\CallingAssessment;
 use App\Models\Certificate;
 use App\Models\Department;
+use App\Models\DepartmentReport;
+use App\Models\Expense;
 use App\Models\FollowUp;
 use App\Models\Leader;
 use App\Models\MemberDetail;
@@ -54,6 +57,7 @@ class OrganisationReport
                 'saved' => MemberDetail::where('saved', 'yes')->whereBetween('saved_when', [substr($a, 0, 7), substr($b, 0, 7)])->count()],
             'partners' => $this->partners($from, $to),
             'departments' => $this->departments($a, $b),
+            'department_reports' => DepartmentReport::where(['type' => $type, 'year' => $year, 'number' => $number])->whereNotNull('sent_at')->get()->map(fn ($d) => ['department_id' => $d->department_id, 'by' => $d->written_by] + $d->texts),
             'projects' => $this->projects($a, $b, $finance),
             'assets' => ['kinds' => Asset::count(), 'value' => (int) Asset::sum('value'), 'repair' => Asset::whereIn('condition', ['repair', 'broken'])->count()],
             'coming' => Activity::whereNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>', $b)
@@ -135,10 +139,30 @@ class OrganisationReport
         $people = User::active()->whereNotNull('department_id')->get(['name', 'department_id', 'position'])->groupBy('department_id');
         $done = Task::whereBetween('done_on', [$from, $to])->groupBy('department_id')->selectRaw('department_id, count(*) as total')->pluck('total', 'department_id');
 
+        $events = Activity::whereNull('weekly_session_id')->where('cancelled', false)->whereBetween('starts_on', [$from, min($to, now()->toDateString())])->groupBy('department_id')->selectRaw('department_id, count(*) as total')->pluck('total', 'department_id');
+
         return Department::orderBy('id')->get()->map(fn ($d) => $d->only(['id', 'name_sw', 'name_en']) + [
+            'events' => (int) ($events[$d->id] ?? 0),
             'leader' => ($people[$d->id] ?? collect())->where('position', 'leader')->pluck('name')->join(', ') ?: null,
             'people' => ($people[$d->id] ?? collect())->count(), 'tasks' => (int) ($done[$d->id] ?? 0),
         ]);
+    }
+
+    /** What the system knows about one department, for its leader to write from. */
+    public function department(Department $department, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        [$a, $b] = [$from->toDateString(), $to->toDateString()];
+        $team = User::active()->where('department_id', $department->id)->get(['id', 'joined_on']);
+        $tasks = Task::where('department_id', $department->id)->get(['title', 'due_on', 'done_on']);
+        $done = $tasks->filter(fn ($t) => $t->done_on && $t->done_on >= $a && $t->done_on <= $b);
+        $spent = (int) Expense::where('department_id', $department->id)->where('status', 'paid')->whereBetween('paid_on', [$a, $b])->sum('amount');
+
+        return [
+            'people' => $team->count(), 'joined' => $team->filter(fn ($u) => $u->joined_on >= $a && $u->joined_on <= $b)->count(),
+            'done' => $done->sortByDesc('done_on')->take(30)->pluck('title')->values(), 'done_count' => $done->count(), 'open' => $tasks->whereNull('done_on')->count(), 'late' => $tasks->filter(fn ($t) => ! $t->done_on && $t->due_on && $t->due_on < now()->toDateString())->count(),
+            'events' => Activity::where('department_id', $department->id)->whereNull('weekly_session_id')->where('cancelled', false)->whereBetween('starts_on', [$a, min($b, now()->toDateString())])->withCount(['people as attended' => fn ($q) => $q->where('activity_user.attended', true)])->orderBy('starts_on')->get()->map(fn ($x) => $x->only(['title_sw', 'title_en', 'starts_on', 'month_only', 'attended'])),
+            'spent' => $spent, 'budget' => (int) Budget::where('department_id', $department->id)->where('year', $from->year)->value('amount'),
+        ];
     }
 
     private function projects(string $from, string $to, array $finance)

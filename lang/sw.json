@@ -170,5 +170,11 @@
     "This person has no email, or does not want emails.": "Mtu huyu hana barua pepe, au hataki kupokea barua pepe.",
     "The email was not sent. Check Email notifications.": "Barua pepe haikutumwa. Kagua Taarifa za barua pepe.",
     "This report is not shared with you.": "Ripoti hii haijashirikishwa kwako.",
-    "Email sent": "Barua pepe imetumwa"
+    "Email sent": "Barua pepe imetumwa",
+    "The KDTC report of this period is already completed.": "Ripoti ya KDTC ya kipindi hiki tayari imekamilishwa.",
+    "Write what the department did before sending.": "Andika kazi zilizofanywa na idara kabla ya kutuma.",
+    "Sent. It is now part of the KDTC report.": "Imetumwa. Sasa ni sehemu ya Ripoti ya KDTC.",
+    "Every department with a leader has sent its report.": "Kila idara yenye kiongozi imeshatuma ripoti yake.",
+    "Reminder sent to :n leaders.": "Kumbusho limetumwa kwa viongozi :n.",
+    "Given back to the leader": "Imerudishwa kwa kiongozi"
 }

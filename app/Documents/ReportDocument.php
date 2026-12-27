@@ -268,6 +268,14 @@ class ReportDocument
         if ($has('departments')) {
             $d->heading($this->t('Departments', 'Idara'))->table([$this->t('Department', 'Idara'), $this->t('Leader', 'Kiongozi'), $this->t('People', 'Watu'), $this->t('Tasks finished', 'Kazi zilizokamilika')], collect($r['departments'])->map(fn ($p) => [$this->name($p), $p['leader'] ?? '–', $p['people'], $p['tasks']])->all(), ['widths' => [34, 32, 12, 22], 'left' => 2]);
             foreach ($r['departments'] as $p) {
+                if ($own = collect($r['department_reports'] ?? [])->firstWhere('department_id', $p['id'])) {
+                    $d->heading($this->name($p), 3);
+                    foreach (['work' => ['Work done:', 'Kazi zilizofanyika:'], 'achievements' => ['Achievements:', 'Mafanikio:'], 'challenges' => ['Challenges:', 'Changamoto:'], 'plans' => ['Plans for the next period:', 'Mipango ya kipindi kijacho:'], 'needs' => ['What the department needs:', 'Mahitaji ya idara:']] as $key => $words) {
+                        if ($own[$key] ?? null) {
+                            $d->labelled($this->t(...$words), $own[$key]);
+                        }
+                    }
+                }
                 if ($x['departments'][$p['id']] ?? null) {
                     $d->heading($this->name($p), 3)->text($x['departments'][$p['id']]);
                 }

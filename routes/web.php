@@ -11,6 +11,7 @@ use App\Http\Controllers\CareController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
+use App\Http\Controllers\DepartmentReportController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExportController;
@@ -195,6 +196,14 @@ Route::prefix('api')->group(function () {
             Route::post('projects', [SetupController::class, 'saveProject']);
             Route::put('projects/{project}', [SetupController::class, 'saveProject']);
         });
+        Route::get('department-report', [DepartmentReportController::class, 'mine']);
+        Route::put('department-report', [DepartmentReportController::class, 'write']);
+        Route::middleware('can:report')->group(function () {
+            Route::get('department-reports', [DepartmentReportController::class, 'board']);
+            Route::post('department-reports/remind', [DepartmentReportController::class, 'remind'])->middleware('throttle:10,10');
+            Route::post('department-reports/back', [DepartmentReportController::class, 'giveBack']);
+        });
+        Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS)->middleware('can:see-report');
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
         Route::get('shared-reports', [ReportShareController::class, 'mine']);
         Route::get('shared-reports/{report}', [ReportShareController::class, 'open'])->whereNumber('report');

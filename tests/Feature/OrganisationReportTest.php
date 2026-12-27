@@ -134,4 +134,68 @@ class OrganisationReportTest extends TestCase
         $this->actingAs($admin)->deleteJson('/api/kdtc-report/shares/'.$list[0]['id'])->assertOk();
         $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertNotFound();
     }
+
+    public function test_analytics_compare_with_the_period_before(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $this->travelTo('2027-04-10 12:00');
+        $admin = $this->person('admin', ['joined_on' => '2026-06-01']);
+        [$a, $b] = [$this->person('member', ['name' => 'Asha Siri', 'joined_on' => '2027-02-02']), $this->person('member', ['joined_on' => '2026-11-02'])];
+        $fund = \App\Models\Fund::first()->id;
+        foreach ([['2026-12-05', 1000], ['2027-02-05', 4000], ['2027-04-02', 2000]] as [$day, $n]) {
+            Contribution::create(['user_id' => $a->id, 'payer_name' => 'Asha Siri', 'fund_id' => $fund, 'amount' => $n, 'method' => 'Cash', 'paid_on' => $day, 'status' => 'confirmed']);
+        }
+        foreach (['2027-02-10' => [$a, $b], '2027-04-04' => [$b]] as $day => $people) {
+            Activity::create(['title_sw' => 'Ibada', 'title_en' => 'Service', 'starts_on' => $day])->people()->attach(collect($people)->mapWithKeys(fn ($u) => [$u->id => ['attended' => true]])->all());
+        }
+        $get = fn (string $section, string $from = '2027-01-01') => $this->actingAs($admin)->getJson("/api/analytics/$section?from=$from&to=2027-04-10")->assertOk();
+        foreach (\App\Services\Analytics::SECTIONS as $section) {
+            $get($section);
+        }
+        $f = $get('finance', '2027-01-01')->assertJsonPath('unit', 'week')->json();
+        $this->assertSame([6000, 1000, 7000], [$f['income']['total'], $f['income']['total_before'], $f['balance']['total']]);
+        $this->assertSame(6000, array_sum($f['income']['now']));
+        $this->assertNull($f['top_share']);
+        $this->assertStringNotContainsString('Asha', json_encode($f));
+        $m = $get('members', '2026-11-01')->assertJsonPath('unit', 'month')->json();
+        $this->assertSame([3, 2], [$m['total']['total'], $m['joined']['total']]);
+        $this->assertSame([100, 0, 0], collect($m['cohorts'])->firstWhere('month', '2027-02')['kept']);
+        $e = $get('engagement')->json();
+        $this->assertSame([2, 3, ['Asha Siri']], [$e['engaged']['total'], $e['visits']['total'], array_column($e['drifting']['people'], 'name')]);
+        $this->assertNull($this->actingAs($this->person('treasurer'))->getJson('/api/analytics/engagement?from=2027-01-01&to=2027-04-10')->assertOk()->json('drifting.people'));
+        $this->actingAs($b)->getJson('/api/analytics/overview?from=2027-01-01&to=2027-04-10')->assertForbidden();
+    }
+
+    public function test_leaders_write_for_their_own_department(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $this->travelTo('2027-04-10');
+        [$one, $two] = Department::orderBy('id')->limit(2)->get()->all();
+        [$admin, $leader, $member] = [$this->person('admin'), $this->person('leader', ['name' => 'Kiongozi Mmoja', 'department_id' => $one->id, 'position' => 'leader']), $this->person('member', ['department_id' => $one->id])];
+        \App\Models\Task::create(['title' => 'Kusafisha ukumbi', 'department_id' => $one->id, 'done_on' => '2027-02-02']);
+        $key = ['type' => 'quarter', 'year' => 2027, 'number' => 1];
+        $q = '?type=quarter&year=2027&number=1';
+        $this->actingAs($member)->getJson("/api/department-report$q")->assertForbidden();
+        // asking for another department still gives their own
+        $this->actingAs($leader)->getJson("/api/department-report$q&department_id={$two->id}")->assertOk()->assertJsonPath('department.id', $one->id)->assertJsonPath('figures.done', ['Kusafisha ukumbi']);
+        $this->putJson('/api/department-report', $key + ['send' => true, 'texts' => ['plans' => 'x']])->assertJsonValidationErrors('texts.work');
+        $this->putJson('/api/department-report', $key + ['send' => false, 'texts' => ['work' => 'Tulifanya usafi mkubwa']])->assertOk();
+        $this->getJson("/api/department-reports$q")->assertForbidden();
+        $seen = fn () => $this->actingAs($admin)->getJson("/api/kdtc-report$q")->assertOk()->json('figures.department_reports');
+        $this->assertSame([], $seen());   // a draft is not in the report
+        $this->assertSame('draft', $this->getJson("/api/department-reports$q")->assertOk()->json('rows.0.state'));
+        $this->postJson('/api/department-reports/remind', $key)->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $leader->id)->where('page', 'department-report')->count());
+        $this->actingAs($leader)->putJson('/api/department-report', $key + ['send' => true, 'texts' => ['work' => 'Tulifanya usafi mkubwa', 'needs' => 'Fagio']])->assertOk();
+        $this->assertSame([['department_id' => $one->id, 'by' => 'Kiongozi Mmoja', 'work' => 'Tulifanya usafi mkubwa', 'needs' => 'Fagio']], $seen());
+        $zip = new \ZipArchive;
+        $zip->open($this->get("/export/kdtc-report.docx$q&lang=sw")->assertOk()->baseResponse->getFile()->getPathname());
+        $this->assertStringContainsString('Tulifanya usafi mkubwa', $zip->getFromName('word/document.xml'));
+        $this->postJson('/api/department-reports/back', $key + ['department_id' => $one->id, 'note' => 'Ongeza idadi'])->assertOk();
+        $this->assertSame([], $seen());
+        $this->actingAs($leader)->putJson('/api/department-report', $key + ['send' => true, 'texts' => ['work' => 'Mara ya pili']])->assertOk();
+        $this->actingAs($admin)->postJson('/api/kdtc-report/complete', $key)->assertOk();
+        $this->actingAs($leader)->putJson('/api/department-report', $key + ['send' => true, 'texts' => ['work' => 'Nimechelewa']])->assertStatus(409);
+        $this->assertSame('Mara ya pili', $seen()[0]['work']);
+    }
 }

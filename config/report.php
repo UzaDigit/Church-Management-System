@@ -17,7 +17,7 @@ return [
     'activities' => ['sw' => 'Shughuli na programu', 'en' => 'Activities and programmes', 'figures' => ['activities'], 'texts' => ['activities']],
     'partners' => ['sw' => 'Makanisa na taasisi washirika', 'en' => 'Partner churches and organisations', 'figures' => ['partners']],
     'projects' => ['sw' => 'Miradi', 'en' => 'Projects', 'figures' => ['projects'], 'texts' => ['projects']],
-    'departments' => ['sw' => 'Idara', 'en' => 'Departments', 'figures' => ['departments'], 'texts' => ['departments']],
+    'departments' => ['sw' => 'Idara', 'en' => 'Departments', 'figures' => ['departments', 'department_reports'], 'texts' => ['departments']],
     'finance' => ['sw' => 'Fedha, ahadi na mali', 'en' => 'Finances, pledges and property', 'figures' => ['finance', 'pledges', 'assets'], 'money' => true],
     'challenges' => ['sw' => 'Changamoto', 'en' => 'Challenges', 'texts' => ['challenges']],
     'lessons' => ['sw' => 'Tuliyojifunza', 'en' => 'What we learned', 'texts' => ['lessons']],

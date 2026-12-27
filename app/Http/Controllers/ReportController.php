@@ -7,6 +7,7 @@ use App\Models\AuditEntry;
 use App\Models\Budget;
 use App\Models\Department;
 use App\Models\Expense;
+use App\Services\Analytics;
 use App\Services\FinancialStatement;
 use App\Services\ReportBuilder;
 use Carbon\CarbonImmutable;
@@ -17,6 +18,14 @@ class ReportController extends Controller
     public function show(Request $request, ReportBuilder $report)
     {
         return $report->build(...$this->period($request));
+    }
+
+    /** One section of the advanced analytics. Names are for those who look after members. */
+    public function analytics(Request $request, string $section, Analytics $analytics)
+    {
+        [$from, $to] = $this->period($request);
+
+        return $analytics->build($section, $from, $to, $request->user()->isAdmin() || $request->user()->managesCare());
     }
 
     public function csv(Request $request, ReportBuilder $report)
