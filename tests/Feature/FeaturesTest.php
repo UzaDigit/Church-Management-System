@@ -200,6 +200,32 @@ class FeaturesTest extends TestCase
         $this->actingAs($this->person('treasurer'))->getJson('/api/pledges?all=1')->assertJsonCount(1);
     }
 
+    public function test_a_payment_for_a_pledge_waits_for_the_treasurer(): void
+    {
+        [$u, $treasurer] = [$this->person(), $this->person('treasurer')];
+        $fund = Fund::where('is_campaign', true)->first(); $other = Fund::where('id', '!=', $fund->id)->first();
+        $this->actingAs($u)->postJson('/api/pledges', ['fund_id' => $fund->id, 'amount' => 100000, 'due_on' => now()->addMonth()->toDateString()])->assertOk();
+        $id = $this->getJson('/api/pledges')->json('0.id');
+        $pay = ['pledge_id' => $id, 'fund_id' => $other->id, 'amount' => 40000, 'method' => 'M-Pesa', 'reference' => 'PL1', 'paid_on' => now()->toDateString()];
+        $this->actingAs($this->person())->postJson('/api/contributions', $pay)->assertNotFound();
+        $fund->update(['is_open' => false]);   // a promise may be completed after the fund closed
+        $this->actingAs($u)->postJson('/api/contributions', $pay)->assertOk()->assertJsonPath('state.my_contributions.0.fund_id', $fund->id)->assertJsonPath('state.my_contributions.0.pledge_id', $id);
+        $this->getJson('/api/pledges')->assertJsonPath('0.paid', 0)->assertJsonPath('0.waiting', 40000);
+        $row = Contribution::where('reference', 'PL1')->first();
+        $this->postJson("/api/contributions/{$row->id}/confirm")->assertForbidden();
+        $this->actingAs($treasurer)->getJson('/api/state')->assertJsonPath('state.pending_contributions.0.pledge.amount', 100000);
+        $this->postJson("/api/contributions/{$row->id}/confirm")->assertOk();
+        $this->assertStringContainsString('TZS 60,000', \App\Models\Notice::where('user_id', $u->id)->latest('id')->value('text_en'));
+        $this->actingAs($u)->getJson('/api/pledges')->assertJsonPath('0.paid', 40000)->assertJsonPath('0.waiting', 0);
+        $this->postJson('/api/contributions', ['reference' => 'PL2', 'amount' => 60000] + $pay)->assertOk();
+        $this->actingAs($treasurer)->postJson('/api/contributions/'.Contribution::where('reference', 'PL2')->value('id').'/confirm')->assertOk();
+        $this->actingAs($u)->postJson('/api/contributions', ['reference' => 'PL3'] + $pay)->assertStatus(409);
+        // what was paid for the first pledge is not counted again for the next one
+        $fund->update(['is_open' => true]);
+        $this->postJson('/api/pledges', ['fund_id' => $fund->id, 'amount' => 50000, 'due_on' => now()->addMonth()->toDateString()])->assertOk();
+        $this->assertSame(0, \App\Models\Pledge::latest('id')->first()->paid());
+    }
+
     public function test_care_finds_people_who_missed_three_sessions(): void
     {
         $welfare = $this->person('member', ['department_id' => $this->dept('welfare'), 'position' => 'assistant']);

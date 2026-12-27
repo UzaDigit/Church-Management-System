@@ -48,6 +48,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - A contribution counts only after someone other than the giver confirms it. Receipt numbers have no gaps.
 - The same transaction reference cannot be used twice for one payment method.
 - Contributions are voided, never deleted.
+- A payment for a pledge is an ordinary contribution with `pledge_id`, recorded by whoever pledged and confirmed by the treasurer. A pledge counts its own confirmed payments, and confirmed contributions to its fund since its date that name no pledge.
 - Every expense is posted to an open project, which decides the fund. The treasurer may pay from another fund. A fund cannot go below zero.
 - An administrator approves their own expense only while there is no other administrator or treasurer, and the audit list says so.
 - A photo appears with a testimony only if the member chose it, their name is shown and an administrator approved that exact photo. A changed photo waits for approval.

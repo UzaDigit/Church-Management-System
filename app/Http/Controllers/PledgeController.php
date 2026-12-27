@@ -16,7 +16,7 @@ class PledgeController extends Controller
         $all = $request->boolean('all') && $me->seesFinance();
 
         return Pledge::with('user:id,name')->where('cancelled', false)->when(! $all, fn ($q) => $q->where('user_id', $me->id))->orderBy('due_on')->limit(500)->get()
-            ->map(fn (Pledge $p) => $p->only(['id', 'fund_id', 'amount', 'pledged_on', 'due_on']) + ['name' => $p->user->name, 'mine' => $p->user_id === $me->id, 'paid' => $p->paid()]);
+            ->map(fn (Pledge $p) => $p->only(['id', 'fund_id', 'amount', 'pledged_on', 'due_on']) + ['name' => $p->user->name, 'mine' => $p->user_id === $me->id, 'paid' => $p->paid(), 'waiting' => $p->waiting()]);
     }
 
     public function store(Request $request)

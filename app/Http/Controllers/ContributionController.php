@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\Contribution;
 use App\Models\Notice;
+use App\Models\Pledge;
 use App\Models\User;
 use App\Services\CallingGift;
 use App\Services\Receipts;
@@ -33,13 +34,21 @@ class ContributionController extends Controller
     /** A member records money already sent; the treasurer confirms it. */
     public function store(Request $request)
     {
-        $data = $this->validated($request);
+        // For a pledge the fund is the pledge's own, also when the fund has closed since: a promise may still be completed.
+        $pledge = null;
+        if ($request->filled('pledge_id')) {
+            $request->validate(['pledge_id' => 'integer']);
+            $pledge = Pledge::where('user_id', $request->user()->id)->where('cancelled', false)->findOrFail($request->pledge_id);
+            abort_if($pledge->paid() >= $pledge->amount, 409, __('This pledge is already fulfilled.'));
+            $request->merge(['fund_id' => $pledge->fund_id, 'purpose' => null]);
+        }
+        $data = $this->validated($request, $pledge !== null) + ['pledge_id' => $pledge?->id];
         if ($data['method'] !== 'Cash' && blank($data['reference'] ?? null)) {
             $this->refuse('reference', __('Add the transaction reference.'));
         }
         $this->checkCalling($data, $request->user());
         $row = Contribution::create($data + ['user_id' => $request->user()->id, 'status' => 'pending']);
-        $this->tellOffice($row, $request->user()->name, 'to confirm', 'unasubiri kuthibitishwa');
+        $this->tellOffice($row, $request->user()->name, $pledge ? 'for a pledge, to confirm' : 'to confirm', $pledge ? 'ni malipo ya ahadi, unasubiri kuthibitishwa' : 'unasubiri kuthibitishwa');
 
         return $this->done(__('Sent to the treasurer to confirm'));
     }
@@ -71,7 +80,12 @@ class ContributionController extends Controller
             $row->update(['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
             $contribution->setRawAttributes($row->getAttributes(), true);
         });
-        Notice::send($contribution->user_id, 'Contribution of TZS '.number_format($contribution->amount).' confirmed, receipt '.$contribution->receipt_no, 'Mchango wa TZS '.number_format($contribution->amount).' umethibitishwa, risiti '.$contribution->receipt_no, 'my-contributions', 'contribution_answer');
+        [$en, $sw] = ['', ''];
+        if ($pledge = $contribution->pledge) {
+            $left = $pledge->amount - $pledge->paid();
+            [$en, $sw] = $left > 0 ? ['. Left on your pledge: TZS '.number_format($left), '. Imebaki kwenye ahadi yako: TZS '.number_format($left)] : ['. Your pledge is fulfilled, thank you', '. Ahadi yako imekamilika, asante'];
+        }
+        Notice::send($contribution->user_id, 'Contribution of TZS '.number_format($contribution->amount).' confirmed, receipt '.$contribution->receipt_no.$en, 'Mchango wa TZS '.number_format($contribution->amount).' umethibitishwa, risiti '.$contribution->receipt_no.$sw, 'my-contributions', 'contribution_answer');
         $this->tellCalling($contribution);
         AuditEntry::record('Confirmed contribution', $contribution->receipt_no.', TZS '.number_format($contribution->amount));
 
@@ -147,10 +161,10 @@ class ContributionController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $closed = false): array
     {
         $data = $request->validate([
-            'fund_id' => ['required', Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
+            'fund_id' => ['required', $closed ? Rule::exists('funds', 'id') : Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
             'method' => ['required', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
             'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today', 'purpose' => ['nullable', Rule::in([CallingGift::PURPOSE])],
         ]);

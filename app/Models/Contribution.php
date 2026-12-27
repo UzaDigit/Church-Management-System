@@ -18,5 +18,7 @@ class Contribution extends Model
 
     public function fund() { return $this->belongsTo(Fund::class); }
 
+    public function pledge() { return $this->belongsTo(Pledge::class); }
+
     public function payer(): string { return $this->user?->name ?? (string) $this->payer_name; }
 }

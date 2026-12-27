@@ -95,7 +95,7 @@ class StateBuilder
             $state['projects'] = $this->projects();
         }
         if ($user->seesFinance()) {
-            $state['pending_contributions'] = Contribution::with('user')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
+            $state['pending_contributions'] = Contribution::with('user', 'pledge')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
             $state['reports'] = $this->reports();
         }
         if ($user->handlesFinance()) {
@@ -160,8 +160,8 @@ class StateBuilder
 
     public function contribution(Contribution $c, User $viewer): array
     {
-        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no', 'purpose'])
-            + ['payer' => $c->payer(), 'mine' => $c->user_id === $viewer->id];
+        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no', 'purpose', 'pledge_id'])
+            + ($c->pledge_id && $c->status === 'pending' && $c->pledge ? ['pledge' => ['amount' => $c->pledge->amount, 'paid' => $c->pledge->paid()]] : []) + ['payer' => $c->payer(), 'mine' => $c->user_id === $viewer->id];
     }
 
     private function activityBase(Activity $a): array

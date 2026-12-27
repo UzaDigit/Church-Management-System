@@ -1,0 +1,18 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('contributions', fn (Blueprint $table) => $table->foreignId('pledge_id')->nullable()->constrained()->nullOnDelete());   // the pledge this payment was recorded against
+    }
+
+    public function down(): void
+    {
+        Schema::table('contributions', fn (Blueprint $table) => $table->dropConstrainedForeignId('pledge_id'));
+    }
+};
