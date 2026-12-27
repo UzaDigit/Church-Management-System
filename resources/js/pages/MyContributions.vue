@@ -22,7 +22,7 @@ const campaign = computed(() => store.state.funds.find((f) => f.is_campaign));
         </div>
         <Pledges />
         <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('History', 'Historia') }}</h2>
-            <div v-for="c in rows" :key="c.id" class="list-row"><div><b>{{ tr(fund(c.fund_id)) }}</b><div class="small text-secondary">{{ date(c.paid_on) }} · {{ c.method }} {{ c.reference }}</div></div><b class="num">{{ money(c.amount) }}</b><button v-if="c.status === 'confirmed'" class="btn btn-sm btn-outline-primary" @click="receipt = c">{{ t('Receipt', 'Risiti') }}</button><StatusBadge v-else :status="c.status" /></div>
+            <div v-for="c in rows" :key="c.id" class="list-row"><div><b>{{ tr(fund(c.fund_id)) }}</b><span v-if="c.purpose === 'calling'" class="badge b-wait ms-1">{{ t('Calling', 'Kufungua wito') }}</span><div class="small text-secondary">{{ date(c.paid_on) }} · {{ c.method }} {{ c.reference }}</div></div><b class="num">{{ money(c.amount) }}</b><button v-if="c.status === 'confirmed'" class="btn btn-sm btn-outline-primary" @click="receipt = c">{{ t('Receipt', 'Risiti') }}</button><StatusBadge v-else :status="c.status" /></div>
             <p v-if="!rows.length" class="text-secondary mb-0">{{ t('You have not contributed yet.', 'Bado hujachangia.') }}</p></div></div>
         <ContributionForm v-if="giving" @close="giving = false" /><Receipt v-if="receipt" :row="receipt" @close="receipt = null" />
     </div>

@@ -78,8 +78,12 @@ class StateBuilder
             $state['pending_contributions'] = Contribution::with('user')->where('status', 'pending')->orderBy('id')->get()->map(fn ($c) => $this->contribution($c, $user));
             $state['reports'] = $this->reports();
         }
+        if ($user->handlesFinance()) {
+            $state['calling_amount'] = app(CallingGift::class)->amount();
+        }
         if ($user->isAdmin()) {
             $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u));
+            $state['calling_gift'] = app(CallingGift::class)->setting();
             $state['weekly'] = WeeklySession::orderBy('weekday')->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en']);
             $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
                 ->map(fn ($a) => ['id' => $a->id, 'action' => __($a->action), 'subject' => $a->subject, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')]);
@@ -130,7 +134,7 @@ class StateBuilder
 
     public function contribution(Contribution $c, User $viewer): array
     {
-        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no'])
+        return $c->only(['id', 'fund_id', 'amount', 'method', 'reference', 'paid_on', 'status', 'receipt_no', 'purpose'])
             + ['payer' => $c->payer(), 'mine' => $c->user_id === $viewer->id];
     }
 

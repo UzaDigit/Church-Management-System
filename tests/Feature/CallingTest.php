@@ -65,4 +65,61 @@ class CallingTest extends TestCase
         $this->actingAs($asha)->deleteJson('/api/calling/'.CallingAssessment::latest('id')->value('id'))->assertOk();
         $this->assertSame(1, CallingAssessment::count());
     }
+
+    public function test_one_gift_opens_the_result_for_good(): void
+    {
+        $this->seed(CoreSeeder::class);
+        [$admin, $treasurer, $asha, $early] = [$this->person('admin'), $this->person('treasurer'), $this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Early'])];
+        $form = ['answers' => $this->answers(['shepherd' => 5]), 'heart' => ['youth'], 'abilities' => [], 'experiences' => ['crisis']];
+        $this->actingAs($early)->postJson('/api/calling', $form)->assertOk();
+
+        $this->putJson('/api/settings/calling', ['amount' => 5000, 'fund_id' => 1, 'how' => 'x'])->assertForbidden();
+        $this->actingAs($admin)->putJson('/api/settings/calling', ['amount' => 5000])->assertJsonValidationErrors(['fund_id', 'how']);
+        $this->putJson('/api/settings/calling', ['amount' => 5000, 'fund_id' => 1, 'how' => 'M-Pesa 0700, KDTC'])->assertOk();
+
+        // finished before the gift was set: stays open
+        $this->actingAs($early)->getJson('/api/calling')->assertJsonPath('mine.0.secondary', 'apostolic');
+
+        $this->actingAs($asha)->postJson('/api/calling', $form)->assertOk();
+        $locked = $this->getJson('/api/calling')->assertJsonPath('mine.0.locked', true)->assertJsonPath('mine.0.primary', 'shepherd')->assertJsonMissingPath('mine.0.scores')->assertJsonMissingPath('mine.0.secondary')
+            ->assertJsonPath('gift.amount', 5000)->assertJsonMissingPath('categories.leadership.focus')->assertJsonPath('sample.result.primary', 'teaching');
+        $id = $locked->json('mine.0.id');
+        $this->get("/export/calling/$id.docx")->assertForbidden();
+        $this->get('/export/calling-sample.docx')->assertOk();
+
+        $pay = ['purpose' => 'calling', 'fund_id' => 2, 'amount' => 5000, 'method' => 'M-Pesa', 'reference' => 'ABC1', 'paid_on' => now()->toDateString()];
+        $this->postJson('/api/contributions', ['amount' => 4999] + $pay)->assertJsonValidationErrors('amount');
+        $this->postJson('/api/contributions', $pay)->assertOk();
+        $this->postJson('/api/contributions', ['reference' => 'ABC2'] + $pay)->assertJsonValidationErrors('purpose');
+        $this->getJson('/api/calling')->assertJsonPath('mine.0.locked', true)->assertJsonPath('gift.pending', true);
+        $gift = \App\Models\Contribution::first();
+        $this->assertSame(1, $gift->fund_id);
+        $this->actingAs($admin)->getJson('/api/calling/members')->assertJsonPath('members.0.locked', true);
+        $this->actingAs($treasurer)->postJson("/api/contributions/{$gift->id}/confirm")->assertOk();
+
+        $this->actingAs($asha)->getJson('/api/calling')->assertJsonPath('mine.0.locked', false)->assertJsonPath('mine.0.scores.0.percent', 100);
+        $this->postJson('/api/calling', $form)->assertOk();
+        $this->getJson('/api/calling')->assertJsonPath('mine.0.locked', false);   // once is enough
+        $path = $this->get("/export/calling/$id.docx?lang=en")->assertOk()->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $this->assertNotFalse(simplexml_load_string($zip->getFromName('word/document.xml')));
+        $this->assertStringContainsString('Shepherd / Mercy', $zip->getFromName('word/document.xml'));
+        $this->assertNotFalse(simplexml_load_string($zip->getFromName('word/numbering.xml')));
+        $this->actingAs($early)->get("/export/calling/$id.docx")->assertNotFound();
+        $this->get('/export/giftings.docx')->assertForbidden();
+        $this->actingAs($admin)->get('/export/giftings.docx')->assertOk();
+        $this->get('/export/giftings.docx?sample=1')->assertOk();
+        $this->getJson('/api/calling/members?sample=1')->assertJsonCount(12, 'members');
+
+        // an administrator can open it without a gift; the treasurer can record cash
+        $juma = $this->person('member', ['name' => 'Juma']);
+        $this->actingAs($juma)->postJson('/api/calling', $form)->assertOk();
+        $this->postJson("/api/calling/open/{$juma->id}")->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/calling/open/{$juma->id}")->assertOk();
+        $this->actingAs($juma->fresh())->getJson('/api/calling')->assertJsonPath('mine.0.locked', false);
+        $neema = $this->person('member', ['name' => 'Neema']);
+        $this->actingAs($treasurer)->postJson('/api/contributions/record', ['reference' => null, 'method' => 'Cash', 'user_id' => $neema->id] + $pay)->assertOk();
+        $this->actingAs($neema)->getJson('/api/calling')->assertJsonPath('gift.open', true);
+    }
 }

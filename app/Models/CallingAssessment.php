@@ -13,7 +13,7 @@ class CallingAssessment extends Model
 
     protected function casts(): array
     {
-        return ['raw_answers' => 'array', 'category_scores' => 'array', 'heart_tags' => 'array', 'ability_tags' => 'array', 'experience_tags' => 'array', 'completed_at' => 'datetime'];
+        return ['raw_answers' => 'array', 'category_scores' => 'array', 'heart_tags' => 'array', 'ability_tags' => 'array', 'experience_tags' => 'array', 'completed_at' => 'datetime', 'is_open' => 'boolean'];
     }
 
     public function user() { return $this->belongsTo(User::class); }

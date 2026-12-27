@@ -148,6 +148,8 @@ Route::prefix('api')->group(function () {
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::post('projects', [SetupController::class, 'saveProject']);
             Route::put('projects/{project}', [SetupController::class, 'saveProject']);
+            Route::put('settings/calling', [SetupController::class, 'callingGift']);
+            Route::post('calling/open/{member}', [CallingController::class, 'open']);
             Route::post('centres', [SetupController::class, 'saveCentre']);
             Route::put('centres/{centre}', [SetupController::class, 'saveCentre']);
             Route::put('weekly/{session}', [SetupController::class, 'weekly']);
@@ -156,6 +158,9 @@ Route::prefix('api')->group(function () {
 });
 
 Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
+    Route::get('calling-sample.docx', [CallingController::class, 'word']);
+    Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
+    Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:admin');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-finance');

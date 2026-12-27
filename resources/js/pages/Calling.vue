@@ -1,12 +1,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { act, ask, me, useForm, usePage } from '../store';
-import { date, t } from '../i18n';
+import { date, locale, money, t } from '../i18n';
 import { lang } from '../growth';
 import { printAs } from '../period';
 import CallingResult from '../components/CallingResult.vue';
+import CallingGift from '../components/CallingGift.vue';
 const SIZE = 4;
-const page = usePage('calling', { categories: {}, questions: [], tags: {}, limits: {}, mine: [] });
+const page = usePage('calling', { categories: {}, questions: [], tags: {}, limits: {}, mine: [], gift: {}, sample: null });
+const example = ref(false); const listing = ref(false);
 const step = ref(null);   // null: intro or result; 0 and up: question screens, the last one is the tags
 const seen = ref(null); const top = ref(null);
 const form = useForm({ answers: {}, heart: [], abilities: [], experiences: [] });
@@ -34,18 +36,32 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
 </script>
 
 <template>
-    <div class="d-grid gap-4">
+    <div class="d-grid gap-4 calling">
         <h1 ref="top" tabindex="-1" class="mb-0 plain">{{ t('Discover your calling', 'Gundua wito wako') }}</h1>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
-        <template v-if="page.ready && step === null">
+        <template v-if="page.ready && example">
+            <div class="sample"><b>{{ t('Example', 'Mfano') }}: {{ page.data.sample.name }}.</b> {{ t('Not a real person. This member answered every statement; below is exactly what you will receive.', 'Si mtu halisi. Mwanachama huyu amejibu sentensi zote; hapa chini ni kile utakachopata.') }}</div>
+            <div class="d-flex flex-wrap gap-2 d-print-none"><button class="btn btn-primary" @click="example = false; up()">{{ t('Back', 'Rudi') }}</button><button class="btn btn-outline-primary" @click="printAs('KDTC mfano wa wito')">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/calling-sample.docx?lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a></div>
+            <div class="card d-print-none"><div class="card-body"><div class="d-flex justify-content-between align-items-center gap-2"><h2 class="card-title mb-0">{{ t('The 21 answers', 'Majibu 21') }}</h2><button class="btn btn-sm btn-outline-primary" :aria-expanded="listing" @click="listing = !listing">{{ listing ? t('Hide', 'Ficha') : t('Show', 'Onyesha') }}</button></div>
+                <template v-if="listing"><div v-for="q in page.data.questions" :key="q.id" class="list-row"><div>{{ lang(q.text) }}</div><span class="badge b-plain">{{ page.data.sample.answers[q.id] }} · {{ scale[page.data.sample.answers[q.id] - 1] }}</span></div></template></div></div>
+            <CallingResult :result="page.data.sample.result" :categories="page.data.categories" :tags="page.data.tags" />
+        </template>
+
+        <template v-else-if="page.ready && step === null">
             <div v-if="!result" class="card"><div class="card-body d-grid gap-3">
                 <p class="fs-5 mb-0">{{ t('Twenty-one short statements help you see where to focus your service, what to watch for, and how to confirm it with others.', 'Sentensi 21 fupi zitakusaidia kuona wapi uweke nguvu kwenye huduma, mambo ya kuangalia, na namna ya kuthibitisha pamoja na wengine.') }}</p>
                 <ul class="mb-0"><li>{{ t('It takes about five minutes.', 'Inachukua kama dakika tano.') }}</li><li>{{ t('Answer as you are, not as you wish to be.', 'Jibu kama ulivyo, si kama unavyotamani kuwa.') }}</li><li><b>{{ t('Calling is confirmed in community, with prayer and Scripture. This is a starting point, not the final word.', 'Wito huthibitishwa kwenye ushirika, kwa maombi na Maandiko. Huu ni mwanzo, si uamuzi wa mwisho.') }}</b></li></ul>
                 <p class="small text-secondary mb-0">{{ t('Who sees it: the KDTC administrators see your result, so they can place you where you can serve well. Your department leader sees it too, but not your experiences. Nobody else sees your single answers.', 'Nani anaona: wasimamizi wa KDTC wanaona matokeo yako, ili wakupangie mahali unapoweza kuhudumu vizuri. Kiongozi wa idara yako pia anayaona, isipokuwa uliyopitia. Hakuna mwingine anayeona jibu la sentensi moja moja.') }}</p>
-                <button class="btn btn-primary justify-self-start" @click="start">{{ t('Begin', 'Anza') }}</button></div></div>
+                <p v-if="!page.data.gift.open" class="mb-0">{{ t(`Answering is free. The full result opens with a one-time gift of ${money(page.data.gift.amount)} that supports KDTC’s ministry.`, `Kujibu ni bure. Matokeo yote yanafunguka kwa sadaka ya mara moja ya ${money(page.data.gift.amount)} inayosaidia huduma ya KDTC.`) }}</p>
+                <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="start">{{ t('Begin', 'Anza') }}</button><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('See an example result', 'Ona mfano wa matokeo') }}</button></div></div></div>
+            <template v-else-if="result.locked">
+                <section class="teaser"><p class="mb-1">{{ t('You have finished. Your first area is', 'Umemaliza. Eneo lako la kwanza ni') }}</p><h2 class="h1 mb-2">{{ lang(page.data.categories[result.primary].title) }}</h2><p class="mb-0">{{ lang(page.data.categories[result.primary].instinct) }}. {{ lang(page.data.categories[result.primary].verse) }}</p></section>
+                <CallingGift :key="page.data.gift.amount" :gift="page.data.gift" @sent="page.reload(); up()" />
+                <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('See an example result', 'Ona mfano wa matokeo') }}</button><button class="btn btn-outline-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
+            </template>
             <template v-else>
-                <div class="d-flex flex-wrap align-items-center gap-2 d-print-none"><button class="btn btn-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-primary" @click="printAs(`KDTC ${t('calling', 'wito')} ${me.name}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 d-print-none"><button class="btn btn-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-primary" @click="printAs(`KDTC ${t('calling', 'wito')} ${me.name}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/calling/${result.id}.docx?lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('Example', 'Mfano') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
                 <div v-if="page.data.mine.length > 1" class="d-print-none"><label class="form-label" for="which">{{ t('Result of', 'Matokeo ya') }}</label><select id="which" class="form-select" :value="result.id" @change="seen = +$event.target.value"><option v-for="r in page.data.mine" :key="r.id" :value="r.id">{{ date(r.date) }}: {{ lang(page.data.categories[r.primary].title) }}</option></select></div>
                 <p class="text-secondary mb-0">{{ me.name }} · {{ date(result.date) }} · {{ t('saved', 'imehifadhiwa') }}</p>
                 <CallingResult :result="result" :categories="page.data.categories" :tags="page.data.tags" />
@@ -64,6 +80,8 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
 </template>
 
 <style scoped>
+.sample { background: var(--k-gold); color: var(--k-deep); border-radius: .5rem; padding: .85rem 1rem; } .teaser { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.5rem 1.25rem; }
 .plain:focus { outline: 0; } .chip { min-height: 44px; }
 .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .scale .btn { flex-direction: column; justify-content: flex-start; padding: .4rem .1rem; line-height: 1.1; min-height: 68px; } .scale b { font-size: 1.2rem; } .scale span { font-size: .78rem; font-weight: 500; }
+@media print { .calling { display: block !important; } .calling > * { margin-bottom: .7rem; } .sample { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>

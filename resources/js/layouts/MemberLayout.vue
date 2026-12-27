@@ -70,5 +70,5 @@ i { font-style: normal; background: var(--k-gold); color: var(--k-deep); border-
 .bar { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; background: var(--k-teal); color: var(--k-cream); font-size: 1.15rem; }
 .tabs { position: fixed; inset: auto 0 0; z-index: 1030; display: flex; background: #fffdf7; border-top: 1px solid var(--bs-border-color); } .tabs a { flex: 1; min-width: 0; min-height: 58px; display: flex; gap: 4px; align-items: center; justify-content: center; border-top: 4px solid transparent; color: #4B656C; font-size: .9rem; font-weight: 700; text-decoration: none; text-align: center; } .tabs .on { color: var(--k-deep); border-color: var(--k-gold); }
 @media (min-width: 992px) { .shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); } .side, .side.open { display: flex; position: sticky; top: 0; inset: auto; height: 100vh; overflow: auto; } }
-@media print { .side, .bar, .tabs { display: none !important; } }
+@media print { .side, .bar, .tabs { display: none !important; } .shell { display: block; min-height: 0; } main { padding: 0 !important; } }
 </style>

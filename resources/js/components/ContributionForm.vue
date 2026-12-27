@@ -1,12 +1,14 @@
 <script setup>
+import { computed } from 'vue';
 import { store, useForm } from '../store';
 import { t, today, tr } from '../i18n';
 // record = the treasurer enters money received directly
 const props = defineProps({ record: Boolean });
 const emit = defineEmits(['close']);
 const open = store.state.funds.filter((f) => f.is_open);
-const form = useForm({ fund_id: open[0]?.id, amount: '', method: props.record ? 'Cash' : 'M-Pesa', reference: '', paid_on: today(), user_id: null, payer_name: '' });
-const send = async () => { if (await form.send('POST', props.record ? 'contributions/record' : 'contributions')) emit('close'); };
+const form = useForm({ fund_id: open[0]?.id, amount: '', method: props.record ? 'Cash' : 'M-Pesa', reference: '', paid_on: today(), user_id: null, payer_name: '', purpose: null });
+const calling = computed({ get: () => form.data.purpose === 'calling', set: (v) => { form.data.purpose = v ? 'calling' : null; if (v && !(form.data.amount >= store.state.calling_amount)) form.data.amount = store.state.calling_amount; } });
+const send = async () => { if (!form.data.user_id) form.data.purpose = null; if (await form.send('POST', props.record ? 'contributions/record' : 'contributions')) emit('close'); };
 </script>
 
 <template>
@@ -15,9 +17,10 @@ const send = async () => { if (await form.send('POST', props.record ? 'contribut
             <template v-if="record">
                 <FormField name="user_id" :form="form" :label="t('From', 'Kutoka kwa')" :empty="t('Guest or general offering', 'Mgeni au sadaka ya ibada')" :options="store.state.people.map((p) => ({ value: p.id, label: p.name }))" />
                 <FormField v-if="!form.data.user_id" name="payer_name" :form="form" :label="t('Guest name or note', 'Jina la mgeni au maelezo')" required maxlength="120" />
+                <div v-if="form.data.user_id && store.state.calling_amount" class="form-check"><input id="for-calling" v-model="calling" type="checkbox" class="form-check-input"><label for="for-calling" class="form-check-label">{{ t('This is the one-time gift that opens the calling result', 'Hii ni sadaka ya mara moja ya kufungua matokeo ya wito') }}</label><div v-if="form.errors.purpose" class="text-danger small">{{ form.errors.purpose }}</div></div>
             </template>
             <p v-else class="text-secondary mb-0">{{ t('Pay first, then record it here. The treasurer confirms it and your receipt appears.', 'Lipa kwanza, kisha rekodi hapa. Mhazini atathibitisha na risiti yako itaonekana.') }}</p>
-            <FormField name="fund_id" :form="form" :label="t('For', 'Kwa ajili ya')" :options="open.map((f) => ({ value: f.id, label: tr(f) }))" required />
+            <FormField v-if="!form.data.purpose" name="fund_id" :form="form" :label="t('For', 'Kwa ajili ya')" :options="open.map((f) => ({ value: f.id, label: tr(f) }))" required />
             <div class="row g-3">
                 <div class="col-sm-6"><FormField name="amount" :form="form" type="number" inputmode="numeric" min="100" step="1" :label="t('Amount (TZS)', 'Kiasi (TZS)')" required /></div>
                 <div class="col-sm-6"><FormField name="paid_on" :form="form" type="date" :max="today()" :label="t('Date paid', 'Tarehe ya malipo')" required /></div>

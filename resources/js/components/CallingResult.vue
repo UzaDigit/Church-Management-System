@@ -16,7 +16,7 @@ const groups = computed(() => [['heart', t('Heart', 'Moyo na mzigo')], ['abiliti
 </script>
 
 <template>
-    <div class="d-grid gap-4">
+    <div class="d-grid gap-4 result">
         <section class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('All seven areas', 'Maeneo yote saba') }}</h2>
             <div v-for="s in result.scores" :key="s.key" class="mb-3"><div class="d-flex justify-content-between gap-2"><span :class="{ 'fw-bold': top.includes(s.key) }">{{ lang(c(s.key).title) }} <span v-if="s.key === top[0]" class="badge b-ok">{{ t('First', 'Ya kwanza') }}</span><span v-else-if="s.key === top[1]" class="badge b-wait">{{ t('Second', 'Ya pili') }}</span></span><b class="num">{{ s.percent }}%</b></div><div class="track"><i :style="{ width: s.percent + '%', background: top.includes(s.key) ? IN : '#8fb5af' }"></i></div></div>
             <p v-if="tied.length" class="small mb-0">{{ t('Equal scores: ', 'Alama sawa: ') }}{{ tied.map((s) => lang(c(s.key).title)).join(', ') }}. {{ t('Read them all and ask someone who knows you well which fits best.', 'Soma yote, kisha muulize anayekufahamu vizuri lipi linakufaa zaidi.') }}</p></div></section>
@@ -38,5 +38,5 @@ const groups = computed(() => [['heart', t('Heart', 'Moyo na mzigo')], ['abiliti
 <style scoped>
 .track { height: 12px; border-radius: 0 4px 4px 0; background: #ecebdd; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } ul { padding-left: 1.2rem; }
 .watch { background: #fbeac4; border-radius: .5rem; padding: .85rem 1rem; } .days { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.25rem; }
-@media print { .track i, .track, .watch, .days { print-color-adjust: exact; -webkit-print-color-adjust: exact; } section { break-inside: avoid; } .d-grid.gap-4 { gap: .7rem !important; } .card-body { padding: .7rem 1rem; } .days { padding: .8rem 1rem; } .mb-3 { margin-bottom: .5rem !important; } li, p { line-height: 1.35; } p { margin-bottom: .4rem; } }
+@media print { .result, .card, .row { display: block !important; } .result > * { margin-bottom: .7rem; } .row > div { break-inside: avoid; margin-bottom: .7rem; } .h-100 { height: auto !important; } .track i, .track, .watch, .days { print-color-adjust: exact; -webkit-print-color-adjust: exact; } section { break-inside: avoid; } .d-grid.gap-4 { gap: .7rem !important; } .card-body { padding: .7rem 1rem; } .days { padding: .8rem 1rem; } .mb-3 { margin-bottom: .5rem !important; } li, p { line-height: 1.35; } p { margin-bottom: .4rem; } }
 </style>

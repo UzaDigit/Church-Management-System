@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\Contribution;
 use App\Models\Notice;
+use App\Models\User;
+use App\Services\CallingGift;
 use App\Services\Receipts;
 use App\Services\StateBuilder;
 use Illuminate\Http\Request;
@@ -35,6 +37,7 @@ class ContributionController extends Controller
         if ($data['method'] !== 'Cash' && blank($data['reference'] ?? null)) {
             $this->refuse('reference', __('Add the transaction reference.'));
         }
+        $this->checkCalling($data, $request->user());
         Contribution::create($data + ['user_id' => $request->user()->id, 'status' => 'pending']);
 
         return $this->done(__('Sent to the treasurer to confirm'));
@@ -47,7 +50,9 @@ class ContributionController extends Controller
         if (($data['user_id'] ?? null) == $request->user()->id) {
             $this->refuse('user_id', __('Someone else must confirm your own contribution.'));
         }
+        $this->checkCalling($data, User::find($data['user_id'] ?? 0));
         $row = DB::transaction(fn () => Contribution::create($data + ['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]));
+        $this->tellCalling($row);
         AuditEntry::record('Recorded contribution', $row->receipt_no.', TZS '.number_format($row->amount));
 
         return $this->done(__('Saved, receipt :no', ['no' => $row->receipt_no]));
@@ -63,6 +68,7 @@ class ContributionController extends Controller
             $contribution->setRawAttributes($row->getAttributes(), true);
         });
         Notice::send($contribution->user_id, 'Contribution confirmed, receipt '.$contribution->receipt_no, 'Mchango umethibitishwa, risiti '.$contribution->receipt_no, 'my-contributions');
+        $this->tellCalling($contribution);
         AuditEntry::record('Confirmed contribution', $contribution->receipt_no.', TZS '.number_format($contribution->amount));
 
         return $this->done(__('Confirmed, receipt :no', ['no' => $contribution->receipt_no]));
@@ -93,12 +99,38 @@ class ContributionController extends Controller
         return $this->done(__('Voided'));
     }
 
+    /** The one-time gift that opens the calling result: full amount, the chosen fund, and never twice. */
+    private function checkCalling(array &$data, ?User $giver): void
+    {
+        if (($data['purpose'] ?? null) !== CallingGift::PURPOSE) {
+            return;
+        }
+        $gift = app(CallingGift::class);
+        if (! $giver) {
+            $this->refuse('user_id', __('Choose the member this gift is from.'));
+        }
+        if ($gift->opened($giver) || $gift->given($giver, 'pending')) {
+            $this->refuse('purpose', __('This gift was already given. It is needed only once.'));
+        }
+        if ($data['amount'] < $gift->amount()) {
+            $this->refuse('amount', __('The gift is TZS :amount.', ['amount' => number_format($gift->amount())]));
+        }
+        $data['fund_id'] = $gift->setting()['fund_id'];
+    }
+
+    private function tellCalling(Contribution $c): void
+    {
+        if ($c->purpose === CallingGift::PURPOSE) {
+            Notice::send($c->user_id, 'Thank you for your gift. Your calling result is open.', 'Asante kwa sadaka yako. Matokeo ya wito wako yamefunguliwa.', 'calling');
+        }
+    }
+
     private function validated(Request $request): array
     {
         $data = $request->validate([
             'fund_id' => ['required', Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
             'method' => ['required', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
-            'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today', 'purpose' => ['nullable', Rule::in([CallingGift::PURPOSE])],
         ]);
         $data['reference'] = filled($data['reference'] ?? null) ? mb_strtoupper(trim($data['reference'])) : null;
         if ($data['reference'] && Contribution::where('method', $data['method'])->where('reference', $data['reference'])->whereIn('status', ['pending', 'confirmed'])->exists()) {

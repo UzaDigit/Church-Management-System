@@ -62,6 +62,16 @@ class DocxWriter
         return $this;
     }
 
+    /** @param array<int, string> $items */
+    public function bullets(array $items): self
+    {
+        foreach ($items as $item) {
+            $this->body .= '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:before="0" w:after="60"/></w:pPr>'.$this->run($item).'</w:p>';
+        }
+
+        return $this;
+    }
+
     /** A bold label followed by text. */
     public function labelled(string $label, string $text): self
     {
@@ -156,10 +166,11 @@ class DocxWriter
         $rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+        $zip->addFromString('[Content_Types].xml', $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
         $zip->addFromString('_rels/.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
         $zip->addFromString('docProps/core.xml', $xml.'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'.self::escape($this->title).'</dc:title><dc:creator>KDTC</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'.gmdate('Y-m-d\TH:i:s\Z').'</dcterms:created></cp:coreProperties>');
-        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/></Relationships>');
+        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/><Relationship Id="rId4" Type="'.$rel.'/numbering" Target="numbering.xml"/></Relationships>');
+        $zip->addFromString('word/numbering.xml', $xml."<w:numbering $ns>".'<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="400" w:hanging="260"/></w:pPr><w:rPr><w:color w:val="'.self::GREEN.'"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>');
         $zip->addFromString('word/styles.xml', $xml.$this->styles($ns));
         $page = fn (string $code) => '<w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:instrText xml:space="preserve"> '.$code.' </w:instrText></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';
         $zip->addFromString('word/footer1.xml', $xml."<w:ftr $ns>".'<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="6" w:color="'.self::GOLD.'"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="'.self::WIDTH.'"/></w:tabs><w:spacing w:before="0" w:after="0"/></w:pPr>'.$this->run($this->footer, ['color' => '4B656C', 'size' => 18]).'<w:r><w:tab/></w:r>'.$page('PAGE').'</w:p></w:ftr>');

@@ -8,6 +8,7 @@ use App\Models\Notice;
 use App\Models\Department;
 use App\Models\Fund;
 use App\Models\Project;
+use App\Models\Setting;
 use App\Models\WeeklySession;
 use App\Services\WeeklySchedule;
 use Illuminate\Http\Request;
@@ -46,6 +47,16 @@ class SetupController extends Controller
     public function weekly(Request $request, WeeklySession $session, WeeklySchedule $schedule)
     {
         $schedule->changeTime($session, $request->validate(['start_time' => 'required|date_format:H:i'])['start_time']);
+
+        return $this->done(__('Saved'));
+    }
+
+    /** The one-time gift that opens the calling result. Zero opens it to everyone. */
+    public function callingGift(Request $request)
+    {
+        $data = $request->validate(['amount' => 'required|integer|min:0|max:10000000', 'fund_id' => ['nullable', 'required_unless:amount,0', Rule::exists('funds', 'id')->where('is_open', true)], 'how' => 'nullable|required_unless:amount,0|string|max:500']);
+        Setting::updateOrCreate(['key' => 'calling'], ['value' => ['amount' => (int) $data['amount'], 'fund_id' => isset($data['fund_id']) ? (int) $data['fund_id'] : null, 'how' => $data['how'] ?? '']]);
+        AuditEntry::record('Set the calling gift', 'TZS '.number_format($data['amount']));
 
         return $this->done(__('Saved'));
     }
