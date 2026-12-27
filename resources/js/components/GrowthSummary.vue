@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { t } from '../i18n';
+import HowScored from './HowScored.vue';
 import { lang, LEVELS, level, overall, ranked } from '../growth';
 /** The member's own summary: what is strong, where to grow and what to do. */
 const props = defineProps({ check: Object, before: Object, areas: Array, advice: Object });
@@ -28,6 +29,7 @@ const opening = computed(() => ({
                 <ul class="mb-1 mt-1"><li v-for="x in lang(advice[r.key][level(r.value)])" :key="x">{{ x }}</li></ul><div class="small"><b>{{ t('Read:', 'Soma:') }}</b> {{ lang(advice[r.key].verse) }} · <RouterLink :to="{ name: advice[r.key].page }">{{ pages[advice[r.key].page]() }}</RouterLink></div></div></template>
         <div v-if="strong.length" class="step"><b>{{ t('Use your strength: ', 'Tumia uimara wako: ') }}{{ strong[0].name }}</b><ul class="mb-0 mt-1"><li v-for="x in lang(advice[strong[0].key].strong)" :key="x">{{ x }}</li></ul></div>
         <p v-if="check.next_step" class="words mb-0"><b>{{ t('My next step:', 'Hatua yangu inayofuata:') }}</b> {{ check.next_step }}</p>
+        <HowScored kind="growth" :areas="check.areas" />
         <p class="small text-secondary mb-0">{{ t('This comes from your own answers. It does not measure your worth before God or your salvation.', 'Hii inatokana na majibu yako mwenyewe. Haipimi thamani yako mbele za Mungu wala wokovu wako.') }}</p>
     </div>
 </template>

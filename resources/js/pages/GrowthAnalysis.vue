@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { act, department, store, useForm, usePage } from '../store';
+import HowScored from '../components/HowScored.vue';
 import { STEPS } from '../labels';
 import { date, t, tr } from '../i18n';
 import { lang, LEVEL_COLORS, LEVELS, level, ranked } from '../growth';
@@ -27,6 +28,7 @@ const remind = async () => { if (await act('POST', 'growth/remind')) page.reload
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="page.ready">
             <div class="kpis"><div><b>{{ d.people.length }} / {{ d.members }}</b><span>{{ t('Members who shared results', 'Walioshirikisha matokeo') }}</span></div><div><b>{{ d.overall ?? '–' }}</b><span>{{ t('Average, out of 5', 'Wastani, kati ya 5') }}</span></div><div><b>{{ waiting.length }}</b><span>{{ t('Need attention', 'Wanahitaji msaada') }}</span></div><div><b>{{ d.missing.length }}</b><span>{{ t('Have not answered', 'Hawajajitathmini') }}</span></div></div>
+            <HowScored kind="growth" office />
             <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in tabs" :key="k" class="btn" :class="tab === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="tab === k" @click="tab = k">{{ l }}</button></div>
             <div v-if="!d.people.length" class="card"><div class="card-body">{{ t('No member has shared results yet. Each member chooses this when taking the self-check. Checks taken before this change stay private until the member allows it on the Spiritual growth page.', 'Bado hakuna mwanachama aliyeshirikisha matokeo. Kila mwanachama anachagua hili anapojitathmini. Tathmini za kabla ya mabadiliko haya zinabaki faragha hadi mwanachama aruhusu kwenye ukurasa wa Ukuaji wa kiroho.') }}</div></div>
 

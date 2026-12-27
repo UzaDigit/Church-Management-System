@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { date, t } from '../i18n';
 import { IN } from '../charts';
+import HowScored from './HowScored.vue';
 import { lang } from '../growth';
 /** One finished calling discovery: ranking, two focus cards, what to watch for, SHAPE tags and the 30 days. */
 const props = defineProps({ result: Object, categories: Object, tags: Object, leader: Boolean });
@@ -19,7 +20,7 @@ const groups = computed(() => [['heart', t('Heart', 'Moyo na mzigo')], ['abiliti
     <div class="d-grid gap-4 result">
         <section class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('All seven areas', 'Maeneo yote saba') }}</h2>
             <div v-for="s in result.scores" :key="s.key" class="mb-3"><div class="d-flex justify-content-between gap-2"><span :class="{ 'fw-bold': top.includes(s.key) }">{{ lang(c(s.key).title) }} <span v-if="s.key === top[0]" class="badge b-ok">{{ t('First', 'Ya kwanza') }}</span><span v-else-if="s.key === top[1]" class="badge b-wait">{{ t('Second', 'Ya pili') }}</span></span><b class="num">{{ s.percent }}%</b></div><div class="track"><i :style="{ width: s.percent + '%', background: top.includes(s.key) ? IN : '#8fb5af' }"></i></div></div>
-            <p v-if="tied.length" class="small mb-0">{{ t('Equal scores: ', 'Alama sawa: ') }}{{ tied.map((s) => lang(c(s.key).title)).join(', ') }}. {{ t('Read them all and ask someone who knows you well which fits best.', 'Soma yote, kisha muulize anayekufahamu vizuri lipi linakufaa zaidi.') }}</p></div></section>
+            <p v-if="tied.length" class="small mb-0">{{ t('Equal scores: ', 'Alama sawa: ') }}{{ tied.map((s) => lang(c(s.key).title)).join(', ') }}. {{ t('Read them all and ask someone who knows you well which fits best.', 'Soma yote, kisha muulize anayekufahamu vizuri lipi linakufaa zaidi.') }}</p><HowScored kind="calling" /></div></section>
 
         <div class="row g-4"><div v-for="(k, i) in top" :key="k" class="col-lg-6"><section class="card h-100"><div class="card-body">
             <p class="small text-secondary mb-1">{{ i ? t('Second focus', 'Mkazo wa pili') : t('First focus', 'Mkazo wa kwanza') }} · {{ score(k) }}%</p><h2 class="h3 mb-1">{{ lang(c(k).title) }}</h2><p class="mb-2">{{ lang(c(k).instinct) }}. <span class="small text-secondary">{{ lang(c(k).verse) }}</span></p>
