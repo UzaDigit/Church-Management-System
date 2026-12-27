@@ -7,9 +7,9 @@ const page = computed(() => store.state.public);
 const active = computed(() => me.value?.status === 'active');
 const app = (path) => (active.value ? `/app/${path}` : '/register');
 const go = computed(() => (active.value ? t('Open', 'Fungua') : t('Join to begin', 'Jiunge uanze')));
-const centres = computed(() => t('Our centre and our partners', 'Kituo chetu na washirika wetu')); const inside = computed(() => t('In the app', 'Ndani ya app'));
+const centres = computed(() => t('Our centre and our partners', 'Kituo chetu na washirika wetu'));
 // The words are config/front.php, or the administrator's own.
-const PLACES = computed(() => ({ journey: { where: centres.value, to: '/#classes', act: t('See the classes', 'Tazama madarasa') }, weekly: { to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') }, special: { to: '/#special', act: t('See the programmes', 'Tazama programu'), off: !page.value.programmes.length }, bible: { where: inside.value, to: app('bible'), act: go.value }, calling: { where: inside.value, to: app('calling'), act: go.value }, growth: { where: inside.value, to: app('growth'), act: go.value }, library: { where: inside.value, to: '/#library', act: t('See the teachings', 'Tazama mafundisho') }, prayer: { where: inside.value, to: app('prayer'), act: go.value }, partners: { to: '/#partner', act: t('See how', 'Ona jinsi ya kujiunga') } }));
+const PLACES = computed(() => ({ journey: { where: centres.value, to: '/#classes', act: t('See the classes', 'Tazama madarasa') }, weekly: { to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') }, special: { to: '/#special', act: t('See the programmes', 'Tazama programu'), off: !page.value.programmes.length }, bible: { to: app('bible'), act: go.value }, calling: { to: app('calling'), act: go.value }, growth: { to: app('growth'), act: go.value }, library: { to: '/#library', act: t('See the teachings', 'Tazama mafundisho') }, prayer: { to: app('prayer'), act: go.value }, partners: { to: '/#partner', act: t('See how', 'Ona jinsi ya kujiunga') } }));
 const services = computed(() => Object.entries(page.value.front.services).filter(([k, s]) => !s.off && !PLACES.value[k].off).map(([k, s]) => ({ ...PLACES.value[k], name: t(s.name.en, s.name.sw), text: t(s.text.en, s.text.sw) })));
 </script>
 
