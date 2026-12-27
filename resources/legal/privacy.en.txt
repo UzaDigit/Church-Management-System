@@ -27,7 +27,7 @@ We do not sell your information.
 - Leaders see only what the work they were given requires. The administrator sets these permissions.
 - Personal details (such as age, marital status and work) are seen by you, administrators and those given the work of managing members.
 - Your Bible reading progress is seen by you, administrators and leaders given that report.
-- Your contributions are seen by you, administrators and those given the finance work.
+- Your contributions are seen by you, administrators and those given the finance work. If a pledge passes its date, those who handle the money also see your phone and email, to remind you.
 - Spiritual growth results are seen by leaders or your teacher only if you agreed.
 - Calling results are seen by you, administrators and leaders given that permission. What you write about your life experiences is seen by administrators only.
 - Prayer requests marked "prayer team only" are seen by administrators and the prayer team.

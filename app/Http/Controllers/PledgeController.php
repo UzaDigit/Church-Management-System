@@ -15,8 +15,14 @@ class PledgeController extends Controller
         $me = $request->user();
         $all = $request->boolean('all') && $me->seesFinance();
 
-        return Pledge::with('user:id,name')->where('cancelled', false)->when(! $all, fn ($q) => $q->where('user_id', $me->id))->orderBy('due_on')->limit(500)->get()
-            ->map(fn (Pledge $p) => $p->only(['id', 'fund_id', 'amount', 'pledged_on', 'due_on']) + ['name' => $p->user->name, 'mine' => $p->user_id === $me->id, 'paid' => $p->paid(), 'waiting' => $p->waiting()]);
+        return Pledge::with('user:id,name,phone,email')->where('cancelled', false)->when(! $all, fn ($q) => $q->where('user_id', $me->id))->orderBy('due_on')->limit(500)->get()
+            ->map(function (Pledge $p) use ($me, $all) {
+                $row = $p->only(['id', 'fund_id', 'amount', 'pledged_on', 'due_on']) + ['name' => $p->user->name, 'mine' => $p->user_id === $me->id, 'paid' => $p->paid(), 'waiting' => $p->waiting()];
+                // Past its day and not paid: whoever handles the money, and administrators, may contact the person.
+                $late = $p->due_on < now()->toDateString() && $row['paid'] + $row['waiting'] < $p->amount;
+
+                return $row + ($all && $late && ($me->isAdmin() || $me->handlesFinance()) ? ['contact' => ['phone' => $p->user->phone, 'email' => $p->user->email]] : []);
+            });
     }
 
     public function store(Request $request)

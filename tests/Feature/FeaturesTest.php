@@ -1092,4 +1092,19 @@ class FeaturesTest extends TestCase
         $this->actingAs($a->fresh())->postJson("/api/expenses/{$e->id}/withdraw")->assertOk();
         $this->assertDatabaseMissing('expenses', ['id' => $e->id]);
     }
+
+    public function test_the_treasurer_can_contact_someone_whose_pledge_is_late(): void
+    {
+        [$treasurer, $late, $soon] = [$this->person('treasurer'), $this->person('member', ['email' => 'late@k.test']), $this->person()];
+        $make = fn ($u, $due) => \App\Models\Pledge::create(['user_id' => $u->id, 'fund_id' => Fund::first()->id, 'amount' => 150000, 'pledged_on' => now()->subMonth()->toDateString(), 'due_on' => $due]);
+        $pledge = $make($late, now()->subDay()->toDateString());
+        $make($soon, now()->toDateString());
+        $rows = $this->actingAs($treasurer)->getJson('/api/pledges?all=1')->assertOk()->json();
+        $this->assertSame(['phone' => $late->phone, 'email' => 'late@k.test'], $rows[0]['contact']);
+        $this->assertArrayNotHasKey('contact', $rows[1]);   // its day is not over
+        $this->assertArrayNotHasKey('contact', $this->actingAs($late)->getJson('/api/pledges?all=1')->json()[0]);
+        // A payment for all of it waits for the treasurer: nobody needs a call.
+        Contribution::create(['user_id' => $late->id, 'fund_id' => $pledge->fund_id, 'pledge_id' => $pledge->id, 'amount' => 150000, 'method' => 'M-Pesa', 'reference' => 'L1', 'paid_on' => now()->toDateString(), 'status' => 'pending']);
+        $this->assertArrayNotHasKey('contact', $this->actingAs($treasurer)->getJson('/api/pledges?all=1')->json()[0]);
+    }
 }
