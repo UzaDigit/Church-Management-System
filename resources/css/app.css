@@ -58,3 +58,6 @@ section[id], [id="special"] { scroll-margin-top: 70px; }
 
 /* A red star on every field that must be filled. It follows the "required" of the field itself, so a new form gets it too. */
 .form-label:has(+ :required)::after, .form-check:has(> input:required) > .form-check-label::after, fieldset:has(:required) > legend::after, .star { content: ' *'; color: #c62828; font-weight: 800; }
+
+/* The short and the full name beside the logo on public pages. */
+.site-name { flex: 1 1 0; min-width: 0; line-height: 1.15; } .site-name b { display: block; font-size: 1.4rem; line-height: 1.1; } .site-name span { display: block; font-size: .8rem; }
