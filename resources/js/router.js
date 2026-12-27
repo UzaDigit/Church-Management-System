@@ -34,6 +34,7 @@ const router = createRouter({
                 page('growth', 'growth', () => import('./pages/Growth.vue')),
                 page('growth-analysis', 'growth-analysis', () => import('./pages/GrowthAnalysis.vue'), 'admin'),
                 page('kdtc-report', 'kdtc-report', () => import('./pages/OrganisationReport.vue'), 'seeReport'),
+                page('shared-reports/:id(\\d+)?', 'shared-reports', () => import('./pages/SharedReports.vue')),
                 page('statement', 'statement', () => import('./pages/Statement.vue'), 'seeFinance'),
                 page('library', 'library', () => import('./pages/Library.vue')),
                 page('tasks', 'tasks', () => import('./pages/Tasks.vue')),
@@ -68,7 +69,7 @@ router.beforeEach((to, from) => {
     build ??= store.state?.build;
     if (build && store.state?.build && store.state.build !== build && from.matched.length && to.path !== from.path) { window.location.assign(to.fullPath); return false; }
     const me = store.state?.me;
-    if (to.matched.some((r) => r.meta.auth) && !me) return { name: 'login' };
+    if (to.matched.some((r) => r.meta.auth) && !me) { try { sessionStorage.setItem('kdtc-next', to.fullPath); } catch { /* private mode */ } return { name: 'login' }; }
     if (to.meta.guest && me) return { name: 'home' };
     if (to.meta.needs && !me?.can[to.meta.needs]) return { name: 'home' };
 });

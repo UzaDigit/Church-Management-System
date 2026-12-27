@@ -65,6 +65,7 @@ class StateBuilder
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en', 'kind']),
             'funds' => $this->funds($user),
             'my_contributions' => $user->contributions()->orderByDesc('paid_on')->orderByDesc('id')->get()->map(fn ($c) => $this->contribution($c, $user)),
+            'shared_reports' => \App\Models\ReportShare::where('user_id', $user->id)->selectRaw('count(*) as n, sum(case when opened_at is null then 1 else 0 end) as fresh')->first()?->only(['n', 'fresh']),
             'my_certificate' => $user->certificate?->present(),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),

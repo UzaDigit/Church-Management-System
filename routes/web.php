@@ -30,6 +30,7 @@ use App\Http\Controllers\PrayerController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportShareController;
 use App\Http\Controllers\SeriesController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SiteController;
@@ -195,6 +196,8 @@ Route::prefix('api')->group(function () {
             Route::put('projects/{project}', [SetupController::class, 'saveProject']);
         });
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
+        Route::get('shared-reports', [ReportShareController::class, 'mine']);
+        Route::get('shared-reports/{report}', [ReportShareController::class, 'open'])->whereNumber('report');
         Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
 
         Route::middleware('can:admin')->group(function () {
@@ -219,6 +222,11 @@ Route::prefix('api')->group(function () {
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
+            Route::get('kdtc-report/shares', [ReportShareController::class, 'index']);
+            Route::post('kdtc-report/shares', [ReportShareController::class, 'store'])->middleware('throttle:30,10');
+            Route::post('kdtc-report/shares/{share}/email', [ReportShareController::class, 'email'])->middleware('throttle:60,10');
+            Route::post('kdtc-report/shares/{share}/whatsapp', [ReportShareController::class, 'whatsapp']);
+            Route::delete('kdtc-report/shares/{share}', [ReportShareController::class, 'destroy']);
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::get('settings/site', [SiteController::class, 'show']);
@@ -264,6 +272,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('bible.csv', [BibleController::class, 'csv']);
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:members');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
+    Route::get('shared-report/{report}.docx', [ReportShareController::class, 'openWord'])->whereNumber('report');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
     Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');

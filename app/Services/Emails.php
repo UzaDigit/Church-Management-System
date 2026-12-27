@@ -168,6 +168,27 @@ class Emails
         }
     }
 
+    /**
+     * Sent at once because the administrator asked for it, whatever the choices for groups are. The switch and the daily limit still count.
+     *
+     * @return array<int, int> ids of the people it went to
+     */
+    public function now(Collection $users, string $event, array $item): array
+    {
+        $setting = $this->setting();
+        if (! $setting['on'] || ! $this->mailer->ready()) {
+            return [];
+        }
+        $rows = $users->take(max(0, $setting['limit'] - Email::usedToday()))->chunk(500)->flatMap(function ($some) use ($event, $item) {
+            $batch = (string) Str::uuid();
+
+            return $some->map(fn (User $u) => Email::create(['user_id' => $u->id, 'to' => $u->email, 'name' => $u->name, 'event' => $event, 'items' => [$item], 'batch' => $batch, 'status' => 'sending']));
+        });
+        $this->deliver($rows->values());
+
+        return Email::whereIn('id', $rows->pluck('id'))->where('status', 'sent')->pluck('user_id')->all();
+    }
+
     /** A certificate is sent by the administrator's own hand, but it counts in the day's number too. */
     public function certificateSent(User $user): void
     {

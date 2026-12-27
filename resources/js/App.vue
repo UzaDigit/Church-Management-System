@@ -8,7 +8,9 @@ import CropBox from './components/CropBox.vue';
 const router = useRouter();
 // Signing in or out moves to the right screen.
 watch(() => me.value?.id, (id, before) => {
-    if (id && !before) router.push(me.value.can.admin ? { name: 'overview' } : { name: 'home' });
+    // Back to the page of the link that was opened, if there was one.
+    let next = null; try { next = sessionStorage.getItem('kdtc-next'); sessionStorage.removeItem('kdtc-next'); } catch { /* private mode */ }
+    if (id && !before) router.push(next?.startsWith('/app/') && me.value.status === 'active' ? next : me.value.can.admin ? { name: 'overview' } : { name: 'home' });
     // Signed up on the public page, then logged in.
     let wanted = null; try { wanted = sessionStorage.getItem('kdtc-programme'); sessionStorage.removeItem('kdtc-programme'); } catch { /* private mode */ }
     if (id && !before && wanted && me.value.status === 'active') act('POST', `activities/${Number(wanted)}/going`, { going: true });

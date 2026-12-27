@@ -75,9 +75,10 @@ export function usePage(url, first) {
     const page = reactive({ data: first, ready: false, problem: '' });
     let last = 0;
     page.reload = async () => {
-        const turn = ++last;
+        const turn = ++last; const from = typeof url === 'function' ? url() : url;
+        if (!from) return;   // nothing chosen yet
         try {
-            const data = await request('GET', typeof url === 'function' ? url() : url);
+            const data = await request('GET', from);
             if (turn === last) { page.data = data; page.problem = ''; page.ready = true; }
         } catch (e) { if (turn === last) page.problem = e.message; }
     };

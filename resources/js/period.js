@@ -11,6 +11,9 @@ export function periodName(k, y, n) {
     return `${t('Year', 'Mwaka')} ${y}`;
 }
 
+/** The name of a KDTC report: { type, year, number }. */
+export const reportTitle = (d) => (d.type === 'year' ? `${t('Annual Report', 'Ripoti ya Mwaka')} ${d.year}` : `${t('Report', 'Ripoti')}: ${periodName(d.type, d.year, d.number)}`);
+
 /** The chosen month, quarter, half year or year, with everything PeriodPicker.vue needs. */
 export function usePeriod(start) {
     const [year0, month0] = today().split('-').map(Number);

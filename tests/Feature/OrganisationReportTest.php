@@ -84,4 +84,49 @@ class OrganisationReportTest extends TestCase
         $this->putJson('/api/kdtc-report', $key + ['texts' => $texts])->assertForbidden();
         $this->actingAs($this->person('leader'))->getJson($url)->assertForbidden();
     }
+
+    public function test_members_read_only_the_parts_shared_with_them(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $this->travelTo('2027-04-10');
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['messageId' => 'x'], 201)]);
+        [$admin, $asha, $juma] = [$this->person('admin'), $this->person('member', ['name' => 'Asha', 'email' => 'asha@example.com']), $this->person('member', ['name' => 'Juma'])];
+        $p = Project::first();
+        $p->update(['budget' => 987654]);
+        Contribution::create(['payer_name' => 'Giver Name', 'fund_id' => 1, 'amount' => 454545, 'method' => 'Cash', 'paid_on' => '2027-02-01', 'status' => 'confirmed']);
+        $key = ['type' => 'quarter', 'year' => 2027, 'number' => 1];
+        $this->actingAs($admin)->putJson('/api/kdtc-report', $key + ['texts' => ['message' => 'Karibuni sana', 'challenges' => 'Siri ya uongozi']])->assertOk();
+        $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['nonsense']])->assertJsonValidationErrors('parts.0');
+        $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id, 9999], 'parts' => ['message']])->assertJsonValidationErrors('members');
+        $this->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['projects', 'message', 'summary'], 'email' => true])->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $asha->id)->where('page', 'shared-reports')->count());
+        $id = \App\Models\PeriodReport::first()->id;
+
+        $r = $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertOk()->assertJsonPath('parts', ['message', 'summary', 'projects'])->assertJsonPath('texts.message', 'Karibuni sana');
+        $this->assertSame(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_values(array_intersect(['from', 'to', 'finished', 'made_on', 'projects', 'headline'], array_keys($r->json('figures')))));
+        $this->assertCount(6, $r->json('figures'));
+        foreach (['454545', '987654', 'Siri ya uongozi', 'Giver Name', 'spent'] as $secret) {
+            $this->assertStringNotContainsString($secret, $r->getContent());
+        }
+        $zip = new \ZipArchive;
+        $zip->open($this->get("/export/shared-report/$id.docx?lang=en")->assertOk()->baseResponse->getFile()->getPathname());
+        $xml = $zip->getFromName('word/document.xml');
+        $this->assertNotFalse(simplexml_load_string($xml));
+        $this->assertStringContainsString('Karibuni sana', $xml);
+        foreach (['454,545', '987,654', 'Siri ya uongozi', 'Opening balance'] as $secret) {
+            $this->assertStringNotContainsString($secret, $xml);
+        }
+        $this->getJson('/api/kdtc-report?type=quarter&year=2027&number=1')->assertForbidden();
+        $this->getJson('/api/kdtc-report/shares?type=quarter&year=2027&number=1')->assertForbidden();
+        $this->actingAs($juma)->getJson("/api/shared-reports/$id")->assertNotFound();
+        $this->get("/export/shared-report/$id.docx")->assertNotFound();
+
+        // sharing again changes the parts without a second notice; removing closes the door
+        $this->actingAs($admin)->postJson('/api/kdtc-report/shares', $key + ['members' => [$asha->id], 'parts' => ['finance']])->assertOk();
+        $list = $this->getJson('/api/kdtc-report/shares?type=quarter&year=2027&number=1')->assertOk()->assertJsonPath('shares.0.parts', ['finance'])->assertJsonPath('shares.0.opened', '2027-04-10')->json('shares');
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $asha->id)->where('page', 'shared-reports')->count());
+        $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertJsonPath('figures.finance.income', 454545)->assertJsonMissingPath('texts.message');
+        $this->actingAs($admin)->deleteJson('/api/kdtc-report/shares/'.$list[0]['id'])->assertOk();
+        $this->actingAs($asha)->getJson("/api/shared-reports/$id")->assertNotFound();
+    }
 }

@@ -18,7 +18,7 @@ const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
     { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Events calendar', 'Kalenda ya matukio'), short: t('Calendar', 'Kalenda') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
     { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.testimonies ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa'), n: store.state.counts?.classes }, { to: 'bible', label: t('Bible reading', 'Kusoma Biblia'), n: store.state.counts?.bible }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'calling', label: t('My calling', 'Wito wangu') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
-    (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
+    (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, store.state.shared_reports?.n && { to: 'shared-reports', label: t('Reports shared with me', 'Ripoti nilizoshirikishwa'), n: Number(store.state.shared_reports.fresh) }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
     can.value.attendance && { to: 'attendance', label: t('Attendance', 'Mahudhurio'), n: store.state.counts?.attendance },
@@ -48,7 +48,7 @@ const GROUPS = [
     { to: ['home'] },
     { key: 'faith', label: () => t('My spiritual growth', 'Ukuaji wangu'), to: ['bible', 'classes', 'growth', 'calling', 'library'] },
     { key: 'family', label: () => t('KDTC family', 'Familia ya KDTC'), to: ['activities', 'prayer', 'testimonies'] },
-    { key: 'me', label: () => t('My account', 'Akaunti yangu'), to: ['my-contributions', 'tasks', 'profile'] },
+    { key: 'me', label: () => t('My account', 'Akaunti yangu'), to: ['my-contributions', 'tasks', 'shared-reports', 'profile'] },
     { lead: true, to: ['overview'] },
     { lead: true, key: 'people', label: () => t('People', 'Watu'), to: ['members', 'attendance', 'care', 'departments', 'leadership', 'certificates', 'partners'] },
     { lead: true, key: 'spirit', label: () => t('Spiritual progress', 'Maendeleo ya kiroho'), to: ['bible-report', 'growth-analysis', 'giftings'] },

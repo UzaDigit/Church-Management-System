@@ -163,5 +163,12 @@
     "This request is already waiting. KDTC will contact you.": "Ombi hili tayari linasubiri. KDTC itawasiliana nawe.",
     "Approved training request": "Alikubali ombi la mafunzo",
     "Approved": "Limekubaliwa",
-    "Class ended by the calendar": "Darasa limemalizika kwa kalenda"
+    "Class ended by the calendar": "Darasa limemalizika kwa kalenda",
+    "The report was shared.": "Ripoti imeshirikishwa.",
+    "The report was shared. Emails sent: :n.": "Ripoti imeshirikishwa. Barua pepe zilizotumwa: :n.",
+    "Some of these people are not active members.": "Baadhi ya watu hawa si wanachama hai.",
+    "This person has no email, or does not want emails.": "Mtu huyu hana barua pepe, au hataki kupokea barua pepe.",
+    "The email was not sent. Check Email notifications.": "Barua pepe haikutumwa. Kagua Taarifa za barua pepe.",
+    "This report is not shared with you.": "Ripoti hii haijashirikishwa kwako.",
+    "Email sent": "Barua pepe imetumwa"
 }

@@ -7,6 +7,7 @@ use App\Models\AuditEntry;
 use App\Models\PeriodReport;
 use App\Services\FinancialStatement;
 use App\Services\OrganisationReport;
+use App\Support\ReportParts;
 use App\Models\Notice;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -16,29 +17,37 @@ class OrganisationReportController extends Controller
 {
     public function show(Request $request, OrganisationReport $report)
     {
-        return $this->read($this->key($request), $report);
+        return ['all_parts' => ReportParts::listed()] + ReportParts::only($this->read($this->key($request), $report), ReportParts::all());
     }
 
-    public function word(Request $request, OrganisationReport $report, ReportDocument $document)
+    /** The whole report, or the parts asked for. */
+    public function word(Request $request, OrganisationReport $report)
     {
         $key = $this->key($request);
+        $parts = ReportParts::clean(explode(',', (string) $request->query('parts', '')));
+
+        return $this->file($key, ReportParts::only($this->read($key, $report), $parts ?: ReportParts::all()));
+    }
+
+    protected function file(array $key, array $report)
+    {
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
-        // Through JSON, so new figures and stored ones have the same shape.
-        $document->organisation(json_decode(json_encode($this->read($key, $report)), true), $path);
+        app(ReportDocument::class)->organisation($report, $path);
         AuditEntry::record('Downloaded KDTC report', $this->label($key));
 
         return response()->download($path, 'KDTC-'.($key['type'] === 'year' ? 'ripoti-ya-mwaka-' : 'ripoti-').str_replace(' ', '-', $this->label($key)).'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
-    private function read(array $key, OrganisationReport $report): array
+    /** Through JSON, so new figures and stored ones have the same shape. */
+    protected function read(array $key, OrganisationReport $report): array
     {
         $saved = PeriodReport::where($key)->first();
 
-        return $key + [
+        return json_decode(json_encode($key + [
             // A completed report keeps its own figures, so later corrections do not change what was presented.
             'figures' => $saved?->completed_on ? $saved->figures : $report->build(...array_values($key)),
-            'texts' => $saved?->texts ?: (object) [], 'completed_on' => $saved?->completed_on, 'completed_by' => $saved?->completed_by,
-        ];
+            'texts' => $saved?->texts ?: [], 'completed_on' => $saved?->completed_on, 'completed_by' => $saved?->completed_by,
+        ]), true);
     }
 
     public function save(Request $request)
@@ -80,7 +89,7 @@ class OrganisationReportController extends Controller
         return $this->done(__('Report reopened'));
     }
 
-    private function key(Request $request): array
+    protected function key(Request $request): array
     {
         $data = $request->validate(['type' => 'required|in:quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:4']);
         abort_if($data['number'] > 12 / FinancialStatement::MONTHS[$data['type']], 422);
@@ -88,7 +97,7 @@ class OrganisationReportController extends Controller
         return ['type' => $data['type'], 'year' => (int) $data['year'], 'number' => (int) $data['number']];
     }
 
-    private function label(array $key): string
+    protected function label(array $key): string
     {
         return $key['type'] === 'year' ? (string) $key['year'] : ($key['type'] === 'half' ? 'H' : 'Q').$key['number'].' '.$key['year'];
     }

@@ -2,7 +2,9 @@
 
 namespace App\Documents;
 
-/** Turns the KDTC report and the financial report into Word files. The same sections as resources/js/pages/OrganisationReport.vue. */
+use App\Models\Department;
+
+/** Turns the KDTC report and the financial report into Word files. The same sections as resources/js/components/ReportBody.vue. */
 class ReportDocument
 {
     private const MONTHS = ['sw' => ['Januari', 'Februari', 'Machi', 'Aprili', 'Mei', 'Juni', 'Julai', 'Agosti', 'Septemba', 'Oktoba', 'Novemba', 'Desemba'], 'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']];
@@ -118,7 +120,7 @@ class ReportDocument
 
     // ---------- KDTC report ----------
 
-    /** @param array $report the answer of OrganisationReportController::show */
+    /** @param array $report from ReportParts::only: a part that is not in 'parts' is not there at all */
     public function organisation(array $report, string $path): void
     {
         $r = $report['figures'];
@@ -127,107 +129,165 @@ class ReportDocument
         $title = $report['type'] === 'year' ? $this->t('Annual Report ', 'Ripoti ya Mwaka ').$report['year'] : $this->t('Report', 'Ripoti').': '.$name;
         $d = $this->d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
         $none = $this->t('None in this period.', 'Hakuna katika kipindi hiki.');
-        $written = function (string $key, string $en, string $sw) use ($x, $d) {
-            if ($x[$key] ?? null) {
+        $has = fn (string $part) => in_array($part, $report['parts'], true);
+        $written = function (string $key, string $en, string $sw) use ($x, $d, $has) {
+            if ($has($key) && ($x[$key] ?? null)) {
                 $d->heading($this->t($en, $sw))->text($x[$key]);
             }
         };
 
         $d->cover('Kingdom Discipleship Training Centre', $title, $this->date($r['from']).' – '.$this->date($r['to']), $report['completed_on'] ? $this->t('Completed on ', 'Imekamilishwa ').$this->date($report['completed_on']).', '.$report['completed_by'] : $this->t('Draft, made on ', 'Rasimu, imetolewa ').$this->date($r['made_on']));
         $this->unfinished($r);
-        if ($x['message'] ?? null) {
+        if ($has('message') && ($x['message'] ?? null)) {
             $written('message', 'Message from the leader', 'Ujumbe wa kiongozi');
             $d->text('Eng. Kabenda Balete', ['bold' => true])->text($this->t('Founder and Visionary Leader', 'Mwanzilishi na Kiongozi wa Maono'));
         }
 
-        [$m, $f, $a, $g, $c] = [$r['members'], $r['finance'], $r['activities'], $r['growth'], $r['community']];
-        $on = $this->date($r['finished'] ? $r['to'] : $r['made_on']);
-        $d->heading($this->t('Summary', 'Muhtasari'))->text(app()->isLocale('sw')
-            ? "Hadi $on, KDTC ina wanachama hai {$m['active']}, ambapo {$m['joined']} walijiunga katika kipindi hiki na {$m['graduated']} walihitimu Safari ya Kugundua Kusudi. Kulikuwa na shughuli maalum ".count($a['special']).' na miradi '.count($r['projects']).". Mapato yalikuwa {$this->money($f['income'])} na matumizi {$this->money($f['spent'])}; salio la kufunga ni {$this->money($f['closing'])}."
-            : "By $on, KDTC had {$m['active']} active members; {$m['joined']} joined in this period and {$m['graduated']} graduated from the Purpose Discovery Journey. There were ".count($a['special']).' special activities and '.count($r['projects'])." projects. Income was {$this->money($f['income'])} and expenses {$this->money($f['spent'])}; the closing balance is {$this->money($f['closing'])}.")
-            ->figures([[(string) $m['active'], $this->t('Active members', 'Wanachama hai')], [(string) $m['graduated'], $this->t('Graduated', 'Wamehitimu')], [(string) $a['held'], $this->t('Activities held', 'Shughuli zilizofanyika')], [$this->money($f['closing']), $this->t('Closing balance', 'Salio la kufunga')]]);
+        if ($has('summary')) {
+            $h = $r['headline'];
+            $rich = isset($h['income']);
+            $on = $this->date($r['finished'] ? $r['to'] : $r['made_on']);
+            $d->heading($this->t('Summary', 'Muhtasari'))->text(app()->isLocale('sw')
+                ? "Hadi $on, KDTC ina wanachama hai {$h['active']}, ambapo {$h['joined']} walijiunga katika kipindi hiki na {$h['graduated']} walihitimu Safari ya Kugundua Kusudi. Kulikuwa na shughuli maalum {$h['special']} na miradi {$h['projects']}.".($h['partners'] ? " Makanisa na taasisi washirika ni {$h['partners']}." : '').($rich ? " Mapato yalikuwa {$this->money($h['income'])} na matumizi {$this->money($h['spent'])}; salio la kufunga ni {$this->money($h['closing'])}." : '')
+                : "By $on, KDTC had {$h['active']} active members; {$h['joined']} joined in this period and {$h['graduated']} graduated from the Purpose Discovery Journey. There were {$h['special']} special activities and {$h['projects']} projects.".($h['partners'] ? " Partner churches and organisations: {$h['partners']}." : '').($rich ? " Income was {$this->money($h['income'])} and expenses {$this->money($h['spent'])}; the closing balance is {$this->money($h['closing'])}." : ''))
+                ->figures([[(string) $h['active'], $this->t('Active members', 'Wanachama hai')], [(string) $h['graduated'], $this->t('Graduated', 'Wamehitimu')], [(string) $h['held'], $this->t('Activities held', 'Shughuli zilizofanyika')], $rich ? [$this->money($h['closing']), $this->t('Closing balance', 'Salio la kufunga')] : [(string) ($h['partners'] ?? 0), $this->t('Partners', 'Washirika')]]);
+        }
         $written('achievements', 'Main achievements', 'Mafanikio makuu');
 
-        $d->heading($this->t('Membership', 'Uanachama'))->table([$this->t('Members', 'Wanachama'), $this->t('Number', 'Idadi')], [[$this->t('Active', 'Hai'), $m['active']], [$this->t('Joined in this period', 'Waliojiunga kipindi hiki'), $m['joined']], [$this->t('Waiting for approval', 'Wanaosubiri idhini'), $m['pending']]], ['widths' => [75, 25]]);
-        $d->heading($this->t('Members, month by month', 'Wanachama, mwezi kwa mwezi'), 2);
-        $this->bars(array_map(fn ($row) => [$this->month($row['month'], false), $row['total']], [...$m['growth']]));
-        $d->heading($this->t('By region', 'Kwa mkoa'), 2);
-        $this->bars(array_map(fn ($row) => [$row['label'] ?: $this->t('Not given', 'Haijajazwa'), $row['value']], [...$m['regions']]));
-        $d->heading($this->t('By department', 'Kwa idara'), 2);
-        $this->bars(array_map(fn ($row) => [$this->name($row), $row['value']], [...$m['departments']]));
-        if (count($m['centres'])) {
-            $d->heading($this->t('By partner centre', 'Kwa kituo cha kanisa mshirika'), 2);
-            $this->bars(array_map(fn ($row) => [$row['label'], $row['value']], [...$m['centres']]));
-        }
-
-        $d->heading($this->t('Spiritual growth of members', 'Ukuaji wa kiroho wa wanachama'))->text($this->t('KDTC does not score anyone’s faith. These are steps people have taken, and the average of private self-checks.', 'KDTC haimpi mtu alama ya imani. Hizi ni hatua ambazo watu wamechukua, na wastani wa tathmini binafsi.'))
-            ->heading($this->t('Steps on the journey', 'Hatua za safari'), 2);
-        $this->bars(collect($g['steps'])->map(fn ($v, $k) => [$this->choice('step', $k), $v])->values()->all(), max(1, $g['members']));
-        $d->heading($this->t('Self-check averages, out of 5', 'Wastani wa tathmini, kati ya 5'), 2);
-        $area = fn (string $k) => $this->t(config("growth.areas.$k.en"), config("growth.areas.$k.sw"));
-        if ($g['last']) {
-            $d->text($this->t("The same {$g['compared']} people, first and latest check.", "Watu {$g['compared']} walewale, tathmini ya kwanza na ya mwisho."))
-                ->table([$this->t('Area', 'Eneo'), $this->t('First', 'Kwanza'), $this->t('Latest', 'Mwisho'), $this->t('Change', 'Badiliko')], collect($g['last'])->map(fn ($v, $k) => [$area($k), number_format($g['first'][$k], 1), number_format($v, 1), sprintf('%+.1f', $v - $g['first'][$k])])->values()->all(), ['widths' => [46, 18, 18, 18]]);
-        } elseif ($g['now']) {
-            $d->table([$this->t('Area', 'Eneo'), $this->t('Average', 'Wastani')], collect($g['now'])->map(fn ($v, $k) => [$area($k), number_format($v, 1)])->values()->all(), ['widths' => [75, 25]]);
-        } else {
-            $d->text($g['took_part'].' '.$this->t("answered. An average is shown when {$g['least']} or more people answer, to protect each person.", "wamejibu. Wastani unaonyeshwa watu {$g['least']} au zaidi wakijibu, ili kulinda kila mtu."));
-        }
-        $d->heading($this->t('Discipleship classes', 'Madarasa ya uanafunzi'), 2);
-        count($r['classes']) ? $d->table([$this->t('Class', 'Darasa'), $this->t('Teacher', 'Mwalimu'), $this->t('Students', 'Wanafunzi'), $this->t('Completed', 'Wamemaliza')], collect($r['classes'])->map(fn ($k) => [$k['name'], $k['teacher'] ?? '–', $k['students'], $k['completed']])->all(), ['widths' => [36, 30, 17, 17], 'left' => 2]) : $d->text($this->t('No classes were recorded.', 'Hakuna madarasa yaliyorekodiwa.'));
-        $kinds = collect($c['categories'])->map(fn ($v, $k) => $this->choice('category', $k).' '.$v)->join(', ');
-        $d->text($this->t('Testimonies approved', 'Shuhuda zilizokubaliwa').": {$c['testimonies']}".($kinds ? " ($kinds)" : '').' · '.$this->t('prayer requests', 'maombi ya kuombewa').": {$c['prayers']}, ".$this->t('answered', 'yaliyojibiwa').": {$c['answered']}");
-
-        $d->heading($this->t('Activities', 'Shughuli'))->heading($this->t('Weekly discipleship', 'Uanafunzi wa kila wiki'), 2);
-        count($a['weekly']) ? $d->table([$this->t('Session', 'Kipindi'), $this->t('Held', 'Vilivyofanyika'), $this->t('Average attendance', 'Wastani wa mahudhurio')], collect($a['weekly'])->map(fn ($w) => [$this->name($w, 'title'), $w['sessions'], $w['recorded'] ? $w['average'] : $this->t('not recorded', 'haijarekodiwa')])->all(), ['widths' => [44, 24, 32]]) : $d->text($this->t('None recorded.', 'Hakuna iliyorekodiwa.'));
-        $d->heading($this->t('Special programmes', 'Programu maalum'), 2);
-        $reached = 0;
-        $departments = collect($r['departments'])->keyBy('id');
-        foreach ($a['special'] as $e) {
-            $own = $x['activities'][$e['id']] ?? [];
-            $people = (int) ($own['people'] ?? $e['attended']);
-            $reached += $people;
-            $d->heading($this->name($e, 'title'), 3)->text(implode(' · ', array_filter([$this->date($e['starts_on'], $e['month_only']), isset($departments[$e['department_id']]) ? $this->name($departments[$e['department_id']]) : null, $people ? $this->t(number_format($people).' people came', 'walihudhuria '.number_format($people)) : null])), ['color' => '4B656C', 'size' => 20])->text($this->name($e, 'details'));
-            if ($own['note'] ?? null) {
-                $d->labelled($this->t('Result:', 'Matokeo:'), $own['note']);
+        if ($has('members')) {
+            $m = $r['members'];
+            $d->heading($this->t('Membership', 'Uanachama'))->table([$this->t('Members', 'Wanachama'), $this->t('Number', 'Idadi')], [[$this->t('Active', 'Hai'), $m['active']], [$this->t('Joined in this period', 'Waliojiunga kipindi hiki'), $m['joined']], [$this->t('Waiting for approval', 'Wanaosubiri idhini'), $m['pending']]], ['widths' => [75, 25]]);
+            $d->heading($this->t('Members, month by month', 'Wanachama, mwezi kwa mwezi'), 2);
+            $this->bars(array_map(fn ($row) => [$this->month($row['month'], false), $row['total']], [...$m['growth']]));
+            $d->heading($this->t('By region', 'Kwa mkoa'), 2);
+            $this->bars(array_map(fn ($row) => [$row['label'] ?: $this->t('Not given', 'Haijajazwa'), $row['value']], [...$m['regions']]));
+            $d->heading($this->t('By department', 'Kwa idara'), 2);
+            $this->bars(array_map(fn ($row) => [$this->name($row), $row['value']], [...$m['departments']]));
+            if (count($m['centres'])) {
+                $d->heading($this->t('By partner centre', 'Kwa kituo cha kanisa mshirika'), 2);
+                $this->bars(array_map(fn ($row) => [$row['label'], $row['value']], [...$m['centres']]));
             }
-        }
-        $d->text(! count($a['special']) ? $none : ($reached ? $this->t('People reached through special programmes: ', 'Watu waliofikiwa kupitia programu maalum: ').number_format($reached) : ''), ['bold' => (bool) $reached]);
-
-        $d->heading($this->t('Projects', 'Miradi'));
-        foreach ($r['projects'] as $p) {
-            $dates = array_filter([$p['starts_on'] ? $this->t('from ', 'kuanzia ').$this->date($p['starts_on']) : null, $p['ends_on'] ? $this->t('to ', 'hadi ').$this->date($p['ends_on']) : null]);
-            $d->heading($this->name($p), 3)->text(implode(' · ', [$this->choice('nature', $p['nature']), $p['is_open'] ? $this->t('In progress', 'Unaendelea') : $this->t('Completed', 'Umekamilika'), ...$dates]), ['color' => '4B656C', 'size' => 20])
-                ->text($this->t('Spent in this period: ', 'Imetumika kipindi hiki: ').$this->money($p['spent']).' · '.$this->t('in total: ', 'jumla: ').$this->money($p['spent_all']).($p['budget'] ? ' · '.$this->t('budget: ', 'bajeti: ').$this->money($p['budget']) : ''));
-            if ($p['budget']) {
-                $d->bars([[$this->t('Budget used', 'Bajeti iliyotumika'), round($p['spent_all'] / $p['budget'] * 100).'%', $p['spent_all'] / $p['budget'], DocxWriter::AMBER]]);
-            }
-            if ($x['projects'][$p['id']] ?? null) {
-                $d->labelled($this->t('Result:', 'Matokeo:'), $x['projects'][$p['id']]);
-            }
-        }
-        if (! count($r['projects'])) {
-            $d->text($none);
-        }
-
-        $d->heading($this->t('Departments', 'Idara'))->table([$this->t('Department', 'Idara'), $this->t('Leader', 'Kiongozi'), $this->t('People', 'Watu'), $this->t('Tasks finished', 'Kazi zilizokamilika')], collect($r['departments'])->map(fn ($p) => [$this->name($p), $p['leader'] ?? '–', $p['people'], $p['tasks']])->all(), ['widths' => [34, 32, 12, 22], 'left' => 2]);
-        foreach ($r['departments'] as $p) {
-            if ($x['departments'][$p['id']] ?? null) {
-                $d->heading($this->name($p), 3)->text($x['departments'][$p['id']]);
+            foreach (['gender' => ['Gender', 'Jinsia'], 'age_group' => ['Age group', 'Umri'], 'work' => ['Type of work', 'Aina ya kazi']] as $key => $words) {
+                if ($r['profile'][$key] ?? null) {
+                    $d->heading($this->t(...$words), 2);
+                    $this->bars(array_map(fn ($row) => [$this->name($row, 'label'), $row['value']], $r['profile'][$key]));
+                }
             }
         }
 
-        $d->heading($this->t('Finances', 'Fedha'), 1, true);
-        $this->finances($f);
-        if ($r['pledges']['count']) {
-            $d->text($this->t('Pledges: ', 'Ahadi: ').$r['pledges']['count'].$this->t(', worth ', ', zenye thamani ya ').$this->money($r['pledges']['amount']).$this->t('; paid so far ', '; zilizolipwa hadi sasa ').$this->money($r['pledges']['paid']).'.');
+        if ($has('growth')) {
+            $g = $r['growth'];
+            $d->heading($this->t('Spiritual growth of members', 'Ukuaji wa kiroho wa wanachama'))->text($this->t('KDTC does not score anyone’s faith. These are steps people have taken, and the average of private self-checks.', 'KDTC haimpi mtu alama ya imani. Hizi ni hatua ambazo watu wamechukua, na wastani wa tathmini binafsi.'))
+                ->heading($this->t('Steps on the journey', 'Hatua za safari'), 2);
+            $this->bars(collect($g['steps'])->map(fn ($v, $k) => [$this->choice('step', $k), $v])->values()->all(), max(1, $g['members']));
+            $d->heading($this->t('Self-check averages, out of 5', 'Wastani wa tathmini, kati ya 5'), 2);
+            $area = fn (string $k) => $this->t(config("growth.areas.$k.en"), config("growth.areas.$k.sw"));
+            if ($g['last']) {
+                $d->text($this->t("The same {$g['compared']} people, first and latest check.", "Watu {$g['compared']} walewale, tathmini ya kwanza na ya mwisho."))
+                    ->table([$this->t('Area', 'Eneo'), $this->t('First', 'Kwanza'), $this->t('Latest', 'Mwisho'), $this->t('Change', 'Badiliko')], collect($g['last'])->map(fn ($v, $k) => [$area($k), number_format($g['first'][$k], 1), number_format($v, 1), sprintf('%+.1f', $v - $g['first'][$k])])->values()->all(), ['widths' => [46, 18, 18, 18]]);
+            } elseif ($g['now']) {
+                $d->table([$this->t('Area', 'Eneo'), $this->t('Average', 'Wastani')], collect($g['now'])->map(fn ($v, $k) => [$area($k), number_format($v, 1)])->values()->all(), ['widths' => [75, 25]]);
+            } else {
+                $d->text($g['took_part'].' '.$this->t("answered. An average is shown when {$g['least']} or more people answer, to protect each person.", "wamejibu. Wastani unaonyeshwa watu {$g['least']} au zaidi wakijibu, ili kulinda kila mtu."));
+            }
         }
-        if ($r['assets']['kinds']) {
-            $d->text($this->t("Property: {$r['assets']['kinds']} kinds of items, recorded value ", "Mali: aina {$r['assets']['kinds']}, thamani iliyorekodiwa ").$this->money($r['assets']['value']).$this->t("; {$r['assets']['repair']} need repair or are broken.", "; {$r['assets']['repair']} zinahitaji matengenezo au zimeharibika."));
+
+        if ($has('classes')) {
+            $d->heading($this->t('Classes and certificates', 'Madarasa na vyeti'));
+            count($r['classes']) ? $d->table([$this->t('Class', 'Darasa'), $this->t('Teacher', 'Mwalimu'), $this->t('Students', 'Wanafunzi'), $this->t('Weeks held', 'Wiki'), $this->t('Average', 'Wastani'), $this->t('Graduated', 'Wamehitimu')],
+                collect($r['classes'])->map(fn ($k) => [$k['name'].(($k['centre'] ?? null) ? " ({$k['centre']})" : ''), $k['teacher'] ?? '–', $k['students'], ($k['held'] ?? '–').'/10', $k['average'] ?? '–', $k['completed']])->all(), ['widths' => [30, 20, 13, 11, 12, 14], 'left' => 2]) : $d->text($this->t('No classes were recorded.', 'Hakuna madarasa yaliyorekodiwa.'));
+            if (isset($r['certificates'])) {
+                $d->text($this->t('Certificates given in this period: ', 'Vyeti vilivyotolewa kipindi hiki: ').$r['certificates']['given'].' · '.$this->t('in total: ', 'jumla: ').$r['certificates']['all']);
+            }
         }
+
+        if ($has('community')) {
+            $c = $r['community'];
+            $d->heading($this->t('Testimonies, prayer, Bible and library', 'Shuhuda, maombi, Biblia na maktaba'));
+            $kinds = collect($c['categories'])->map(fn ($v, $k) => $this->choice('category', $k).' '.$v)->join(', ');
+            $rows = [[$this->t('Testimonies approved', 'Shuhuda zilizokubaliwa').($kinds ? " ($kinds)" : ''), $c['testimonies']], [$this->t('Prayer requests', 'Maombi ya kuombewa'), $c['prayers']], [$this->t('Prayers answered', 'Maombi yaliyojibiwa'), $c['answered']]];
+            if (isset($r['bible'])) {
+                $rows = [...$rows, [$this->t('People who read the Bible', 'Waliosoma Biblia'), $r['bible']['readers']], [$this->t('Chapters read', 'Sura zilizosomwa'), number_format($r['bible']['chapters'])], [$this->t('Finished the whole Bible', 'Waliomaliza Biblia nzima'), $r['bible']['finished']],
+                    [$this->t('Teachings added to the library', 'Mafundisho mapya Maktaba'), $r['library']['added']], [$this->t('Discovered their calling', 'Waliopima wito wao'), $r['calling']], [$this->t('Members followed up', 'Waliofuatiliwa'), $r['care']['done']], [$this->t('Members who were saved', 'Wanachama waliookoka'), $r['care']['saved']]];
+            }
+            $d->table([$this->t('What', 'Jambo'), $this->t('Number', 'Idadi')], $rows, ['widths' => [78, 22]]);
+        }
+
+        if ($has('activities')) {
+            $a = $r['activities'];
+            $d->heading($this->t('Activities', 'Shughuli'))->heading($this->t('Weekly discipleship', 'Uanafunzi wa kila wiki'), 2);
+            count($a['weekly']) ? $d->table([$this->t('Session', 'Kipindi'), $this->t('Held', 'Vilivyofanyika'), $this->t('Average attendance', 'Wastani wa mahudhurio')], collect($a['weekly'])->map(fn ($w) => [$this->name($w, 'title'), $w['sessions'], $w['recorded'] ? $w['average'] : $this->t('not recorded', 'haijarekodiwa')])->all(), ['widths' => [44, 24, 32]]) : $d->text($this->t('None recorded.', 'Hakuna iliyorekodiwa.'));
+            $d->heading($this->t('Special programmes', 'Programu maalum'), 2);
+            $reached = 0;
+            $departments = Department::all()->keyBy('id')->map->toArray();
+            foreach ($a['special'] as $e) {
+                $own = $x['activities'][$e['id']] ?? [];
+                $people = (int) ($own['people'] ?? $e['attended']);
+                $reached += $people;
+                $d->heading($this->name($e, 'title'), 3)->text(implode(' · ', array_filter([$this->date($e['starts_on'], $e['month_only']), isset($departments[$e['department_id']]) ? $this->name($departments[$e['department_id']]) : null, ($e['coordinator'] ?? null) ? $this->t('Coordinator: ', 'Mratibu: ').$e['coordinator'] : null, ($e['going'] ?? 0) ? $this->t($e['going'].' signed up', 'walijisajili '.$e['going']) : null, $people ? $this->t(number_format($people).' people came', 'walihudhuria '.number_format($people)) : null])), ['color' => '4B656C', 'size' => 20])->text($this->name($e, 'details'));
+                if ($own['note'] ?? null) {
+                    $d->labelled($this->t('Result:', 'Matokeo:'), $own['note']);
+                }
+            }
+            $d->text(! count($a['special']) ? $none : ($reached ? $this->t('People reached through special programmes: ', 'Watu waliofikiwa kupitia programu maalum: ').number_format($reached) : ''), ['bold' => (bool) $reached]);
+        }
+
+        if ($has('partners') && isset($r['partners'])) {
+            $p = $r['partners'];
+            $d->heading($this->t('Partner churches and organisations', 'Makanisa na taasisi washirika'));
+            count($p['list']) ? $d->table([$this->t('Name', 'Jina'), $this->t('Place', 'Mahali'), $this->t('Since', 'Tangu'), $this->t('Trained', 'Waliofundishwa'), $this->t('Graduated', 'Waliohitimu')],
+                array_map(fn ($c) => [$c['name'].($c['umbrella'] ? " ({$c['umbrella']})" : ''), $c['place'] ?: '–', $this->date($c['since']), $c['trained'], $c['graduated']], $p['list']), ['widths' => [30, 23, 17, 16, 14], 'left' => 3]) : $d->text($this->t('There are no partners yet.', 'Bado hakuna washirika.'));
+            foreach (['requests' => ['Requests for partnership', 'Maombi ya ushirika'], 'training' => ['Requests for training', 'Maombi ya mafunzo']] as $key => $words) {
+                $d->text($this->t(...$words).": {$p[$key]['asked']}; ".$this->t("approved {$p[$key]['approved']}, waiting {$p[$key]['waiting']}.", "yaliyokubaliwa {$p[$key]['approved']}, yanayosubiri {$p[$key]['waiting']}."));
+            }
+            if ($p['training']['topics']) {
+                $d->text($this->t('Topics: ', 'Mada: ').implode(', ', array_map(fn ($q) => "{$q['topic']} ({$q['count']})", $p['training']['topics'])).'.');
+            }
+        }
+
+        if ($has('projects')) {
+            $d->heading($this->t('Projects', 'Miradi'));
+            foreach ($r['projects'] as $p) {
+                $dates = array_filter([$p['starts_on'] ? $this->t('from ', 'kuanzia ').$this->date($p['starts_on']) : null, $p['ends_on'] ? $this->t('to ', 'hadi ').$this->date($p['ends_on']) : null]);
+                $d->heading($this->name($p), 3)->text(implode(' · ', [$this->choice('nature', $p['nature']), $p['is_open'] ? $this->t('In progress', 'Unaendelea') : $this->t('Completed', 'Umekamilika'), ...$dates]), ['color' => '4B656C', 'size' => 20]);
+                if (isset($p['spent'])) {
+                    $d->text($this->t('Spent in this period: ', 'Imetumika kipindi hiki: ').$this->money($p['spent']).' · '.$this->t('in total: ', 'jumla: ').$this->money($p['spent_all']).($p['budget'] ? ' · '.$this->t('budget: ', 'bajeti: ').$this->money($p['budget']) : ''));
+                }
+                if ($p['budget'] ?? null) {
+                    $d->bars([[$this->t('Budget used', 'Bajeti iliyotumika'), round($p['spent_all'] / $p['budget'] * 100).'%', $p['spent_all'] / $p['budget'], DocxWriter::AMBER]]);
+                }
+                if ($x['projects'][$p['id']] ?? null) {
+                    $d->labelled($this->t('Result:', 'Matokeo:'), $x['projects'][$p['id']]);
+                }
+            }
+            if (! count($r['projects'])) {
+                $d->text($none);
+            }
+        }
+
+        if ($has('departments')) {
+            $d->heading($this->t('Departments', 'Idara'))->table([$this->t('Department', 'Idara'), $this->t('Leader', 'Kiongozi'), $this->t('People', 'Watu'), $this->t('Tasks finished', 'Kazi zilizokamilika')], collect($r['departments'])->map(fn ($p) => [$this->name($p), $p['leader'] ?? '–', $p['people'], $p['tasks']])->all(), ['widths' => [34, 32, 12, 22], 'left' => 2]);
+            foreach ($r['departments'] as $p) {
+                if ($x['departments'][$p['id']] ?? null) {
+                    $d->heading($this->name($p), 3)->text($x['departments'][$p['id']]);
+                }
+            }
+        }
+
+        if ($has('finance')) {
+            $d->heading($this->t('Finances', 'Fedha'), 1, true);
+            $this->finances($r['finance']);
+            if ($r['pledges']['count']) {
+                $d->text($this->t('Pledges: ', 'Ahadi: ').$r['pledges']['count'].$this->t(', worth ', ', zenye thamani ya ').$this->money($r['pledges']['amount']).$this->t('; paid so far ', '; zilizolipwa hadi sasa ').$this->money($r['pledges']['paid']).'.');
+            }
+            if ($r['assets']['kinds']) {
+                $d->text($this->t("Property: {$r['assets']['kinds']} kinds of items, recorded value ", "Mali: aina {$r['assets']['kinds']}, thamani iliyorekodiwa ").$this->money($r['assets']['value']).$this->t("; {$r['assets']['repair']} need repair or are broken.", "; {$r['assets']['repair']} zinahitaji matengenezo au zimeharibika."));
+            }
+        }
+
         $written('challenges', 'Challenges', 'Changamoto');
         $written('lessons', 'What we learned', 'Tuliyojifunza');
-        if (($x['plans'] ?? null) || count($r['coming'])) {
+        if ($has('plans') && (($x['plans'] ?? null) || count($r['coming']))) {
             $d->heading($this->t('Plans for the next period', 'Mipango ya kipindi kijacho'))->text($x['plans'] ?? '');
             if (count($r['coming'])) {
                 $d->table([$this->t('When', 'Lini'), $this->t('Programme', 'Programu'), $this->t('About', 'Maelezo')], collect($r['coming'])->map(fn ($e) => [$this->date($e['starts_on'], $e['month_only']), $this->name($e, 'title'), $this->name($e, 'details')])->all(), ['widths' => [20, 34, 46], 'left' => 3]);

@@ -51,7 +51,7 @@ class PartnerPageController extends Controller
     }
 
     /** Trained: took at least one class. Graduated: took enough of them. Counted from people in the centre's classes and those who belong to it. */
-    private function rows(bool $public)
+    public function rows(bool $public)
     {
         $centres = Centre::when($public, fn ($q) => $q->where('on_public_page', true))->whereNotNull('church')->orderBy('partner_since')->orderBy('id')->get(self::FIELDS);
         $people = User::active()->whereNotNull('centre_id')->get(['id', 'centre_id'])->map(fn ($u) => [$u->centre_id, $u->id])
