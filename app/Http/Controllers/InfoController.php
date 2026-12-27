@@ -14,7 +14,7 @@ class InfoController extends Controller
 
     public function show()
     {
-        return ['info' => Setting::read('info') ?: config('info'), 'own' => (bool) Setting::find('info'), 'photo' => ($v = Setting::read('founder_photo')['v'] ?? null) ? "/photos/founder?v=$v" : null];
+        return ['info' => Setting::read('info', config('info')), 'own' => (bool) Setting::find('info'), 'photo' => ($v = Setting::read('founder_photo')['v'] ?? null) ? "/photos/founder?v=$v" : null];
     }
 
     public function save(Request $request)
@@ -23,11 +23,11 @@ class InfoController extends Controller
             Setting::where('key', 'info')->delete();
         } else {
             $rules = ['founder' => 'required|array:name,title', 'founder.name' => 'required|string|max:120', 'founder.title' => 'required|array:sw,en', 'founder.title.*' => 'required|string|max:120'];
-            foreach (['story' => 6000, 'mission' => 600, 'verse' => 400, 'belief' => 600] as $key => $max) {
+            foreach (['story' => 6000, 'mission' => 600, 'verse' => 400, 'belief' => 600, 'when' => 600] as $key => $max) {
                 $rules += [$key => 'required|array:sw,en', "$key.sw" => "required|string|max:$max", "$key.en" => "required|string|max:$max"];
             }
             foreach (self::LISTS as $key) {
-                $rules += [$key => 'present|array|max:20', "$key.*" => 'array:name,text,note', "$key.*.name" => 'required|array:sw,en', "$key.*.name.*" => 'required|string|max:120', "$key.*.text" => 'required|array:sw,en', "$key.*.text.*" => 'required|string|max:600', "$key.*.note" => 'nullable|array:sw,en', "$key.*.note.*" => 'nullable|string|max:160'];
+                $rules += [$key => 'present|array|max:20', "$key.*" => 'array:name,text', "$key.*.name" => 'required|array:sw,en', "$key.*.name.*" => 'required|string|max:120', "$key.*.text" => 'required|array:sw,en', "$key.*.text.*" => 'required|string|max:600'];
             }
             Setting::updateOrCreate(['key' => 'info'], ['value' => $request->validate($rules)]);
         }

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import AuthLayout from '../layouts/AuthLayout.vue';
+import HelpLine from '../components/HelpLine.vue';
 import { me, usePage } from '../store';
 import { t } from '../i18n';
 /** Who KDTC is. The words are config/info.php, or the administrator's own. */
@@ -16,8 +17,7 @@ const w = (o) => (o ? t(o.en, o.sw) : '');
         <section class="mission"><h2>{{ t('Our mission', 'Utume wetu') }}</h2><p>{{ w(x.mission) }}</p></section>
         <section v-if="x.approach.length"><h2>{{ t('How we do it', 'Jinsi tunavyofanya') }}</h2><p class="belief">{{ w(x.belief) }}</p><div class="three"><div v-for="(i, n) in x.approach" :key="n"><h3>{{ w(i.name) }}</h3><p>{{ w(i.text) }}</p></div></div></section>
         <section v-if="x.work.length"><h2>{{ t('What we do', 'Tunachofanya') }}</h2><dl><div v-for="(i, n) in x.work" :key="n"><dt>{{ w(i.name) }}</dt><dd>{{ w(i.text) }}</dd></div></dl></section>
-        <section v-if="x.training.length" id="training"><h2>{{ t('Areas of training', 'Maeneo ya mafunzo') }}</h2><p>{{ t('For the classes that are open now, see the classes on the home page.', 'Kwa madarasa yaliyo wazi sasa, tazama madarasa kwenye ukurasa wa mwanzo.') }} <RouterLink to="/#classes">{{ t('See the classes', 'Tazama madarasa') }}</RouterLink></p>
-            <details v-for="(i, n) in x.training" :key="n"><summary>{{ w(i.name) }}</summary><p class="mb-1">{{ w(i.text) }}</p><p v-if="w(i.note)" class="note">{{ w(i.note) }}</p></details></section>
+        <section v-if="x.training.length" id="training"><h2>{{ t('Areas of training', 'Maeneo ya mafunzo') }}</h2><p class="belief">{{ w(x.when) }}</p><dl><div v-for="(i, n) in x.training" :key="n"><dt>{{ w(i.name) }}</dt><dd>{{ w(i.text) }}</dd></div></dl><p class="mt-3 mb-0"><RouterLink to="/#programmes">{{ t('See our calendar', 'Tazama kalenda yetu') }}</RouterLink></p><HelpLine topic="classes" :label="t('To ask for a training:', 'Kuomba mafunzo:')" :words="t('Shalom KDTC, I would like to ask for a training. Topic: ', 'Shalom KDTC, naomba mafunzo. Mada: ')" /></section>
         <section v-if="!me" class="join"><h2>{{ t('Ready to begin?', 'Uko tayari kuanza?') }}</h2><RouterLink class="btn btn-gold btn-lg" to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink></section>
     </div></AuthLayout>
 </template>
@@ -28,6 +28,5 @@ const w = (o) => (o ? t(o.en, o.sw) : '');
 .mission { background: var(--k-teal); color: var(--k-cream); border-radius: .8rem; padding: clamp(1.4rem, 4vw, 2.6rem); } .mission p { font-size: clamp(1.35rem, 3vw, 1.9rem); line-height: 1.3; margin: 0; } .mission h2 { color: var(--k-gold); font-size: 1.3rem; }
 .belief { max-width: 44em; } .three { display: grid; gap: 1.2rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); } .three > div { border-top: 3px solid var(--k-gold); padding-top: .8rem; } h3 { font-size: 1.35rem; }
 dl { display: grid; gap: 0 2.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin: 0; } dl > div { border-top: 1px solid var(--bs-border-color); padding: .9rem 0; } dt { font-size: 1.15rem; } dd { margin: 0; }
-details { border-top: 1px solid var(--bs-border-color); padding: .3rem 0; } details:last-child { border-bottom: 1px solid var(--bs-border-color); } summary { font-size: 1.2rem; font-weight: 800; padding: .7rem 0; cursor: pointer; } .note { color: var(--k-act); font-weight: 700; }
 @media (min-width: 900px) { .top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 3.5rem; align-items: start; } }
 </style>
