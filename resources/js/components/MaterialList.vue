@@ -22,5 +22,5 @@ const plays = (r) => r.youtube || r.drive || (r.file && r.kind === 'video');
 
 <style scoped>
 .item { display: flex; gap: .85rem; padding: .75rem 0; border-top: 1px solid var(--bs-border-color); } .text { flex: 1; min-width: 0; }
-.shot { position: relative; flex: none; width: 104px; aspect-ratio: 4 / 3; padding: 0; border: 0; border-radius: .5rem; background: var(--k-teal); object-fit: cover; overflow: hidden; align-self: flex-start; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 38px; }
+.shot { position: relative; flex: none; width: 112px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: .5rem; background: var(--k-teal); object-fit: cover; overflow: hidden; align-self: flex-start; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 38px; }
 </style>

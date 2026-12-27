@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { act, ask, can, usePage } from '../store';
 import { KINDS } from '../labels';
 import { date, t } from '../i18n';
-import { shrink } from '../pictures';
+import { shrink, thumbSize } from '../pictures';
 import MaterialForm from '../components/MaterialForm.vue';
 import MediaPlayer from '../components/MediaPlayer.vue';
 const page = usePage('library', { items: [], uploads: null });
@@ -25,6 +25,7 @@ const remove = async (r) => { if (await ask(t('Remove this from the library? An 
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Library', 'Maktaba') }}</h1><button v-if="can.library" class="btn btn-primary" :disabled="!page.ready" @click="open = true">{{ t('Add to library', 'Ongeza kwenye maktaba') }}</button></div>
         <input v-model="q" type="search" class="form-control" :aria-label="t('Search', 'Tafuta')" :placeholder="t('Search the library', 'Tafuta kwenye maktaba')">
         <div v-if="tabs.length > 2" class="d-flex flex-wrap gap-2"><button v-for="[k, label] in tabs" :key="k" class="btn btn-sm" :class="kind === k ? 'btn-dark' : 'btn-outline-primary'" @click="kind = k">{{ label }}</button></div>
+        <p v-if="page.data.items.some((r) => r.can_delete)" class="small text-secondary mb-0">{{ thumbSize() }}</p>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
         <div v-if="videos.length" class="films"><article v-for="r in videos" :key="r.id" class="card">
@@ -44,5 +45,5 @@ const remove = async (r) => { if (await ask(t('Remove this from the library? An 
 <style scoped>
 .films { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 1rem; } .films .card { overflow: hidden; }
 .shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; background: var(--k-teal); overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 62px; height: 62px; }
-.pictured { display: flex; gap: .85rem; align-items: flex-start; } .pictured > div { flex: 1; min-width: 0; } .pictured > img { width: 88px; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; flex: none; }
+.pictured { display: flex; gap: .85rem; align-items: flex-start; } .pictured > div { flex: 1; min-width: 0; } .pictured > img { width: 112px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; flex: none; }
 </style>

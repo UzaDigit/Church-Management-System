@@ -1,6 +1,9 @@
 import { say } from './store';
 import { t } from './i18n';
 
+/** The size asked for wherever a thumbnail is chosen. Every place that shows one uses the same 16:9 shape. */
+export const thumbSize = () => t('Best thumbnail size: 1280 × 720 pixels (wide, 16:9), JPG or PNG. Another shape is cut at the edges, so keep words and faces in the middle.', 'Ukubwa sahihi wa picha: 1280 × 720 pixels (ya mlalo, 16:9), JPG au PNG. Umbo lingine litakatwa pembeni, hivyo weka maneno na nyuso katikati.');
+
 /** Makes a chosen picture small enough to keep with the item. */
 export async function shrink(f) {
     const address = URL.createObjectURL(f);
