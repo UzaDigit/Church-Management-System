@@ -31,11 +31,12 @@ use Illuminate\Support\Facades\DB;
  */
 class StateBuilder
 {
-    public function __construct(private WeeklySchedule $schedule, private Growth $growth) {}
+    public function __construct(private WeeklySchedule $schedule, private Growth $growth, private ClassClock $clock) {}
 
     public function for(?User $user): array
     {
         $this->schedule->ensure();
+        $this->clock->tick();
         // The browser compares 'build' to know that a newer version of the app is out.
         $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'public' => $this->publicPage(), 'me' => null];
 
@@ -76,8 +77,6 @@ class StateBuilder
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
                 'bible' => app(BibleReading::class)->waits($user) ? 1 : 0,
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
-                // for the coordinator: weeks whose day has come and are still closed
-                'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
                 'attendance' => $user->takesAttendance() ? AttendanceController::unticked()->count() : 0,
                 'partners' => $user->isAdmin() ? PartnerApplication::where('status', 'pending')->count() : 0,
                 'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),

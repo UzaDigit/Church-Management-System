@@ -12,7 +12,7 @@ const remove = async (p) => { if (await ask(t('Delete this request?', 'Ufute omb
 <template>
     <div class="d-grid gap-3">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Prayer requests', 'Maombi') }}</h1><button class="btn btn-primary" @click="form.reset(); open = true">{{ t('Ask for prayer', 'Omba kuombewa') }}</button></div>
-        <HelpLine topic="prayer" :words="t('Shalom, I would like prayer.', 'Shalom, naomba tuombe pamoja.')" />
+        <HelpLine boxed topic="prayer" :words="t('Shalom, I would like prayer.', 'Shalom, naomba tuombe pamoja.')" />
         <div class="card"><div class="card-body">
             <div v-for="p in store.state.prayers" :key="p.id" class="list-row"><div><p class="words mb-1">{{ p.body }}</p><div class="small text-secondary">{{ p.name }} · {{ date(p.date) }} · {{ p.visibility === 'team' ? t('Prayer team only', 'Timu ya Maombi tu') : t('All members', 'Wanachama wote') }}</div></div>
                 <div class="d-flex flex-wrap gap-2 align-items-center"><span v-if="p.answered" class="badge b-ok">{{ t('Answered', 'Limejibiwa') }}</span>

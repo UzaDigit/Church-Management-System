@@ -19,9 +19,9 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 </script>
 
 <template>
-    <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-3 py-2">
+    <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-2 gap-sm-3 py-2">
         <img src="/logo.png" alt="KDTC" width="48" height="48"><b class="site-name">Kingdom Discipleship Training Centre</b>
-        <LangSwitch /><RouterLink class="btn btn-sm btn-gold" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
+        <LangSwitch /><RouterLink class="btn btn-sm btn-gold rounded-pill px-3" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
     </div><SiteNav /></header>
 
     <section class="hero"><div class="container-xl hero-in"><div class="hero-text">

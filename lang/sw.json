@@ -162,5 +162,6 @@
     "Set the time the meeting begins.": "Weka saa mkutano unapoanza.",
     "This request is already waiting. KDTC will contact you.": "Ombi hili tayari linasubiri. KDTC itawasiliana nawe.",
     "Approved training request": "Alikubali ombi la mafunzo",
-    "Approved": "Limekubaliwa"
+    "Approved": "Limekubaliwa",
+    "Class ended by the calendar": "Darasa limemalizika kwa kalenda"
 }

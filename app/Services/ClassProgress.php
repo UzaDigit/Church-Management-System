@@ -29,7 +29,7 @@ class ClassProgress
         $was = $student->completed_on;
         $student->setWeeks($weeks);
         if (! $was && $student->completed_on) {
-            Notice::send($student->id, 'Congratulations, you have graduated. Your certificate is ready.', 'Hongera, umehitimu. Cheti chako kiko tayari.', 'classes', 'graduate');
+            Notice::send($student->id, 'Congratulations, you have graduated. Your certificate is ready.', 'Hongera, umehitimu. Cheti chako kiko tayari.', 'classes', 'graduate', true);
             Notice::send(User::office(null), $student->name.' has graduated. The certificate is ready to send.', $student->name.' amehitimu. Cheti kiko tayari kutumwa.', 'certificates', 'graduate');
         }
     }

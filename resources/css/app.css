@@ -62,3 +62,9 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 /* The full name beside the logo on public pages. */
 .site-name { flex: 1 1 0; min-width: 0; line-height: 1.15; font-size: 1rem; }
 @media (min-width: 768px) { .site-name { font-size: 1.15rem; } }
+
+/* Buttons of the dark bar at the top: an icon, with a word only where it is needed. */
+.top-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; height: 44px; padding: 0 .6rem; border: 0; border-radius: 22px; background: #ffffff1a; color: var(--k-cream); text-decoration: none; font-size: 1rem; } .top-btn:hover { background: #ffffff33; color: #fff; } .top-btn > i { position: absolute; top: -3px; right: -3px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: var(--k-gold); color: var(--k-deep); font-style: normal; font-size: .8rem; font-weight: 800; line-height: 21px; text-align: center; }
+
+/* The main button of a part takes the whole width of a phone. */
+@media (max-width: 575px) { .wide { display: block; width: 100%; } }

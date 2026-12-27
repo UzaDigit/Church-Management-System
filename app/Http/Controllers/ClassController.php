@@ -9,6 +9,7 @@ use App\Models\Notice;
 use App\Models\Resource;
 use App\Models\StudyClass;
 use App\Models\User;
+use App\Services\ClassClock;
 use App\Services\ClassProgress;
 use App\Services\FileStorage;
 use App\Services\Meetings;
@@ -24,10 +25,11 @@ use Illuminate\Validation\Rule;
  */
 class ClassController extends Controller
 {
-    public function __construct(private ClassProgress $progress) {}
+    public function __construct(private ClassProgress $progress, private ClassClock $clock) {}
 
     public function index(Request $request)
     {
+        $this->clock->tick();
         $me = $request->user();
         $manage = $me->managesClasses();
         $lessons = Lesson::inOrder()->get(['week', 'title_sw', 'title_en', 'verse'])->keyBy('week');
@@ -43,6 +45,7 @@ class ClassController extends Controller
                 $teaches = $c->weeks->contains(fn ($w) => $w->taughtBy($me));
 
                 return $c->only(['id', 'name', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling']) + [
+                    'last_on' => $c->weeks->max('held_on'),
                     'teacher' => $c->teacher?->name, 'start_time' => $c->start_time, 'meeting_url' => $manage || $teaches ? $c->meeting_url : null, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
                     'weeks' => $c->weeks->map(fn ($w) => $this->week($w, $c, $lessons, $me, $enrolled)),
                     // Fellow students are not listed to each other.
@@ -58,7 +61,7 @@ class ClassController extends Controller
         $lesson = $lessons[$w->week] ?? null;
         $teach = $w->taughtBy($me);
         $row = ['week' => $w->week, 'title_sw' => $w->title ?? $lesson?->title_sw, 'title_en' => $w->title ?? $lesson?->title_en, 'verse' => $w->verse ?? $lesson?->verse,
-            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'due' => ! $w->isActive() && ! $w->hasEnded() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
+            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
@@ -79,7 +82,7 @@ class ClassController extends Controller
             Notice::send($class->teacher_id, 'You teach the class: '.$class->name, 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes', 'class_teacher');
         }
         if ($class->wasChanged('is_open')) {
-            $this->graduate($class);
+            $this->clock->graduate($class);
         }
 
         return $this->done(__('Saved'));
@@ -168,17 +171,13 @@ class ClassController extends Controller
         if ($active === $row->isActive()) {
             return $this->done();
         }
-        $row->update(['activated_at' => $active ? now() : null, 'activated_by' => $active ? $request->user()->id : null,
-            // Closed before its day, it was only opened by mistake and is still to come.
-            'ended_at' => ! $active && $row->held_on <= now()->toDateString() ? now() : null]);
-        AuditEntry::record($active ? 'Opened class week' : 'Closed class week', $class->name.', '.$week);
         if ($active) {
-            $lesson = Lesson::where('week', $week)->first();
-            Notice::send($class->students()->pluck('users.id'), "Week $week is open: ".($row->title ?? $lesson?->title_en), "Wiki ya $week imefunguliwa: ".($row->title ?? $lesson?->title_sw), 'classes', 'class_week');
-            if ($week === StudyClass::WEEKS) {
-                $this->graduate($class);
-            }
+            $this->clock->open($row, $request->user());
+        } else {
+            // Closed before its day, it was only opened by mistake and is still to come.
+            $row->update(['activated_at' => null, 'activated_by' => null, 'ended_at' => $row->startsAt()->lessThanOrEqualTo(now()) ? now() : null]);
         }
+        AuditEntry::record($active ? 'Opened class week' : 'Closed class week', $class->name.', '.$week);
 
         return $this->done($active ? __('Week :n is open to the students', ['n' => $week]) : ($row->hasEnded() ? __('Week :n has ended', ['n' => $week]) : __('Week :n is closed again', ['n' => $week])));
     }
@@ -224,11 +223,5 @@ class ClassController extends Controller
         }
 
         return $this->done(__('Removed'));
-    }
-
-    /** When the last week opens or the class ends, those with enough classes graduate. */
-    private function graduate(StudyClass $class): void
-    {
-        $class->students()->get()->each(fn ($s) => $this->progress->update($s, $s->weeks_completed));
     }
 }

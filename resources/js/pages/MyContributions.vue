@@ -17,7 +17,7 @@ const campaign = computed(() => store.state.funds.find((f) => f.is_campaign));
 <template>
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('My contributions', 'Michango yangu') }}</h1><button class="btn btn-primary" @click="giving = true">{{ t('Contribute', 'Changia') }}</button></div>
-        <HelpLine topic="giving" :words="t('Shalom, I have a question about my contribution.', 'Shalom, nina swali kuhusu mchango wangu.')" />
+        <HelpLine boxed topic="giving" :words="t('Shalom, I have a question about my contribution.', 'Shalom, nina swali kuhusu mchango wangu.')" />
         <div class="row g-4">
             <div class="col-lg-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('What you gave to', 'Ulichochangia') }}</h2><div v-for="x in byFund" :key="x.f.id" class="list-row"><span>{{ tr(x.f) }}</span><b class="num">{{ money(x.total) }}</b></div><div class="list-row"><b>{{ t('Total', 'Jumla') }}</b><b class="num">{{ money(confirmed.reduce((s, c) => s + c.amount, 0)) }}</b></div></div></div></div>
             <div v-if="campaign" class="col-lg-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ tr(campaign) }}</h2><div class="d-flex flex-wrap justify-content-between"><b class="num">{{ money(campaign.received) }}</b><span class="text-secondary num">{{ t('of', 'kati ya') }} {{ money(campaign.goal) }}</span></div><div class="progress mt-2"><div class="progress-bar" :style="{ width: Math.min(100, (campaign.received / campaign.goal) * 100) + '%' }"></div></div></div></div></div>

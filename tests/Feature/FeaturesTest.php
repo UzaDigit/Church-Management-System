@@ -145,10 +145,10 @@ class FeaturesTest extends TestCase
     {
         [$admin, $asha, $guest] = [$this->person('admin'), $this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Mgeni'])];
         $teacher = $this->person('member', ['name' => 'Teacher']);
-        $this->actingAs($admin)->postJson('/api/classes', ['name' => 'Darasa 1', 'starts_on' => now()->toDateString()])->assertOk();
-        $class = $this->getJson('/api/classes')->assertJsonCount(10, 'classes.0.weeks')->assertJsonPath('classes.0.weeks.0.due', true)->assertJsonPath('classes.0.weeks.1.held_on', now()->addWeek()->toDateString())->json('classes.0');
+        $this->travelTo(now()->setTime(8, 0));   // the lesson is in the afternoon, so nothing has opened by itself yet
+        $this->actingAs($admin)->postJson('/api/classes', ['name' => 'Darasa 1', 'starts_on' => now()->toDateString(), 'start_time' => '16:00'])->assertOk();
+        $class = $this->getJson('/api/classes')->assertJsonCount(10, 'classes.0.weeks')->assertJsonPath('classes.0.weeks.0.active', false)->assertJsonPath('classes.0.weeks.1.held_on', now()->addWeek()->toDateString())->json('classes.0');
         $id = $class['id'];
-        $this->getJson('/api/state')->assertJsonPath('state.counts.classes', 1);
         $plan = ['title' => 'Mimi ni nani?', 'verse' => 'Mwanzo 1:27', 'held_on' => now()->toDateString(), 'teacher_id' => $teacher->id, 'notes' => 'Siri ya wiki'];
         $this->putJson("/api/classes/$id/weeks/1", $plan)->assertOk();
         $this->assertNull(\App\Models\ClassWeek::first()->title);   // the usual topic keeps both languages
@@ -436,12 +436,9 @@ class FeaturesTest extends TestCase
         $class = \App\Models\StudyClass::create(['name' => 'Darasa', 'teacher_id' => $admin->id, 'starts_on' => now()->toDateString()]);
         $set = fn (int $week, bool $on) => $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/$week/activate", ['active' => $on])->assertOk();
         $see = fn (int $n) => collect($this->getJson('/api/public/classes')->json("classes.0.weeks.$n"))->only(['active', 'ended'])->values()->all();
-        $this->assertSame([false, false], $see(0));
-        $set(1, true);
         $this->assertSame([true, false], $see(0));
         $set(1, false);
         $this->assertSame([false, true], $see(0));
-        $this->getJson('/api/state')->assertJsonPath('state.counts.classes', 0);   // nobody is asked to open it again
         $set(2, true);
         $set(2, false);
         $this->assertSame([false, false], $see(1));   // its day is still to come
@@ -779,5 +776,38 @@ class FeaturesTest extends TestCase
         $this->actingAs($admin)->postJson('/api/partners/1/approve', ['note' => 'Tarehe 5'])->assertOk();
         $this->assertSame($before, Centre::count());
         $this->getJson('/api/partners')->assertJsonPath('rows.1.status', 'approved')->assertJsonPath('rows.1.umbrella', 'bakwata');
+    }
+
+    public function test_classes_follow_the_date_and_time_by_themselves(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 09:00'));
+        $admin = $this->person('admin'); $asha = $this->person();
+        $class = \App\Models\StudyClass::create(['name' => 'Darasa', 'starts_on' => '2027-03-01', 'start_time' => '16:00', 'is_open' => true, 'enrolling' => true]);
+        $class->students()->attach($asha->id);
+        $asha->update(['weeks_completed' => 7]);
+        $week = fn (int $n) => $class->weeks()->where('week', $n)->first();
+        $told = fn () => Notice::where('user_id', $asha->id)->where('page', 'classes')->orderByDesc('id')->value('text_sw');
+        $this->actingAs($asha)->getJson('/api/state')->assertJsonPath('state.meetings.0.meeting.live', false)->assertJsonPath('state.meetings.0.meeting.online', false);
+        $this->assertFalse($week(1)->isActive());
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-01 16:00'));
+        $this->getJson('/api/state')->assertJsonPath('state.meetings.0.meeting.live', true)->assertJsonPath('state.meetings.0.meeting.url', null);
+        $this->assertTrue($week(1)->isActive());
+        $this->assertStringStartsWith('Darasa linaendelea sasa, wiki ya 1', $told());
+        $this->getJson('/api/state');
+        $this->assertSame(1, Notice::where('user_id', $asha->id)->where('page', 'classes')->count());
+        // Closed on its day: it has ended, and the clock does not open it again.
+        $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/1/activate", ['active' => false])->assertOk();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-03-09 10:00'));
+        $this->getJson('/api/public/classes')->assertJsonPath('classes.0.weeks.0.ended', true)->assertJsonPath('classes.0.weeks.1.active', true)->assertJsonPath('classes.0.weeks.2.active', false);
+        $this->assertStringContainsString('wiki ya 2 imefunguliwa', mb_strtolower($told()));   // seen a day late, so not "now"
+        // The day after the last week.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-05-04 00:01'));
+        $this->getJson('/api/public/classes')->assertJsonCount(0, 'classes')->assertJsonCount(1, 'finished');
+        $this->assertFalse($class->fresh()->is_open);
+        $this->assertNotNull($asha->fresh()->completed_on);
+        $this->putJson("/api/classes/{$class->id}", ['name' => 'Darasa', 'starts_on' => '2027-03-01', 'start_time' => '16:00', 'is_open' => true])->assertOk();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-05-05 00:01'));
+        $this->getJson('/api/state');
+        $this->assertTrue($class->fresh()->is_open);   // opened again by a person
     }
 }

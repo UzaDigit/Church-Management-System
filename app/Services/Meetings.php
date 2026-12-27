@@ -16,10 +16,10 @@ class Meetings
 {
     public const RULE = 'nullable|url:https|max:500';
 
-    /** What one person gets about a meeting. Null when it has no link, or is over. */
+    /** What one person gets about a meeting. Null when it has no time, or is over. */
     public static function present(?string $url, string $day, ?string $time, bool $leads, ?array $mark = null): ?array
     {
-        if (! $url || ! $time) {
+        if (! $time) {
             return null;
         }
         $at = Carbon::parse($day.' '.substr($time, 0, 5));
@@ -30,7 +30,7 @@ class Meetings
         $live = $at->lessThanOrEqualTo(now());
 
         // 'mark' is where the app says "I am here" when the person presses the button.
-        return ['at' => $at->timestamp, 'until' => $until->timestamp, 'live' => $live, 'leads' => $leads, 'url' => $live || $leads ? $url : null, 'mark' => $live ? $mark : null];
+        return ['online' => (bool) $url, 'at' => $at->timestamp, 'until' => $until->timestamp, 'live' => $live, 'leads' => $leads, 'url' => $live || $leads ? $url : null, 'mark' => $live ? $mark : null];
     }
 
     public static function ofActivity(Activity $a, bool $leads, bool $going): ?array
@@ -38,13 +38,16 @@ class Meetings
         if ($a->month_only || $a->cancelled) {
             return null;
         }
+        if (! ($url = $a->meeting_url ?? $a->weeklySession?->meeting_url)) {
+            return null;
+        }
         // An event of several days has a meeting on each of them.
         $day = $a->ends_on ? min($a->ends_on, max($a->starts_on, now()->toDateString())) : $a->starts_on;
 
-        return self::present($a->meeting_url ?? $a->weeklySession?->meeting_url, $day, $a->start_time, $leads, $going ? null : ["activities/{$a->id}/going", ['going' => true]]);
+        return self::present($url, $day, $a->start_time, $leads, $going ? null : ["activities/{$a->id}/going", ['going' => true]]);
     }
 
-    /** For students of the class and its teachers. A week that was ended has no meeting. */
+    /** For students of the class and its teachers, also when it is held in a room. A week that was ended has none. */
     public static function ofWeek(ClassWeek $w, User $user, bool $enrolled, bool $claimed): ?array
     {
         $leads = $w->taughtBy($user);
@@ -68,7 +71,7 @@ class Meetings
             $rows[] = ['key' => "a{$a->id}", 'title_sw' => $a->title_sw, 'title_en' => $a->title_en, 'meeting' => self::ofActivity($a, $user->managesActivitiesOf($a->department_id), (bool) $a->people->first()?->pivot->going)];
         }
         $weeks = ClassWeek::with(['studyClass' => fn ($q) => $q->withExists(['students as enrolled' => fn ($q) => $q->whereKey($user->id)]), 'claims' => fn ($q) => $q->whereKey($user->id)])->whereIn('held_on', $days)
-            ->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->where(fn ($q) => $q->whereNotNull('meeting_url')->orWhereNotNull('class_weeks.meeting_url')))->get();
+            ->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->where(fn ($q) => $q->whereNotNull('start_time')->orWhereNotNull('class_weeks.start_time')))->get();
         $lessons = $weeks->isEmpty() ? collect() : Lesson::get(['week', 'title_sw', 'title_en'])->keyBy('week');
         foreach ($weeks as $w) {
             $rows[] = ['key' => "w{$w->id}", 'title_sw' => $w->studyClass->name.': '.($w->title ?? $lessons[$w->week]?->title_sw), 'title_en' => $w->studyClass->name.': '.($w->title ?? $lessons[$w->week]?->title_en),

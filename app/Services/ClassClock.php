@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AuditEntry;
+use App\Models\ClassWeek;
+use App\Models\Lesson;
+use App\Models\Notice;
+use App\Models\StudyClass;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Classes follow the date and the time. A week opens by itself when its moment comes, and a class ends the day after its last week.
+ * There is no timer on the server: the first request of each minute does the work, whoever sends it.
+ */
+class ClassClock
+{
+    public function __construct(private ClassProgress $progress) {}
+
+    public function tick(): void
+    {
+        if (! Cache::add('class-clock-'.now()->format('YmdHi'), true, 120)) {
+            return;
+        }
+        $today = now()->toDateString();
+        foreach (ClassWeek::with('studyClass')->whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', $today)->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->orderBy('held_on')->get() as $week) {
+            if ($week->startsAt()->lessThanOrEqualTo(now())) {
+                $this->open($week, null);
+            }
+        }
+        $over = StudyClass::where('is_open', true)->whereNull('clock_closed_at')->whereDoesntHave('weeks', fn ($q) => $q->where('held_on', '>=', $today))->get();
+        foreach ($over as $class) {
+            if (StudyClass::whereKey($class->id)->where('is_open', true)->whereNull('clock_closed_at')->update(['is_open' => false, 'clock_closed_at' => now()])) {
+                AuditEntry::create(['action' => 'Class ended by the calendar', 'subject' => $class->name]);
+                $this->graduate($class);
+            }
+        }
+    }
+
+    /** Opens a week and tells the students. $by is null when the clock did it. */
+    public function open(ClassWeek $week, ?User $by): void
+    {
+        // Two people may arrive in the same second; only one of them opens it.
+        if (! ClassWeek::whereKey($week->id)->whereNull('activated_at')->update(['activated_at' => now(), 'activated_by' => $by?->id, 'ended_at' => null, 'updated_at' => now()])) {
+            return;
+        }
+        $week->refresh();
+        $class = $week->studyClass;
+        $lesson = Lesson::where('week', $week->week)->first();
+        [$en, $sw] = [$week->title ?? $lesson?->title_en, $week->title ?? $lesson?->title_sw];
+        $live = $week->start_time ?? $class->start_time ? $week->phase() === 'live' : false;
+        Notice::send($class->students()->pluck('users.id'), ($live ? "The class is on now, week {$week->week}: " : "Week {$week->week} is open: ").$en, ($live ? "Darasa linaendelea sasa, wiki ya {$week->week}: " : "Wiki ya {$week->week} imefunguliwa: ").$sw, 'classes', 'class_week', $by === null);
+        if ($week->week === StudyClass::WEEKS) {
+            $this->graduate($class);
+        }
+    }
+
+    /** When the last week opens or the class ends, those with enough classes graduate. */
+    public function graduate(StudyClass $class): void
+    {
+        $class->students()->get()->each(fn ($s) => $this->progress->update($s, $s->weeks_completed));
+    }
+}

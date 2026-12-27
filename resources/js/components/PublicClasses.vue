@@ -1,13 +1,16 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, me, store } from '../store';
+import { api, clockNow, me, phase, store } from '../store';
 import { KINDS } from '../labels';
-import { date, t, today, tr } from '../i18n';
+import { clock, date, t, today, tr } from '../i18n';
 /** Classes and library on the public page. Everything can be seen; opening anything begins with membership. */
 const router = useRouter();
 const data = ref(null); const gate = ref(null); const open = ref(null);
-onMounted(async () => { try { data.value = await api('GET', 'public/classes'); } catch { data.value = { classes: [], library: [], needed: 7 }; } });
+const get = async () => { try { data.value = await api('GET', 'public/classes'); } catch { data.value ??= { classes: [], library: [], needed: 7 }; } };
+onMounted(get);
+// The server opens a week when its time comes.
+let asked = 0; watch(clockNow, () => { if (Date.now() - asked > 20000 && data.value?.classes.some((c) => c.weeks.some((w) => !w.active && !w.ended && phase(w) !== 'soon'))) { asked = Date.now(); get(); } });
 const centre = (id) => store.state.public.centres.find((c) => c.id === id)?.name;
 const active = computed(() => me.value?.status === 'active');
 const join = (c) => (active.value ? router.push('/app/classes') : (gate.value = { kind: 'join', c }));
@@ -25,9 +28,9 @@ const hide = (e) => { e.target.style.display = 'none'; };
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ c.name }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div>
                 <button v-if="c.enrolling" class="btn btn-primary btn-lg" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button><span v-else class="badge b-plain">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span></div>
             <div class="weeks"><div v-for="w in c.weeks" :key="w.week" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }">
-                <div class="shot"><img v-if="w.picture" :src="w.picture" alt="" loading="lazy" @error="hide"><span class="week-no">{{ t('Week', 'Wiki') }} {{ w.week }}</span><span v-if="w.ended" class="over">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="w.active" class="over now">{{ t('Open now', 'Liko wazi') }}</span></div>
+                <div class="shot"><img v-if="w.picture" :src="w.picture" alt="" loading="lazy" @error="hide"><span class="week-no">{{ t('Week', 'Wiki') }} {{ w.week }}</span><span v-if="w.ended" class="over">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="phase(w) === 'live'" class="over now">{{ t('On now', 'Linaendelea sasa') }}</span><span v-else-if="phase(w) === 'held'" class="over">{{ t('Held', 'Limefanyika') }}</span></div>
                 <div class="card-body"><div :class="{ blur: !w.active && !w.ended }"><h4 class="h5 mb-1">{{ tr(w, 'title') }}</h4><div class="small text-secondary">{{ [w.verse, w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</div></div>
-                    <div class="small mt-1"><template v-if="w.active">{{ date(w.held_on) }}</template><b v-else-if="w.ended">{{ t('This lesson ended. It was held on ', 'Somo hili limemalizika. Lilifanyika ') + date(w.held_on) }}</b><b v-else>{{ t('Opens ', 'Itafunguliwa ') + date(w.held_on) }}</b></div>
+                    <div class="small mt-1"><b v-if="w.ended">{{ t('This lesson ended. It was held on ', 'Somo hili limemalizika. Lilifanyika ') + date(w.held_on) }}</b><b v-else-if="phase(w) === 'live'">{{ t('Today', 'Leo') }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b><span v-else-if="phase(w) === 'held'">{{ t('Held on ', 'Lilifanyika ') + date(w.held_on) }}</span><b v-else>{{ t('Begins ', 'Litaanza ') + date(w.held_on) }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b></div>
                     <ul v-if="w.active && (w.has_notes || w.materials.length)" class="things"><li v-if="w.has_notes"><span>{{ t('Class notes', 'Maelezo ya somo') }}</span><button class="btn btn-sm btn-outline-primary" @click="ask('document', c)">{{ t('Read', 'Soma') }}</button></li><li v-for="m in w.materials" :key="m.id"><img v-if="m.picture" :src="m.picture" alt="" loading="lazy" @error="hide"><span>{{ m.title }} <small class="text-secondary">{{ KINDS[m.kind]() }}</small></span><button class="btn btn-sm btn-outline-primary" @click="ask(m.kind, c)">{{ act[m.kind]?.() ?? t('Open', 'Fungua') }}</button></li></ul></div></div></div>
             <p class="small text-secondary mt-2 mb-0 d-md-none">{{ t('Swipe left to see all the weeks.', 'Peleka kushoto uone wiki zote.') }}</p>
         </article>

@@ -77,6 +77,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Pictures: `crop()` in `picture.js` opens `CropBox.vue`, where the person drags and enlarges; logos use `fit()` and are never cut.
 - Online meetings: `App\Services\Meetings` decides when a link leaves the server (at its time, or to whoever leads it). `MeetingLink.vue` counts down and asks again at the time; `MeetingBar.vue` is on every member page.
 - Requests at `/partner`: `purpose` partner (approval makes a centre) or training (one topic, no centre); `/partner?topic=2` opens on a topic of the About page.
+- Classes follow the clock: `ClassClock::tick()` runs in the first request of each minute, opens weeks at their day and time, and ends a class the day after its last week. `phase()` (PHP and `store.js`) says soon, live or held.
 - Places: `public/places/<region>.json` holds district, ward and street (see its README.txt). `PlaceFields.vue` lets someone write a name that is missing, so the server checks only that the fields are filled.
 - Registration has three steps: account, about you, and salvation (the meaning first, then the question). The salvation answer has its own rules in `AuthController` and only the member gives it.
 - Member details: the questions are in `config/about.php`, the answers in `member_details` (one column each). The screens (`AboutFields.vue`, `AboutList.vue`), the checks (`MemberDetail::rules`), the figures and the Excel file read that list. Only the member, administrators and those who may manage members see them.

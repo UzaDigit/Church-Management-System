@@ -7,6 +7,7 @@ use App\Models\ClassWeek;
 use App\Models\Lesson;
 use App\Models\StudyClass;
 use App\Models\User;
+use App\Services\ClassClock;
 use App\Services\ClassProgress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ClassClock $clock)
     {
+        $clock->tick();
         abort_unless($request->user()->takesAttendance(), 403);
         $day = $request->validate(['date' => 'nullable|date_format:Y-m-d'])['date'] ?? now()->toDateString();
         $lessons = Lesson::get()->keyBy('week');
@@ -32,7 +34,7 @@ class AttendanceController extends Controller
         $weeks = ClassWeek::with(['studyClass.students:id,name,phone,department_id', 'claims:id'])->where('held_on', $day)->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->orWhereIn('id', DB::table('lesson_progress')->select('study_class_id')))->get();
         $took = DB::table('lesson_progress')->whereIn('user_id', $weeks->flatMap(fn ($w) => $w->studyClass->students->pluck('id'))->unique())->get(['user_id', 'week'])->mapWithKeys(fn ($r) => ["$r->user_id-$r->week" => true]);
         $classes = $weeks->map(fn (ClassWeek $w) => ['type' => 'class', 'id' => $w->id, 'title_sw' => 'Wiki ya '.$w->week.': '.($w->title ?? $lessons[$w->week]?->title_sw), 'title_en' => 'Week '.$w->week.': '.($w->title ?? $lessons[$w->week]?->title_en),
-            'class' => $w->studyClass->name, 'time' => null, 'can_tick' => $w->mayBeMarked(),
+            'class' => $w->studyClass->name, 'time' => $w->start_time ?? $w->studyClass->start_time, 'can_tick' => $w->mayBeMarked(),
             'people' => $w->studyClass->students->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => true, 'came' => isset($took["$u->id-$w->week"]), 'says' => $w->claims->contains('id', $u->id)]))]);
 
         return ['date' => $day, 'today' => now()->toDateString(), 'lists' => [...$classes, ...$events], 'waiting' => $this->waiting($lessons)];

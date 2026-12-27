@@ -1,4 +1,4 @@
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { locale, t } from './i18n';
 
 /** Everything the server allows this person to see (see app/Services/StateBuilder.php). */
@@ -113,3 +113,8 @@ export function useForm(values) {
 
 export const fund = (id) => store.state.funds?.find((f) => f.id === id);
 export const department = (id) => (store.state.departments ?? store.state.public.departments).find((d) => d.id === id);
+
+/** The clock of the page, moving every few seconds, for whatever begins and ends by time. */
+export const clockNow = ref(serverNow()); setInterval(() => { clockNow.value = serverNow(); }, 3000);
+/** soon, live or held, from the server's 'at' and 'until' (seconds). */
+export const phase = (x) => (clockNow.value < x.at * 1000 ? 'soon' : clockNow.value < x.until * 1000 ? 'live' : 'held');

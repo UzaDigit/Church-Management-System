@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /** One of the ten weeks of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
 class ClassWeek extends Model
@@ -23,6 +24,14 @@ class ClassWeek extends Model
 
     /** Address of the lesson's picture, open to everyone. */
     public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }
+
+    /** The moment the lesson begins. Without a time, the whole day counts. */
+    public function startsAt(): Carbon { return Carbon::parse(trim($this->held_on.' '.($this->start_time ?? $this->studyClass->start_time))); }
+
+    public function endsAt(): Carbon { return $this->start_time ?? $this->studyClass->start_time ? $this->startsAt()->addHours(config('kdtc.meeting_hours')) : $this->startsAt()->endOfDay(); }
+
+    /** By the date and time alone: soon, live or held. */
+    public function phase(): string { return now()->lessThan($this->startsAt()) ? 'soon' : (now()->lessThan($this->endsAt()) ? 'live' : 'held'); }
 
     public function isActive(): bool { return $this->activated_at !== null; }
 
