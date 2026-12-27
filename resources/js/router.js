@@ -23,6 +23,7 @@ const router = createRouter({
                 page('prayer', 'prayer', () => import('./pages/Prayer.vue')),
                 page('classes', 'classes', () => import('./pages/Classes.vue')),
                 page('growth', 'growth', () => import('./pages/Growth.vue')),
+                page('kdtc-report', 'kdtc-report', () => import('./pages/OrganisationReport.vue'), 'seeFinance'),
                 page('statement', 'statement', () => import('./pages/Statement.vue'), 'seeFinance'),
                 page('library', 'library', () => import('./pages/Library.vue')),
                 page('tasks', 'tasks', () => import('./pages/Tasks.vue')),

@@ -7,6 +7,7 @@ use App\Models\GrowthCheck;
 use App\Models\StudyClass;
 use App\Models\Task;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -16,12 +17,13 @@ class Growth
     public const STEPS = ['joined', 'attending', 'learning', 'completed', 'serving', 'discipling'];
 
     /** @param Collection<int, User> $users */
-    public function steps(Collection $users): Collection
+    public function steps(Collection $users, ?CarbonInterface $on = null): Collection
     {
+        $on ??= now();
         $ids = $users->pluck('id');
         $attended = DB::table('activity_user')->join('activities', 'activities.id', '=', 'activity_user.activity_id')->whereIn('user_id', $ids)
-            ->where('attended', true)->where('activities.starts_on', '>=', now()->subDays(90)->toDateString())->groupBy('user_id')->selectRaw('user_id, count(*) as total')->pluck('total', 'user_id');
-        $worked = Task::whereIn('assigned_to', $ids)->where('done_on', '>=', now()->subDays(180)->toDateString())->distinct()->pluck('assigned_to')->flip();
+            ->where('attended', true)->whereBetween('activities.starts_on', [$on->copy()->subDays(90)->toDateString(), $on->toDateString()])->groupBy('user_id')->selectRaw('user_id, count(*) as total')->pluck('total', 'user_id');
+        $worked = Task::whereIn('assigned_to', $ids)->whereBetween('done_on', [$on->copy()->subDays(180)->toDateString(), $on->toDateString()])->distinct()->pluck('assigned_to')->flip();
         $teaches = StudyClass::whereIn('teacher_id', $ids)->distinct()->pluck('teacher_id')->flip();
         $cares = FollowUp::whereIn('assigned_to', $ids)->whereNotNull('done_on')->distinct()->pluck('assigned_to')->flip();
 
@@ -43,12 +45,13 @@ class Growth
     }
 
     /** For leaders: counts and averages only, and no average from fewer than five people. */
-    public function overview(): array
+    public function overview(?CarbonInterface $on = null): array
     {
+        $on = $on && $on->lt(now()) ? $on : now();
         $users = User::active()->get(['id', 'department_id', 'position', 'weeks_completed']);
-        $steps = $this->steps($users);
-        $checks = GrowthCheck::whereIn('user_id', $users->pluck('id'))->orderBy('taken_on')->orderBy('id')->get()->groupBy('user_id');
-        $latest = $checks->map->last()->filter(fn ($c) => $c->taken_on >= now()->subDays(180)->toDateString());
+        $steps = $this->steps($users, $on);
+        $checks = GrowthCheck::where('taken_on', '<=', $on->toDateString())->whereIn('user_id', $users->pluck('id'))->orderBy('taken_on')->orderBy('id')->get()->groupBy('user_id');
+        $latest = $checks->map->last()->filter(fn ($c) => $c->taken_on >= $on->copy()->subDays(180)->toDateString());
         $twice = $checks->filter(fn ($g) => $g->count() > 1);
         $least = config('growth.smallest_group');
         $average = fn (Collection $list) => $list->count() < $least ? null : collect(array_keys(config('growth.areas')))

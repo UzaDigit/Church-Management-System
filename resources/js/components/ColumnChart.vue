@@ -7,7 +7,7 @@ const props = defineProps({ rows: Array, series: Array, unit: { type: String, de
 const on = ref(null);
 const table = ref(false);
 const max = computed(() => Math.max(0, ...props.rows.flatMap((r) => r.values)));
-const top = computed(() => { const m = max.value || 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 1.5, 2, 3, 4, 5, 8, 10].map((k) => k * p).find((v) => v >= m && (m >= 4 || Number.isInteger(v / 2))) ?? 10 * p; });
+const top = computed(() => { const m = max.value || 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 1.5, 2, 3, 4, 5, 8, 10].map((k) => k * p).find((v) => v >= m && (v >= 100 || Number.isInteger(v / 2))) ?? 10 * p; });
 const every = computed(() => Math.ceil(props.rows.length / 8));
 const full = (v) => props.unit + v.toLocaleString('en-US');
 </script>

@@ -12,6 +12,7 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\GrowthController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
@@ -103,6 +104,7 @@ Route::prefix('api')->group(function () {
 
         Route::middleware('can:see-finance')->group(function () {
             Route::get('contributions', [ContributionController::class, 'index']);
+            Route::get('kdtc-report', [OrganisationReportController::class, 'show']);
             Route::get('statement', [ReportController::class, 'statement']);
             Route::get('report', [ReportController::class, 'show']);
             Route::put('budgets', [ReportController::class, 'saveBudget']);
@@ -130,6 +132,9 @@ Route::prefix('api')->group(function () {
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
+            Route::put('kdtc-report', [OrganisationReportController::class, 'save']);
+            Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
+            Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::post('projects', [SetupController::class, 'saveProject']);
             Route::put('projects/{project}', [SetupController::class, 'saveProject']);
             Route::post('centres', [SetupController::class, 'saveCentre']);

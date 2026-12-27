@@ -25,6 +25,7 @@ const lead = computed(() => [
     can.value.staff && { to: 'projects', label: t('Projects', 'Miradi') },
     can.value.staff && { to: 'budget', label: t('Budget', 'Bajeti') },
     (can.value.staff || can.value.assets) && { to: 'assets', label: t('Property', 'Mali za KDTC') },
+    can.value.seeFinance && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
     can.value.seeFinance && { to: 'reports', label: t('Analytics', 'Takwimu') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));

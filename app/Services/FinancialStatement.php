@@ -38,9 +38,9 @@ class FinancialStatement
 
             return $f->only(['name_sw', 'name_en']) + ['opening' => $opening, 'in' => $income[$f->id] ?? 0, 'out' => $paid[$f->id] ?? 0, 'closing' => $opening + ($income[$f->id] ?? 0) - ($paid[$f->id] ?? 0), 'in_before' => $incomeBefore[$f->id] ?? 0];
         });
-        $projects = Project::orderBy('id')->get()->map(fn ($p) => $p->only(['name_sw', 'name_en', 'nature']) + ['out' => $spent[$p->id] ?? 0, 'out_before' => $spentBefore[$p->id] ?? 0])
+        $projects = Project::orderBy('id')->get()->map(fn ($p) => $p->only(['id', 'name_sw', 'name_en', 'nature']) + ['out' => $spent[$p->id] ?? 0, 'out_before' => $spentBefore[$p->id] ?? 0])
             // Expenses from before projects existed
-            ->push(['name_sw' => 'Bila mradi', 'name_en' => 'No project', 'nature' => 'other', 'out' => $spent[''] ?? 0, 'out_before' => $spentBefore[''] ?? 0])
+            ->push(['id' => null, 'name_sw' => 'Bila mradi', 'name_en' => 'No project', 'nature' => 'other', 'out' => $spent[''] ?? 0, 'out_before' => $spentBefore[''] ?? 0])
             ->filter(fn ($p) => $p['out'] || $p['out_before'])->values();
 
         $months = collect();

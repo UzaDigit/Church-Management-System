@@ -70,5 +70,11 @@
     "Approved own expense": "Ameidhinisha matumizi yake mwenyewe",
     "Saved project": "Amehifadhi mradi",
     "Please answer every statement.": "Tafadhali jibu kila sentensi.",
-    "Downloaded financial report": "Amepakua ripoti ya fedha"
+    "Downloaded financial report": "Amepakua ripoti ya fedha",
+    "This report is completed. Reopen it to make changes.": "Ripoti hii imekamilishwa. Ifungue tena ili kubadilisha.",
+    "This period is not over yet.": "Kipindi hiki bado hakijaisha.",
+    "Report completed": "Ripoti imekamilishwa",
+    "Report reopened": "Ripoti imefunguliwa tena",
+    "Completed KDTC report": "Amekamilisha ripoti ya KDTC",
+    "Reopened KDTC report": "Amefungua tena ripoti ya KDTC"
 }

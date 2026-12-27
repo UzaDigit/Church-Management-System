@@ -12,6 +12,7 @@
 | What each person may see | `app/Services/StateBuilder.php` |
 | Analytics totals | `app/Services/ReportBuilder.php` |
 | Monthly, quarterly, half-year and yearly financial report | `app/Services/FinancialStatement.php` |
+| KDTC quarterly, half-year and annual report | `app/Services/OrganisationReport.php`, `resources/js/pages/OrganisationReport.vue` |
 | Spiritual growth statements | `config/growth.php` (keep the keys when changing words) |
 | Growth steps and group averages | `app/Services/Growth.php` |
 | Screens | `resources/js/pages`, layout in `resources/js/layouts` |
@@ -54,6 +55,7 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - A photo appears with a testimony only if the member chose it, their name is shown and an administrator approved that exact photo. A changed photo waits for approval.
 - Reports hold totals only, never who gave what.
 - Financial reports are on a cash basis and follow the calendar year. Closing balance = opening + confirmed contributions - paid expenses, for each fund.
+- The KDTC report joins every part. Leaders write the words; completing it stores its figures, so later corrections do not change what was presented.
 - Growth self-check answers belong to the member. Leaders get averages of five people or more; a class teacher sees one only if the student shares it. Contributions are never part of growth.
 - A testimony is public only with the member's consent and an administrator's approval. Editing it sends it back for approval.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.

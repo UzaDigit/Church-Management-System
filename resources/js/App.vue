@@ -21,7 +21,7 @@ const retry = () => load().catch(() => {});
         <button class="btn btn-primary" @click="retry">{{ t('Try again', 'Jaribu tena') }}</button>
     </div>
     <template v-else>
-        <div v-if="store.state.demo" class="text-center small py-1 px-3" style="background: var(--k-gold)">
+        <div v-if="store.state.demo" class="text-center small py-1 px-3 d-print-none" style="background: var(--k-gold)">
             {{ t('Demo with sample people and amounts. Do not enter real details.', 'Mfumo wa majaribio wenye watu na kiasi cha mfano. Usiweke taarifa halisi.') }}
         </div>
         <RouterView />
