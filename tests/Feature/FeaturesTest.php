@@ -124,16 +124,66 @@ class FeaturesTest extends TestCase
         $this->putJson("/api/classes/$id/students", ['ids' => [$a->id, $b->id]])->assertOk();
         $this->actingAs($a)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$a->id]])->assertForbidden();
         $this->assertSame([], $this->actingAs($a)->getJson('/api/classes')->assertJsonPath('classes.0.count', 2)->json('classes.0.students'));
-        for ($w = 1; $w <= 10; $w++) {
-            $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => $w, 'ids' => [$a->id]])->assertOk();
+        $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => []])->assertStatus(409);   // not opened yet
+        $this->postJson("/api/classes/$id/weeks/1/activate", ['active' => true])->assertForbidden();                    // the coordinator opens weeks
+        for ($w = 1; $w <= 8; $w++) {
+            $this->actingAs($admin)->postJson("/api/classes/$id/weeks/$w/activate", ['active' => true])->assertOk();
+            $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => $w, 'ids' => $w < 7 ? [$a->id, $b->id] : [$a->id]])->assertOk();
         }
-        $this->assertSame(10, $a->fresh()->weeks_completed);
+        $this->assertSame([8, 6], [$a->fresh()->weeks_completed, $b->fresh()->weeks_completed]);
+        $this->assertNull($a->fresh()->completed_on);   // enough classes, but the class is still under way
+        $this->actingAs($admin)->postJson("/api/classes/$id/weeks/10/activate", ['active' => true])->assertOk();
         $this->assertNotNull($a->fresh()->completed_on);
-        $this->assertSame(0, $b->fresh()->weeks_completed);
+        $this->assertNull($b->fresh()->completed_on);
+        $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => [$b->id]])->assertOk();
+        $this->assertNotNull($b->fresh()->completed_on);   // the seventh class
         $this->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => []])->assertOk();
-        $this->assertNull($a->fresh()->completed_on);
-        $this->assertCount(10, $this->getJson('/api/classes')->json('lessons'));
-        $this->actingAs($this->person())->getJson('/api/classes')->assertJsonCount(0, 'classes');
+        $this->assertNull($b->fresh()->completed_on);
+    }
+
+    public function test_members_enrol_and_see_only_opened_weeks(): void
+    {
+        [$admin, $asha, $guest] = [$this->person('admin'), $this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Mgeni'])];
+        $teacher = $this->person('member', ['name' => 'Teacher']);
+        $this->actingAs($admin)->postJson('/api/classes', ['name' => 'Darasa 1', 'starts_on' => now()->toDateString()])->assertOk();
+        $class = $this->getJson('/api/classes')->assertJsonCount(10, 'classes.0.weeks')->assertJsonPath('classes.0.weeks.0.due', true)->assertJsonPath('classes.0.weeks.1.held_on', now()->addWeek()->toDateString())->json('classes.0');
+        $id = $class['id'];
+        $this->getJson('/api/state')->assertJsonPath('state.counts.classes', 1);
+        $plan = ['title' => 'Mimi ni nani?', 'verse' => 'Mwanzo 1:27', 'held_on' => now()->toDateString(), 'teacher_id' => $teacher->id, 'notes' => 'Siri ya wiki'];
+        $this->putJson("/api/classes/$id/weeks/1", $plan)->assertOk();
+        $this->assertNull(\App\Models\ClassWeek::first()->title);   // the usual topic keeps both languages
+        $this->postJson('/api/library', ['title' => 'Video ya darasa', 'kind' => 'video', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'class_week_id' => $class['weeks'][0]['id']])->assertOk();
+        $this->getJson('/api/library')->assertJsonCount(0, 'items');
+
+        $see = fn () => $this->getJson('/api/classes')->assertOk();
+        $this->actingAs($asha)->postJson("/api/classes/$id/enrol", ['in' => true])->assertOk();
+        $see()->assertJsonPath('classes.0.enrolled', true)->assertJsonPath('classes.0.weeks.0.title_sw', 'Mimi ni nani?')->assertJsonPath('classes.0.weeks.0.teacher', 'Teacher')->assertJsonMissingPath('classes.0.weeks.0.notes')->assertJsonMissingPath('classes.0.weeks.0.materials');
+        $this->postJson("/api/classes/$id/weeks/1/done", ['done' => true])->assertForbidden();
+        $this->postJson('/api/library', ['title' => 'x', 'kind' => 'link', 'url' => 'https://a.test', 'class_week_id' => $class['weeks'][0]['id']])->assertForbidden();
+
+        $this->actingAs($admin)->postJson("/api/classes/$id/weeks/1/activate", ['active' => true])->assertOk();
+        $this->assertDatabaseHas('notices', ['user_id' => $asha->id, 'text_sw' => 'Wiki ya 1 imefunguliwa: Mimi ni nani?']);
+        $this->actingAs($asha);
+        $see()->assertJsonPath('classes.0.weeks.0.notes', 'Siri ya wiki')->assertJsonPath('classes.0.weeks.0.materials.0.title', 'Video ya darasa')->assertJsonMissingPath('classes.0.weeks.1.notes');
+        $this->postJson("/api/classes/$id/weeks/1/done", ['done' => true])->assertOk();
+        $this->assertSame(0, $asha->fresh()->weeks_completed);   // only the teacher's confirmation counts
+        $this->actingAs($guest);
+        $see()->assertJsonPath('classes.0.weeks.0.materials_count', 1)->assertJsonMissingPath('classes.0.weeks.0.materials');
+
+        $this->actingAs($teacher);
+        $see()->assertJsonPath('classes.0.weeks.0.claims', [$asha->id])->assertJsonPath('classes.0.weeks.1.can_teach', false);
+        $this->putJson("/api/classes/$id/weeks/2", $plan)->assertForbidden();
+        $this->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$asha->id]])->assertOk();
+        $this->assertSame(1, $asha->fresh()->weeks_completed);
+        $item = \App\Models\Resource::first();
+        $this->assertTrue($item->opensFor($asha->fresh()));
+        $this->assertFalse($item->opensFor($guest));
+        $this->deleteJson("/api/classes/$id/weeks/1/materials/{$item->id}")->assertOk();
+        $this->assertSame(0, \App\Models\Resource::count());
+
+        $this->actingAs($admin)->putJson("/api/classes/$id", ['name' => 'Darasa 1', 'starts_on' => now()->addDays(3)->toDateString(), 'enrolling' => false])->assertOk();
+        $this->assertSame([now()->toDateString(), now()->addDays(10)->toDateString()], \App\Models\ClassWeek::orderBy('week')->limit(2)->pluck('held_on')->all());
+        $this->actingAs($guest)->postJson("/api/classes/$id/enrol", ['in' => true])->assertStatus(409);
     }
 
     public function test_pledge_counts_confirmed_contributions(): void

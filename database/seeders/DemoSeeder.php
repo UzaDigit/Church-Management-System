@@ -36,7 +36,7 @@ class DemoSeeder extends Seeder
 
                 return User::create($more + ['name' => $name, 'phone' => '+2557000000'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), 'password' => Str::random(40), 'role' => $role, 'position' => $position,
                     'department_id' => $department ? $dept[$department] : null, 'region' => ['Dar es Salaam', 'Dodoma', 'Mbeya', 'Mwanza'][$n % 4], 'church' => 'Kanisa la Mfano',
-                    'status' => 'active', 'weeks_completed' => 10, 'joined_on' => now()->subDays(300 - $n * 8)->toDateString()]);
+                    'status' => 'active', 'weeks_completed' => 10, 'completed_on' => now()->subDays(20)->toDateString(), 'joined_on' => now()->subDays(300 - $n * 8)->toDateString()]);
             };
 
             $admin = $person('Msimamizi wa Mfano', null, 'admin');

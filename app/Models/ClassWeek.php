@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/** One of the ten weeks of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
+class ClassWeek extends Model
+{
+    protected $guarded = ['id'];
+
+    protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime']; }
+
+    public function studyClass() { return $this->belongsTo(StudyClass::class); }
+
+    public function teacher() { return $this->belongsTo(User::class, 'teacher_id'); }
+
+    public function resources() { return $this->belongsToMany(Resource::class); }
+
+    public function claims() { return $this->belongsToMany(User::class, 'class_claims'); }
+
+    public function isActive(): bool { return $this->activated_at !== null; }
+
+    public function taughtBy(User $user): bool
+    {
+        return $user->managesClasses() || ($user->isActive() && in_array($user->id, [$this->teacher_id, $this->studyClass->teacher_id], true));
+    }
+}

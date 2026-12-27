@@ -31,7 +31,7 @@ class OrganisationReport
             'pledges' => ['count' => $pledges->count(), 'amount' => (int) $pledges->sum('amount'), 'paid' => (int) $pledges->sum(fn ($p) => $p->paid())],
             'members' => $all['members'],
             'growth' => $this->growth->overview($to),
-            'classes' => StudyClass::with('teacher:id,name')->withCount(['students', 'students as completed' => fn ($q) => $q->where('weeks_completed', '>=', 10)])
+            'classes' => StudyClass::with('teacher:id,name')->withCount(['students', 'students as completed' => fn ($q) => $q->whereNotNull('completed_on')])
                 ->where('starts_on', '<=', $b)->where(fn ($q) => $q->where('is_open', true)->orWhere('starts_on', '>=', $a))->orderBy('starts_on')->get()
                 ->map(fn ($c) => ['name' => $c->name, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'completed' => $c->completed, 'is_open' => $c->is_open]),
             'activities' => $all['activities'] + ['special' => $this->special($from, $to), 'weekly' => $this->weekly($a, $b)],

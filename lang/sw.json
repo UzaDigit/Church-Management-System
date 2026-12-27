@@ -98,5 +98,14 @@
     "Removed leadership category": "Ameondoa nafasi ya uongozi",
     "Someone still holds this position. Give them another one first.": "Bado kuna mtu kwenye nafasi hii. Mpe nafasi nyingine kwanza.",
     "Appointed": "Ameteua",
-    "Ended leadership of": "Ameondoa uongozi wa"
+    "Ended leadership of": "Ameondoa uongozi wa",
+    "This class is not taking new students.": "Darasa hili halipokei wanafunzi wapya.",
+    "You have joined the class": "Umejiandikisha kwenye darasa",
+    "You have left the class": "Umejiondoa kwenye darasa",
+    "Opened class week": "Amefungua wiki ya darasa",
+    "Closed class week": "Amefunga wiki ya darasa",
+    "Week :n is open to the students": "Wiki ya :n imefunguliwa kwa wanafunzi",
+    "Week :n is closed again": "Wiki ya :n imefungwa tena",
+    "Open this week first.": "Fungua wiki hii kwanza.",
+    "Added to a class": "Ameongeza kwenye darasa"
 }

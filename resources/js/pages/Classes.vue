@@ -1,40 +1,112 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { can, me, store, useForm, usePage } from '../store';
-import { date, t, today, tr } from '../i18n';
+import { act, ask, can, me, store, useForm, usePage } from '../store';
+import { date, t, today, tr, weekday } from '../i18n';
 import Certificate from '../components/Certificate.vue';
-const page = usePage('classes', { lessons: [], my_weeks: [], classes: [] });
-const editing = ref(false); const picking = ref(null); const marking = ref(null); const cert = ref(null); const q = ref('');
-const form = useForm({ id: null, name: '', centre_id: null, teacher_id: null, starts_on: today(), is_open: true });
-const pick = useForm({ ids: [] }); const mark = useForm({ week: 1, ids: [] });
-const edit = (c) => { form.reset(c ? { id: c.id, name: c.name, centre_id: c.centre_id, teacher_id: c.teacher_id, starts_on: c.starts_on, is_open: c.is_open } : undefined); editing.value = true; };
+import MaterialForm from '../components/MaterialForm.vue';
+import MaterialList from '../components/MaterialList.vue';
+const page = usePage('classes', { my_weeks: [], needed: 7, classes: [] });
+const library = usePage('library', { items: [], uploads: null });
+const people = computed(() => store.state.people ?? []);
+const centre = (id) => store.state.centres.find((c) => c.id === id)?.name;
+const cert = ref(null); const opened = ref({}); const listing = ref(null);
+const showing = (c) => opened.value[c.id] ?? null;
+const toggle = (c, w) => { opened.value = { ...opened.value, [c.id]: showing(c) === w.week ? null : w.week }; };
+const taken = (w) => page.data.my_weeks.includes(w.week);
+const inside = (w) => w.can_teach || w.materials !== undefined;
+const mine = computed(() => page.data.my_weeks.length);
+const after = async (promise) => { if (await promise) page.reload(); };
+// ---- members
+const enrol = (c) => after(act('POST', `classes/${c.id}/enrol`, { in: true }));
+const leave = async (c) => { if (await ask(t(`Leave the class ${c.name}?`, `Ujiondoe kwenye darasa ${c.name}?`))) after(act('POST', `classes/${c.id}/enrol`, { in: false })); };
+const claim = (c, w) => after(act('POST', `classes/${c.id}/weeks/${w.week}/done`, { done: !w.claimed }));
+// ---- class
+const editing = ref(false); const form = useForm({ id: null, name: '', centre_id: null, teacher_id: null, starts_on: today(), is_open: true, enrolling: true });
+const edit = (c) => { form.reset(c ? Object.fromEntries(['id', 'name', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling'].map((k) => [k, c[k]])) : undefined); editing.value = true; };
 const save = async () => { if (await (form.data.id ? form.send('PUT', `classes/${form.data.id}`) : form.send('POST', 'classes'))) { editing.value = false; page.reload(); } };
+const picking = ref(null); const pick = useForm({ ids: [] }); const q = ref('');
 const openPick = (c) => { q.value = ''; pick.reset({ ids: c.students.map((s) => s.id) }); picking.value = c; };
 const savePick = async () => { if (await pick.send('PUT', `classes/${picking.value.id}/students`)) { picking.value = null; page.reload(); } };
-const setWeek = (w) => { mark.data.week = w; mark.data.ids = marking.value.students.filter((s) => s.weeks.includes(w)).map((s) => s.id); };
-const openMark = (c) => { marking.value = c; mark.reset(); setWeek(Math.min(10, 1 + Math.max(0, ...c.students.flatMap((s) => s.weeks)))); };
-const saveMark = async () => { if (await mark.send('PUT', `classes/${marking.value.id}/week`)) { marking.value = null; page.reload(); } };
-const people = computed(() => (store.state.people ?? []).filter((p) => p.name.toLowerCase().includes(q.value.toLowerCase())));
-const centre = (id) => store.state.centres.find((c) => c.id === id)?.name;
+const found = computed(() => people.value.filter((p) => p.name.toLowerCase().includes(q.value.toLowerCase())));
+// ---- one week
+const activate = async (c, w) => {
+    const early = !w.active && !w.due && t(`Week ${w.week} is planned for ${date(w.held_on)}. Open it now?`, `Wiki ya ${w.week} imepangwa ${date(w.held_on)}. Uifungue sasa?`);
+    const empty = !w.active && !w.materials.length && !w.notes && t(`Week ${w.week} has no notes or materials yet. Open it anyway?`, `Wiki ya ${w.week} bado haina maelezo wala vifaa. Uifungue hivyo hivyo?`);
+    const close = w.active && t(`Close week ${w.week}? Students will not see its materials.`, `Uifunge wiki ya ${w.week}? Wanafunzi hawataona vifaa vyake.`);
+    if (!(early || empty || close) || await ask(early || empty || close)) after(act('POST', `classes/${c.id}/weeks/${w.week}/activate`, { active: !w.active }));
+};
+const planning = ref(null); const plan = useForm({}); const lq = ref('');
+const openPlan = (c, w) => { lq.value = ''; plan.reset({ title: tr(w, 'title'), verse: w.verse, teacher_id: w.teacher_id, held_on: w.held_on, notes: w.notes ?? '', resources: w.materials.filter((m) => !m.for_class).map((m) => m.id) }); planning.value = { c, w }; };
+const savePlan = async () => { if (await plan.send('PUT', `classes/${planning.value.c.id}/weeks/${planning.value.w.week}`)) { planning.value = null; page.reload(); } };
+const shelf = computed(() => library.data.items.filter((r) => r.title.toLowerCase().includes(lq.value.toLowerCase())));
+const adding = ref(null);
+const drop = async (c, w, r) => { if (await ask(r.for_class ? t(`Remove "${r.title}"? An uploaded file is deleted.`, `Uondoe "${r.title}"? Faili lililopakiwa litafutwa.`) : t(`Take "${r.title}" out of this week? It stays in the library.`, `Uondoe "${r.title}" kwenye wiki hii? Itabaki kwenye maktaba.`))) after(act('DELETE', `classes/${c.id}/weeks/${w.week}/materials/${r.id}`)); };
+const marking = ref(null); const mark = useForm({ week: 1, ids: [] });
+const openMark = (c, w) => { mark.reset({ week: w.week, ids: c.students.filter((s) => s.weeks.includes(w.week) || w.claims.includes(s.id)).map((s) => s.id) }); marking.value = { c, w }; };
+const saveMark = async () => { if (await mark.send('PUT', `classes/${marking.value.c.id}/week`)) { marking.value = null; page.reload(); } };
+const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students.find((x) => x.id === id); return s && !s.weeks.includes(w.week); }).length;
 </script>
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Classes', 'Madarasa') }}</h1><button v-if="can.classes" class="btn btn-primary" @click="edit()">{{ t('Open a class', 'Fungua darasa') }}</button></div>
-        <p v-if="page.problem" class="text-danger">{{ page.problem }}</p>
-        <div v-for="c in page.data.classes" :key="c.id" class="card"><div class="card-body">
-            <div class="d-flex flex-wrap justify-content-between gap-2"><div><h2 class="card-title mb-1">{{ c.name }} <span v-if="!c.is_open" class="badge b-plain">{{ t('Finished', 'Limemalizika') }}</span></h2><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, t('starts ', 'linaanza ') + date(c.starts_on), c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div>
-                <div v-if="c.can_teach" class="d-flex flex-wrap gap-2"><button v-if="c.students.length" class="btn btn-sm btn-primary" @click="openMark(c)">{{ t('Mark a week', 'Weka alama za wiki') }}</button><template v-if="can.classes"><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="edit(c)">{{ t('Edit', 'Hariri') }}</button></template></div></div>
-            <div v-if="c.can_teach" class="mt-3"><div v-for="s in c.students" :key="s.id" class="list-row"><div><b>{{ s.name }}</b><div class="dots"><i v-for="n in 10" :key="n" :class="{ on: s.weeks.includes(n) }" :title="t('Week ', 'Wiki ') + n">{{ n }}</i></div></div><button v-if="s.completed_on" class="btn btn-sm btn-gold" @click="cert = s">{{ t('Certificate', 'Cheti') }}</button></div><p v-if="!c.students.length" class="text-secondary mb-0">{{ t('Add students to begin.', 'Ongeza wanafunzi ili kuanza.') }}</p></div>
-        </div></div>
-        <div class="card"><div class="card-body"><div class="d-flex justify-content-between gap-2 mb-3"><h2 class="card-title mb-0">{{ t('Purpose Discovery Journey, ten weeks', 'Safari ya Kugundua Kusudi, wiki kumi') }}</h2><button v-if="me.completed_on" class="btn btn-sm btn-gold" @click="cert = me">{{ t('My certificate', 'Cheti changu') }}</button></div>
-            <div v-for="l in page.data.lessons" :key="l.week" class="list-row"><div><b>{{ t('Week', 'Wiki') }} {{ l.week }}: {{ tr(l, 'title') }}</b><div class="small text-secondary">{{ l.verse }}</div></div><span v-if="page.data.my_weeks.includes(l.week)" class="badge b-ok">{{ t('Completed', 'Umemaliza') }}</span></div></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Classes', 'Madarasa') }}</h1><button v-if="can.classes" class="btn btn-primary" @click="edit()">{{ t('New class', 'Anzisha darasa') }}</button></div>
+        <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
-        <AppModal v-if="editing" :title="form.data.id ? t('Edit class', 'Hariri darasa') : t('Open a class', 'Fungua darasa')" @close="editing = false"><form class="d-grid gap-3" @submit.prevent="save"><FormField name="name" :form="form" :label="t('Class name', 'Jina la darasa')" required /><FormField name="teacher_id" :form="form" :label="t('Teacher', 'Mwalimu')" :empty="t('Not chosen', 'Hajachaguliwa')" :options="store.state.people.map((p) => ({ value: p.id, label: p.name }))" /><FormField v-if="store.state.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.centres.map((c) => ({ value: c.id, label: c.name }))" /><FormField name="starts_on" type="date" :form="form" :label="t('Starts on', 'Linaanza')" required /><FormField name="is_open" type="checkbox" :form="form" :label="t('Class is running', 'Darasa linaendelea')" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
-        <AppModal v-if="picking" :title="t('Students of ', 'Wanafunzi wa ') + picking.name" @close="picking = null"><form @submit.prevent="savePick"><label class="form-label" for="sq">{{ t('Search', 'Tafuta') }}</label><input id="sq" v-model="q" type="search" class="form-control mb-2"><div v-for="p in people" :key="p.id" class="form-check py-1"><input :id="'s' + p.id" v-model="pick.data.ids" type="checkbox" class="form-check-input" :value="p.id"><label :for="'s' + p.id" class="form-check-label">{{ p.name }}</label></div><p v-if="pick.problem" class="text-danger">{{ pick.problem }}</p><button class="btn btn-primary mt-3" :disabled="pick.sending">{{ t('Save', 'Hifadhi') }} ({{ pick.data.ids.length }})</button></form></AppModal>
-        <AppModal v-if="marking" :title="t('Who completed this week?', 'Nani amemaliza wiki hii?')" @close="marking = null"><form @submit.prevent="saveMark"><label class="form-label" for="wk">{{ t('Week', 'Wiki') }}</label><select id="wk" class="form-select mb-3" :value="mark.data.week" @change="setWeek(+$event.target.value)"><option v-for="l in page.data.lessons" :key="l.week" :value="l.week">{{ l.week }}. {{ tr(l, 'title') }}</option></select><div v-for="s in marking.students" :key="s.id" class="form-check py-1"><input :id="'m' + s.id" v-model="mark.data.ids" type="checkbox" class="form-check-input" :value="s.id"><label :for="'m' + s.id" class="form-check-label">{{ s.name }}</label></div><p v-if="mark.problem" class="text-danger">{{ mark.problem }}</p><button class="btn btn-primary mt-3" :disabled="mark.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
+        <section class="journey"><h2 class="h4 mb-1">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2>
+            <p class="mb-2">{{ me.completed_on ? t(`You graduated on ${date(me.completed_on)}.`, `Ulihitimu ${date(me.completed_on)}.`) : t(`Ten weeks, ten classes. Take at least ${page.data.needed} to graduate.`, `Wiki kumi, madarasa kumi. Hudhuria angalau ${page.data.needed} ili uhitimu.`) }}</p>
+            <div class="steps" role="img" :aria-label="t(`${mine} classes confirmed`, `Madarasa ${mine} yamethibitishwa`)"><i v-for="n in 10" :key="n" :class="{ on: page.data.my_weeks.includes(n) }">{{ n }}</i></div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2"><b>{{ t(`${mine} of ${page.data.needed} needed`, `${mine} kati ya ${page.data.needed} yanayohitajika`) }}</b><button v-if="me.completed_on" class="btn btn-sm btn-gold" @click="cert = me">{{ t('My certificate', 'Cheti changu') }}</button></div></section>
+
+        <p v-if="page.ready && !page.data.classes.length" class="mb-0">{{ t('No class is open now. You will see it here when the coordinator opens one.', 'Hakuna darasa lililofunguliwa kwa sasa. Utaliona hapa mratibu akilifungua.') }}</p>
+
+        <div v-for="c in page.data.classes" :key="c.id" class="card"><div class="card-body">
+            <h2 class="card-title mb-1">{{ c.name }} <span v-if="!c.is_open" class="badge b-plain">{{ t('Finished', 'Limemalizika') }}</span><span v-else-if="c.enrolled" class="badge b-ok">{{ t('You are enrolled', 'Umejiandikisha') }}</span></h2>
+            <div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div>
+            <div class="d-flex flex-wrap gap-2 my-3">
+                <button v-if="c.is_open && !c.enrolled && c.enrolling" class="btn btn-primary" :disabled="store.busy" @click="enrol(c)">{{ t('Enrol in this class', 'Jiandikishe kwenye darasa hili') }}</button><span v-else-if="c.is_open && !c.enrolled && !can.classes" class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span>
+                <template v-if="can.classes"><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="edit(c)">{{ t('Edit class', 'Hariri darasa') }}</button></template>
+                <button v-if="c.can_teach && c.students.length" class="btn btn-sm btn-outline-primary" @click="listing = listing === c.id ? null : c.id">{{ t('Progress', 'Maendeleo') }}</button></div>
+
+            <div v-if="listing === c.id" class="mb-3"><div v-for="s in c.students" :key="s.id" class="list-row"><div><b>{{ s.name }}</b> <span class="small text-secondary">{{ s.weeks.length }} / {{ page.data.needed }}</span><div class="dots"><i v-for="n in 10" :key="n" :class="{ on: s.weeks.includes(n) }">{{ n }}</i></div></div><button v-if="s.completed_on" class="btn btn-sm btn-gold" @click="cert = s">{{ t('Certificate', 'Cheti') }}</button></div></div>
+
+            <article v-for="w in c.weeks" :key="w.week" class="week" :class="{ shut: !w.active, due: w.due && can.classes && c.is_open }">
+                <div class="line"><span class="no" :class="{ on: w.active }">{{ w.week }}</span>
+                    <div class="what"><div :class="{ blur: !w.active && !w.can_teach }"><b>{{ tr(w, 'title') }}</b><div class="small">{{ [w.verse, w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</div></div>
+                        <div class="small text-secondary">{{ weekday(w.held_on) }}, {{ date(w.held_on) }}</div>
+                        <div class="d-flex flex-wrap gap-1 mt-1"><span v-if="taken(w)" class="badge b-ok">{{ t('Taken', 'Umehudhuria') }}</span><span v-else-if="w.claimed" class="badge b-wait">{{ t('Waiting for the teacher', 'Inasubiri mwalimu') }}</span><span v-if="!w.active" class="badge" :class="w.due && can.classes ? 'b-wait' : 'b-plain'">{{ w.due && can.classes ? t('Its day has come: open it', 'Siku yake imefika: ifungue') : t('Not open yet', 'Bado haijafunguliwa') }}</span><span v-if="w.can_teach && waiting(c, w)" class="badge b-wait">{{ waiting(c, w) }} {{ t('to confirm', 'wa kuthibitisha') }}</span></div></div>
+                    <button v-if="inside(w)" class="btn btn-sm" :class="showing(c) === w.week ? 'btn-dark' : 'btn-outline-primary'" :aria-expanded="showing(c) === w.week" @click="toggle(c, w)">{{ showing(c) === w.week ? t('Hide', 'Ficha') : t('View', 'Tazama') }}</button></div>
+                <p v-if="w.active && !inside(w)" class="small text-secondary mb-0 mt-2">{{ c.is_open && c.enrolling ? t(`Enrol to see the notes and ${w.materials_count} materials.`, `Jiandikishe uone maelezo na vifaa ${w.materials_count}.`) : t('For students of this class.', 'Kwa wanafunzi wa darasa hili.') }}</p>
+                <div v-if="inside(w) && showing(c) === w.week" class="open">
+                    <div v-if="w.can_teach" class="d-flex flex-wrap gap-2 mb-3"><button v-if="can.classes" class="btn btn-sm" :class="w.active ? 'btn-outline-danger' : 'btn-gold'" :disabled="store.busy" @click="activate(c, w)">{{ w.active ? t('Close this week', 'Funga wiki hii') : t('Open to students', 'Fungua kwa wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="openPlan(c, w)">{{ t('Plan and notes', 'Mpango na maelezo') }}</button><button class="btn btn-sm btn-outline-primary" :disabled="!library.ready" @click="adding = w">{{ t('Add material', 'Ongeza kifaa') }}</button><button v-if="w.active && c.students.length" class="btn btn-sm btn-primary" @click="openMark(c, w)">{{ t('Confirm attendance', 'Thibitisha waliohudhuria') }}</button></div>
+                    <p v-if="w.notes" class="words">{{ w.notes }}</p>
+                    <MaterialList :items="w.materials" :can-remove="w.can_teach" @remove="drop(c, w, $event)" />
+                    <p v-if="!w.notes && !w.materials.length" class="text-secondary mb-2">{{ t('No notes or materials yet.', 'Bado hakuna maelezo wala vifaa.') }}</p>
+                    <button v-if="c.enrolled && w.active && !taken(w)" class="btn btn-sm mt-2" :class="w.claimed ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="claim(c, w)">{{ w.claimed ? t('I have not taken it yet', 'Bado sijahudhuria') : t('I have taken this class', 'Nimehudhuria darasa hili') }}</button><p v-if="c.enrolled && w.active && w.claimed && !taken(w)" class="small text-secondary mb-0 mt-1">{{ t('It counts once the teacher confirms it.', 'Litahesabiwa mwalimu akithibitisha.') }}</p>
+                </div>
+            </article>
+            <button v-if="c.enrolled && c.is_open" class="btn btn-link p-0 mt-3" @click="leave(c)">{{ t('Leave this class', 'Jiondoe kwenye darasa') }}</button>
+        </div></div>
+
+        <AppModal v-if="editing" :title="form.data.id ? t('Edit class', 'Hariri darasa') : t('New class', 'Anzisha darasa')" @close="editing = false"><form class="d-grid gap-3" @submit.prevent="save"><FormField name="name" :form="form" :label="t('Class name', 'Jina la darasa')" required /><FormField name="starts_on" type="date" :form="form" :label="t('Day of the first week', 'Siku ya wiki ya kwanza')" :hint="t('The other weeks follow every seven days. You can change each one.', 'Wiki nyingine zinafuata kila baada ya siku saba. Unaweza kubadilisha kila moja.')" required /><FormField name="teacher_id" :form="form" :label="t('Main teacher', 'Mwalimu mkuu')" :empty="t('Not chosen', 'Hajachaguliwa')" :options="people.map((p) => ({ value: p.id, label: p.name }))" /><FormField v-if="store.state.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.centres.map((c) => ({ value: c.id, label: c.name }))" /><FormField name="enrolling" type="checkbox" :form="form" :label="t('Members may enrol by themselves', 'Wanachama wanaweza kujiandikisha wenyewe')" /><FormField name="is_open" type="checkbox" :form="form" :label="t('Class is running', 'Darasa linaendelea')" /><p v-if="form.data.id && !form.data.is_open" class="small mb-0">{{ t(`When a class ends, students with ${page.data.needed} classes or more graduate.`, `Darasa likimalizika, wenye madarasa ${page.data.needed} au zaidi wanahitimu.`) }}</p><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
+
+        <AppModal v-if="picking" :title="t('Students of ', 'Wanafunzi wa ') + picking.name" @close="picking = null"><form @submit.prevent="savePick"><label class="form-label" for="sq">{{ t('Search', 'Tafuta') }}</label><input id="sq" v-model="q" type="search" class="form-control mb-2"><div v-for="p in found" :key="p.id" class="form-check py-1"><input :id="'s' + p.id" v-model="pick.data.ids" type="checkbox" class="form-check-input" :value="p.id"><label :for="'s' + p.id" class="form-check-label">{{ p.name }}</label></div><p v-if="pick.problem" class="text-danger">{{ pick.problem }}</p><button class="btn btn-primary mt-3" :disabled="pick.sending">{{ t('Save', 'Hifadhi') }} ({{ pick.data.ids.length }})</button></form></AppModal>
+
+        <AppModal v-if="planning" :title="t('Week ', 'Wiki ya ') + planning.w.week" @close="planning = null"><form class="d-grid gap-3" @submit.prevent="savePlan">
+            <template v-if="can.classes"><FormField name="title" :form="plan" :label="t('Topic', 'Mada')" maxlength="160" required /><FormField name="verse" :form="plan" :label="t('Scripture', 'Andiko')" maxlength="120" /><FormField name="held_on" type="date" :form="plan" :label="t('Day', 'Siku')" required /><FormField name="teacher_id" :form="plan" :label="t('Who will teach', 'Atakayefundisha')" :empty="planning.c.teacher ? t('Main teacher: ', 'Mwalimu mkuu: ') + planning.c.teacher : t('Not chosen', 'Hajachaguliwa')" :options="people.map((p) => ({ value: p.id, label: p.name }))" /></template>
+            <FormField name="notes" type="textarea" rows="7" :form="plan" :label="t('Notes and notices for the students', 'Maelezo na taarifa kwa wanafunzi')" maxlength="10000" />
+            <fieldset v-if="library.data.items.length"><legend class="h6">{{ t('Use from the library', 'Tumia vilivyopo Maktaba') }}</legend><input v-if="library.data.items.length > 6" v-model="lq" type="search" class="form-control mb-2" :aria-label="t('Search the library', 'Tafuta kwenye maktaba')" :placeholder="t('Search the library', 'Tafuta kwenye maktaba')"><div class="shelf"><div v-for="r in shelf" :key="r.id" class="form-check py-1"><input :id="'r' + r.id" v-model="plan.data.resources" type="checkbox" class="form-check-input" :value="r.id"><label :for="'r' + r.id" class="form-check-label">{{ r.title }}</label></div></div></fieldset>
+            <p v-if="plan.problem" class="text-danger mb-0">{{ plan.problem }}</p><button class="btn btn-primary" :disabled="plan.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
+        <MaterialForm v-if="adding" :uploads="library.data.uploads" :week-id="adding.id" @close="adding = null" @saved="adding = null; page.reload()" />
+
+        <AppModal v-if="marking" :title="t(`Who took week ${marking.w.week}?`, `Nani amehudhuria wiki ya ${marking.w.week}?`)" @close="marking = null"><form @submit.prevent="saveMark"><p class="small text-secondary">{{ t('Those who said they took it are ticked for you. Check, then save.', 'Waliosema wamehudhuria wamewekewa alama. Hakiki, kisha hifadhi.') }}</p><div v-for="s in marking.c.students" :key="s.id" class="form-check py-1"><input :id="'m' + s.id" v-model="mark.data.ids" type="checkbox" class="form-check-input" :value="s.id"><label :for="'m' + s.id" class="form-check-label">{{ s.name }} <span v-if="marking.w.claims.includes(s.id) && !s.weeks.includes(marking.w.week)" class="badge b-wait">{{ t('says they took it', 'amesema amehudhuria') }}</span></label></div><p v-if="mark.problem" class="text-danger">{{ mark.problem }}</p><button class="btn btn-primary mt-3" :disabled="mark.sending">{{ t('Confirm', 'Thibitisha') }} ({{ mark.data.ids.length }})</button></form></AppModal>
         <Certificate v-if="cert" :person="cert" @close="cert = null" />
     </div>
 </template>
 
-<style scoped>.dots { display: flex; gap: 3px; margin-top: 4px; } .dots i { width: 24px; text-align: center; border-radius: 4px; background: #e6ebe1; font-style: normal; font-size: .85rem; font-weight: 700; } .dots .on { background: var(--k-gold); }</style>
+<style scoped>
+.journey { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.25rem; } .steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; } .steps i { text-align: center; padding: .3rem 0; border-radius: 4px; background: #3F5A62; font-style: normal; font-weight: 800; } .steps .on { background: var(--k-gold); color: var(--k-deep); }
+.dots { display: flex; gap: 3px; margin-top: 4px; } .dots i { width: 24px; text-align: center; border-radius: 4px; background: #e6ebe1; font-style: normal; font-size: .85rem; font-weight: 700; } .dots .on { background: var(--k-gold); }
+.week { border-top: 1px solid var(--bs-border-color); padding: .85rem 0; } .week.due { background: #fdf6e3; margin: 0 -.6rem; padding: .85rem .6rem; } .line { display: flex; gap: .75rem; align-items: flex-start; } .what { flex: 1; min-width: 0; }
+.no { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; background: #e6ebe1; color: #4B656C; } .no.on { background: var(--k-act); color: #fff; }
+.blur { filter: blur(1.1px); opacity: .62; } .open { margin-top: .85rem; padding: 1rem; border-radius: .5rem; background: var(--k-cream); } .shelf { max-height: 220px; overflow: auto; }
+</style>

@@ -32,10 +32,10 @@ class LibraryTest extends TestCase
     public function test_youtube_links_are_recognised(): void
     {
         foreach (['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ&t=3', 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube.com/live/dQw4w9WgXcQ?feature=share'] as $url) {
-            $this->assertSame('dQw4w9WgXcQ', LibraryController::youtube($url), $url);
+            $this->assertSame('dQw4w9WgXcQ', Resource::youtube($url), $url);
         }
         foreach (['https://youtube.com/@kdtc', 'https://evil.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ', null] as $url) {
-            $this->assertNull(LibraryController::youtube($url));
+            $this->assertNull(Resource::youtube($url));
         }
     }
 

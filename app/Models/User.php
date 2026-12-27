@@ -92,6 +92,8 @@ class User extends Authenticatable
 
     public function managesClasses(): bool { return $this->may('classes') || ($this->may('department') && $this->guides('programmes')); }
 
+    public function teachesAny(): bool { return $this->managesClasses() || ($this->isActive() && (StudyClass::where('teacher_id', $this->id)->exists() || ClassWeek::where('teacher_id', $this->id)->exists())); }
+
     public function managesCare(): bool { return $this->may('care') || $this->guides('welfare'); }
 
     public function managesAssets(): bool { return $this->may('assets') || $this->guides('building'); }
@@ -101,11 +103,16 @@ class User extends Authenticatable
     /** Calling results of everyone, or of their own department. */
     public function seesGiftings(): bool { return $this->may('giftings_all') || ($this->may('giftings') && $this->department_id !== null); }
 
-    /** Sets the week count and remembers the day the ten weeks were finished. */
+    /**
+     * Sets how many of the ten classes were taken, and remembers the day of graduation. Seven are enough (config kdtc.graduate_weeks),
+     * but someone in a class still under way graduates when its last week opens, unless all ten are done before.
+     */
     public function setWeeks(int $weeks): void
     {
         $this->weeks_completed = $weeks;
-        $this->completed_on = $weeks >= 10 ? ($this->completed_on ?? now()->toDateString()) : null;
+        $enough = $weeks >= config('kdtc.graduate_weeks');
+        $ready = $weeks >= StudyClass::WEEKS || ($enough && ! StudyClass::underWay()->whereHas('students', fn ($q) => $q->whereKey($this->id))->exists());
+        $this->completed_on = $enough ? ($this->completed_on ?? ($ready ? now()->toDateString() : null)) : null;
         $this->save();
     }
 

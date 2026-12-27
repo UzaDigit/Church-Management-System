@@ -30,6 +30,9 @@ return [
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'epub' => 'application/epub+zip', 'txt' => 'text/plain']],
     ],
 
+    // Classes a member must take, of the ten, to graduate from Safari ya Kugundua Kusudi.
+    'graduate_weeks' => 7,
+
     'payment_methods' => ['M-Pesa', 'Airtel Money', 'Mixx by Yas', 'HaloPesa', 'Bank', 'Cash'],
     'testimony_categories' => ['purpose', 'growth', 'family', 'healing', 'provision', 'salvation'],
 ];

@@ -31,7 +31,7 @@ class Growth
             'joined' => true,
             'attending' => ($attended[$u->id] ?? 0) >= 4,
             'learning' => $u->weeks_completed >= 1,
-            'completed' => $u->weeks_completed >= 10,
+            'completed' => $u->completed_on !== null,
             'serving' => $u->department_id !== null && (in_array($u->position, ['leader', 'assistant'], true) || isset($worked[$u->id])),
             'discipling' => isset($teaches[$u->id]) || isset($cares[$u->id]),
         ]]);
@@ -48,7 +48,7 @@ class Growth
     public function overview(?CarbonInterface $on = null): array
     {
         $on = $on && $on->lt(now()) ? $on : now();
-        $users = User::active()->get(['id', 'department_id', 'position', 'weeks_completed']);
+        $users = User::active()->get(['id', 'department_id', 'position', 'weeks_completed', 'completed_on']);
         $steps = $this->steps($users, $on);
         $checks = GrowthCheck::where('taken_on', '<=', $on->toDateString())->whereIn('user_id', $users->pluck('id'))->orderBy('taken_on')->orderBy('id')->get()->groupBy('user_id');
         $latest = $checks->map->last()->filter(fn ($c) => $c->taken_on >= $on->copy()->subDays(180)->toDateString());

@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Announcement;
 use App\Models\AuditEntry;
 use App\Models\Centre;
+use App\Models\ClassWeek;
 use App\Models\Contribution;
 use App\Models\Department;
 use App\Models\Expense;
@@ -66,6 +67,8 @@ class StateBuilder
             'counts' => [
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
+                // for the coordinator: weeks whose day has come and are still closed
+                'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
                 'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
             ],
         ];
@@ -243,7 +246,7 @@ class StateBuilder
             'attendance' => Activity::withCount(['people as attended' => fn ($q) => $q->where('activity_user.attended', true)])
                 ->where('starts_on', '<=', now()->toDateString())->where('month_only', false)->where('cancelled', false)->latest('starts_on')->limit(30)->get()
                 ->where('attended', '>', 0)->take(8)->reverse()->values()->map(fn ($a) => $a->only(['title_sw', 'title_en', 'starts_on', 'attended'])),
-            'members' => ['active' => User::active()->count(), 'pending' => User::where('status', 'pending')->count(), 'completed' => User::active()->where('weeks_completed', '>=', 10)->count()],
+            'members' => ['active' => User::active()->count(), 'pending' => User::where('status', 'pending')->count(), 'completed' => User::active()->whereNotNull('completed_on')->count()],
         ];
     }
 }

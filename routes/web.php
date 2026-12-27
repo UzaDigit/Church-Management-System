@@ -67,7 +67,12 @@ Route::prefix('api')->group(function () {
         Route::post('classes', [ClassController::class, 'save']);
         Route::put('classes/{class}', [ClassController::class, 'save']);
         Route::put('classes/{class}/students', [ClassController::class, 'students']);
-        Route::put('classes/{class}/week', [ClassController::class, 'week']);
+        Route::put('classes/{class}/week', [ClassController::class, 'mark']);
+        Route::post('classes/{class}/enrol', [ClassController::class, 'enrol']);
+        Route::put('classes/{class}/weeks/{week}', [ClassController::class, 'saveWeek'])->whereNumber('week');
+        Route::post('classes/{class}/weeks/{week}/activate', [ClassController::class, 'activate'])->whereNumber('week');
+        Route::post('classes/{class}/weeks/{week}/done', [ClassController::class, 'claim'])->whereNumber('week');
+        Route::delete('classes/{class}/weeks/{week}/materials/{resource}', [ClassController::class, 'removeMaterial'])->whereNumber('week');
 
         Route::get('pledges', [PledgeController::class, 'index']);
         Route::post('pledges', [PledgeController::class, 'store']);

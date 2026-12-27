@@ -20,7 +20,7 @@ class GrowthAnalysis
 
     public function build(): array
     {
-        $users = User::active()->orderBy('name')->get(['id', 'name', 'phone', 'department_id', 'position', 'weeks_completed']);
+        $users = User::active()->orderBy('name')->get(['id', 'name', 'phone', 'department_id', 'position', 'weeks_completed', 'completed_on']);
         $checks = GrowthCheck::whereIn('user_id', $users->pluck('id'))->orderBy('taken_on')->orderBy('id')->get()->groupBy('user_id');
         $steps = $this->growth->steps($users);
         $followed = FollowUp::whereNull('done_on')->pluck('user_id')->flip();

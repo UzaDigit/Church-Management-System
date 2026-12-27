@@ -9,7 +9,7 @@ const print = () => window.print();
     <AppModal :title="t('Certificate', 'Cheti')" @close="$emit('close')">
         <div class="cert"><img src="/logo.png" alt="KDTC" width="96"><div class="fw-bold mt-2">Kingdom Discipleship Training Centre</div>
             <h2>{{ t('Certificate of Completion', 'Cheti cha Kuhitimu') }}</h2><p>{{ t('This certifies that', 'Hii ni kuthibitisha kwamba') }}</p><div class="who">{{ person.name }}</div>
-            <p>{{ t('has completed the ten weeks of the Purpose Discovery Journey', 'amemaliza wiki kumi za Safari ya Kugundua Kusudi') }}</p><p class="fw-bold">{{ date(person.completed_on) }}</p>
+            <p>{{ t('has graduated from the ten-week Purpose Discovery Journey', 'amehitimu Safari ya Kugundua Kusudi ya wiki kumi') }}</p><p class="fw-bold">{{ date(person.completed_on) }}</p>
             <div class="sign"><span></span><b>Eng. Kabenda Balete</b><br>{{ t('Founder and Visionary Leader', 'Mwanzilishi na Kiongozi wa Maono') }}</div></div>
         <button class="btn btn-primary mt-3 d-print-none" @click="print">{{ t('Print or save as PDF', 'Chapisha au hifadhi PDF') }}</button>
     </AppModal>

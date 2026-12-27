@@ -62,6 +62,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Deleting an account removes the person; amounts stay in the accounts without the name.
 
 - The calendar is filled from the weekly sessions twelve months ahead, topped up once a day. A removed session stays removed; other events can be moved, last several days, or have only a month.
+- Classes: ten weeks with a day, topic and teacher each (`class_weeks`). The coordinator opens a week when its day comes; until then the server sends students only the topic, teacher and day. Members enrol themselves, say which classes they took, and a teacher confirms. Seven of ten are enough to graduate (`kdtc.graduate_weeks`), once the last week opens or the class ends: `User::setWeeks`. Materials added inside a class (`resources.for_class`) are not in the library and open only for its students.
 - Library files are private. The browser uploads straight to the storage with a signed address, and only signed-in active members are sent to a file, for four hours at a time. `php artisan kdtc:storage-check` tests the storage.
 
 Run them with `php artisan test`. They use an in-memory SQLite database.

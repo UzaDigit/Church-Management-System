@@ -43,7 +43,7 @@ const print = () => window.print();
             </template>
 
             <template v-else-if="tab === 'members'">
-                <div class="kpis"><div><b>{{ m.active }}</b><span>{{ t('Active members', 'Wanachama hai') }}</span></div><div><b>{{ m.joined }}</b><span>{{ t('Joined in this period', 'Wamejiunga kipindi hiki') }}</span></div><div><b>{{ m.graduated }}</b><span>{{ t('Completed ten weeks in this period', 'Wamemaliza wiki 10 kipindi hiki') }}</span></div><div><b>{{ m.pending }}</b><span>{{ t('Waiting for approval', 'Wanasubiri idhini') }}</span></div></div>
+                <div class="kpis"><div><b>{{ m.active }}</b><span>{{ t('Active members', 'Wanachama hai') }}</span></div><div><b>{{ m.joined }}</b><span>{{ t('Joined in this period', 'Wamejiunga kipindi hiki') }}</span></div><div><b>{{ m.graduated }}</b><span>{{ t('Graduated in this period', 'Wamehitimu kipindi hiki') }}</span></div><div><b>{{ m.pending }}</b><span>{{ t('Waiting for approval', 'Wanasubiri idhini') }}</span></div></div>
                 <div class="row g-4">
                     <div class="col-xl-6"><div class="card h-100"><div class="card-body"><h2 class="card-title mb-3">{{ t('Active members, month by month', 'Wanachama hai, mwezi kwa mwezi') }}</h2><ColumnChart unit="" :rows="m.growth.map((x) => ({ ...label(x), values: [x.total] }))" :series="[{ name: t('Members', 'Wanachama'), color: IN }]" /></div></div></div>
                     <div class="col-xl-6"><div class="card h-100"><div class="card-body"><h2 class="card-title mb-3">{{ t('New members per month', 'Wanachama wapya kwa mwezi') }}</h2><ColumnChart unit="" :rows="m.growth.map((x) => ({ ...label(x), values: [x.joined] }))" :series="[{ name: t('Joined', 'Waliojiunga'), color: IN }]" /></div></div></div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
+use App\Models\ClassWeek;
 use App\Models\Resource;
 use App\Services\FileStorage;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -20,11 +21,7 @@ class LibraryController extends Controller
         $me = $request->user();
 
         return [
-            'items' => Resource::latest('id')->get()->map(fn (Resource $r) => $r->only(['id', 'title', 'description', 'url', 'kind', 'file_name', 'file_size']) + [
-                'youtube' => self::youtube($r->url), 'drive' => preg_match('~^https://drive\.google\.com/file/d/([\w-]{10,})~', (string) $r->url, $m) ? $m[1] : null,
-                'file' => $r->file_key ? "/files/library/{$r->id}" : null, 'thumb' => $r->thumb ? "/files/library/{$r->id}/thumb?v=".$r->updated_at->timestamp : null,
-                'date' => $r->created_at->toDateString(), 'can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id),
-            ]),
+            'items' => Resource::where('for_class', false)->latest('id')->get()->map(fn (Resource $r) => $r->present() + ['can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id)]),
             'uploads' => $this->storage->ready() ? collect(config('kdtc.uploads'))->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
         ];
     }
@@ -32,7 +29,7 @@ class LibraryController extends Controller
     /** Step 1: a signed address the browser sends the file to, and a sealed note of what was allowed. */
     public function upload(Request $request)
     {
-        abort_unless($request->user()->managesLibrary(), 403);
+        abort_unless($request->user()->managesLibrary() || $request->user()->teachesAny(), 403);
         abort_unless($this->storage->ready(), 409, __('Uploading files is not set up yet.'));
         $data = $request->validate(['name' => 'required|string|max:200', 'size' => 'required|integer|min:1']);
         $extension = strtolower(pathinfo($data['name'], PATHINFO_EXTENSION));
@@ -54,7 +51,9 @@ class LibraryController extends Controller
     /** Step 2, or the only step for a link. */
     public function store(Request $request)
     {
-        abort_unless($request->user()->managesLibrary(), 403);
+        // Added inside a class: it belongs to that week and stays out of the library.
+        $week = $request->filled('class_week_id') ? ClassWeek::findOrFail($request->integer('class_week_id')) : null;
+        abort_unless($week ? $week->taughtBy($request->user()) : $request->user()->managesLibrary(), 403);
         $data = $request->validate([
             'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600',
             'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:200000',
@@ -78,12 +77,13 @@ class LibraryController extends Controller
             }
         } else {
             $row = ['url' => $data['url'], 'thumb' => $this->picture($data['thumb'] ?? null)] + $row;
-            if (self::youtube($data['url'])) {
+            if (Resource::youtube($data['url'])) {
                 $row['kind'] = 'video';
             }
         }
-        Resource::create($row);
-        AuditEntry::record('Added to the library', $row['title']);
+        $item = Resource::create($row + ['for_class' => $week !== null]);
+        $week?->resources()->attach($item->id);
+        AuditEntry::record($week ? 'Added to a class' : 'Added to the library', $row['title']);
 
         return $this->done(__('Saved'));
     }
@@ -91,7 +91,7 @@ class LibraryController extends Controller
     /** Sends a signed-in member to the private file. The address works for a few hours only. */
     public function file(Request $request, Resource $resource)
     {
-        abort_unless($resource->file_key && $this->storage->ready(), 404);
+        abort_unless($resource->file_key && $this->storage->ready() && $resource->opensFor($request->user()), 404);
         $extension = pathinfo($resource->file_key, PATHINFO_EXTENSION);
         $type = collect(config('kdtc.uploads'))->pluck('types')->collapse()->get($extension, 'application/octet-stream');
         $save = $request->boolean('save') || ! ($type === 'application/pdf' || str_starts_with($type, 'video/') || str_starts_with($type, 'audio/'));
@@ -101,9 +101,9 @@ class LibraryController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
-    public function thumb(Resource $resource)
+    public function thumb(Request $request, Resource $resource)
     {
-        abort_unless($resource->thumb, 404);
+        abort_unless($resource->thumb && $resource->opensFor($request->user()), 404);
 
         return response(base64_decode($resource->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
     }
@@ -132,11 +132,6 @@ class LibraryController extends Controller
         }
 
         return $this->done(__('Removed'));
-    }
-
-    public static function youtube(?string $url): ?string
-    {
-        return preg_match('~^https://(?:(?:www\.|m\.|music\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})(?![\w-])~', (string) $url, $m) ? $m[1] : null;
     }
 
     private function picture(?string $data): ?string
