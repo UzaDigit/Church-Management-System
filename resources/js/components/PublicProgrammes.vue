@@ -1,0 +1,47 @@
+<script setup>
+import { computed, ref } from 'vue';
+import { act, me, store, usePage } from '../store';
+import { clock, date, dayName, t, tr } from '../i18n';
+import Icon from './Icon.vue';
+/** Weekly sessions and special programmes: a picture, what it is, who coordinates it, and signing up. */
+const page = usePage('public/programmes', { weekly: [], special: [] });
+const open = ref(null); const gate = ref(null);
+const active = computed(() => me.value?.status === 'active');
+const day = (p) => (p.weekday === undefined ? date(p.starts_on, p.month_only) + (p.ends_on ? ` – ${date(p.ends_on)}` : '') : `${t('Every', 'Kila')} ${dayName(p.weekday)}`);
+const when = (p) => [day(p), p.start_time && clock(p.start_time), p.weekday !== undefined && tr(p, 'place'), p.weekday === undefined && p.online && t('Online', 'Mtandaoni')].filter(Boolean).join(' · ');
+// Without a picture, the date itself is the picture.
+const big = (p) => (p.weekday === undefined ? date(p.starts_on.slice(0, 7) + '-01', true).split(' ') : [dayName(p.weekday), p.start_time && clock(p.start_time)]);
+const wa = (p) => `https://wa.me/${p.coordinator_phone.replace(/\D/g, '')}?text=${encodeURIComponent(t(`Shalom, I would like to know more about: ${p.title_en}`, `Shalom, naomba maelezo zaidi kuhusu: ${p.title_sw}`))}`;
+const sign = async (p) => {
+    if (!active.value) { gate.value = p; open.value = null; return; }
+    if (await act('POST', `activities/${p.sign}/going`, { going: !p.going })) { await page.reload(); if (open.value) open.value = [...page.data.weekly, ...page.data.special].find((x) => x.sign === p.sign) ?? null; }
+};
+// Whoever logs in is signed up at once (App.vue).
+const remember = () => { try { sessionStorage.setItem('kdtc-programme', String(gate.value.sign)); } catch { /* private mode */ } };
+const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page.data.weekly], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
+</script>
+
+<template>
+    <section v-if="groups.length" id="programmes" class="band"><div class="container-xl"><div v-for="[id, title, rows] in groups" :id="id === 'special' ? id : undefined" :key="id" class="group"><h2>{{ title }}</h2>
+        <div class="cards"><article v-for="(p, n) in rows" :key="p.id"><button type="button" class="shot" :class="'c' + (n % 4)" :aria-label="t('Read about ', 'Soma kuhusu ') + tr(p, 'title')" @click="open = p"><img v-if="p.picture" :src="p.picture" alt="" loading="lazy"><span v-else class="big"><b>{{ big(p)[0] }}</b><span>{{ big(p)[1] }}</span></span></button>
+            <div class="body"><p class="when">{{ when(p) }}</p><h3>{{ tr(p, 'title') }}</h3><p v-if="tr(p, 'details') || tr(p, 'about')" class="text">{{ tr(p, 'details') || tr(p, 'about') }}</p>
+                <div v-if="p.coordinator" class="who"><span>{{ t('Coordinator: ', 'Mratibu: ') }}<b>{{ p.coordinator }}</b></span><template v-if="p.coordinator_phone"><a :href="`tel:${p.coordinator_phone}`" :aria-label="t('Call ', 'Piga simu ') + p.coordinator"><Icon name="phone" :size="18" /></a><a class="wa" :href="wa(p)" target="_blank" rel="noopener" :aria-label="'WhatsApp ' + p.coordinator"><Icon name="whatsapp" :size="20" /></a></template></div>
+                <div class="acts"><button v-if="p.sign" type="button" class="btn" :class="p.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(p)">{{ p.going ? '✓ ' + t('Signed up', 'Umejisajili') : t('Sign up', 'Jisajili') }}</button><button type="button" class="btn btn-link" @click="open = p">{{ t('Read more', 'Soma zaidi') }}</button></div></div></article></div></div></div>
+
+        <AppModal v-if="open" :title="tr(open, 'title')" @close="open = null"><img v-if="open.picture" :src="open.picture" alt="" class="w-100 rounded mb-3"><p class="fw-bold mb-2">{{ when(open) }}</p><p v-if="tr(open, 'details')" class="mb-2">{{ tr(open, 'details') }}</p><p class="words">{{ tr(open, 'about') }}</p>
+            <div v-if="open.coordinator" class="coord"><div>{{ t('Coordinator', 'Mratibu') }}<b class="d-block fs-5">{{ open.coordinator }}</b></div><div v-if="open.coordinator_phone" class="d-flex gap-2"><a class="btn btn-primary btn-sm" :href="`tel:${open.coordinator_phone}`"><Icon name="phone" /> {{ t('Call', 'Piga simu') }}</a><a class="btn btn-primary btn-sm wa" :href="wa(open)" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a></div></div>
+            <button v-if="open.sign" type="button" class="btn w-100 mt-3" :class="open.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(open)">{{ open.going ? t('Take my name off', 'Ondoa jina langu') : open.weekday === undefined ? t('Sign up for this programme', 'Jisajili kwenye programu hii') : t('Sign up for ', 'Jisajili kwa ') + date(open.next_on) }}</button></AppModal>
+
+        <AppModal v-if="gate" :title="t('Sign up: ', 'Jisajili: ') + tr(gate, 'title')" @close="gate = null"><template v-if="me"><p class="mb-0">{{ t('An administrator has not approved your membership yet. After that you can sign up here.', 'Msimamizi bado hajaidhinisha uanachama wako. Akishaidhinisha, utaweza kujisajili hapa.') }}</p></template><template v-else><p>{{ t('Are you a KDTC member?', 'Je, wewe ni mwanachama wa KDTC?') }}</p><div class="d-grid gap-2"><RouterLink class="btn btn-primary" to="/login" @click="remember">{{ t('Yes, log in and sign me up', 'Ndiyo, niingie nijisajili') }}</RouterLink><RouterLink class="btn btn-outline-primary" :to="{ name: 'register', query: { programme: gate.sign } }">{{ t('Not yet, become a member', 'Bado, nijisajili kuwa mwanachama') }}</RouterLink></div><p class="small text-secondary mb-0 mt-3">{{ t('Membership is free. Once you are approved, your name is put on this programme by itself.', 'Uanachama ni bure. Ukishaidhinishwa, jina lako litaingia kwenye programu hii lenyewe.') }}</p></template></AppModal></section>
+</template>
+
+<style scoped>
+.band { padding: clamp(36px, 5vw, 72px) 0; } h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.1rem; } .group + .group { margin-top: clamp(2.2rem, 5vw, 3.6rem); }
+.cards { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); } article { display: flex; flex-direction: column; background: #fffefa; border-radius: .9rem; overflow: hidden; }
+.shot { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; overflow: hidden; color: var(--k-cream); } .shot img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; } .shot:hover img { transform: scale(1.04); } .c0 { background: var(--k-teal); } .c1 { background: var(--k-gold); color: var(--k-deep); } .c2 { background: var(--k-act); } .c3 { background: #8a4b2d; }
+.big { display: grid; align-content: end; justify-items: start; height: 100%; padding: 1.1rem 1.25rem; text-align: left; } .big b { font-size: 2.5rem; font-weight: 900; line-height: 1; } .big span { font-size: 1.35rem; font-weight: 700; }
+.body { display: flex; flex-direction: column; flex: 1; padding: 1.1rem 1.25rem 1.2rem; } .when { margin: 0 0 .3rem; color: var(--k-act); font-weight: 800; } h3 { font-size: 1.45rem; line-height: 1.15; margin-bottom: .35rem; } .text { margin: 0 0 .9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.who { display: flex; align-items: center; gap: .5rem; margin-bottom: .9rem; } .who > span { flex: 1; min-width: 0; line-height: 1.3; } .who a { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--k-act); color: #fff; } .who .wa, .btn.wa { background: #0f7a45; border-color: #0f7a45; } .acts { margin-top: auto; display: flex; gap: .4rem; align-items: center; } .acts .btn:first-child { flex: 1; }
+@media (max-width: 575px) { .shot:has(.big) { aspect-ratio: 3 / 1; } .big { padding: .8rem 1.25rem; } .big b { font-size: 2.1rem; } .big span { font-size: 1.15rem; } }
+.btn .icon { margin-right: .4rem; } .coord { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; background: #e4eae0; border-radius: .7rem; padding: .9rem 1rem; }
+</style>

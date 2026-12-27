@@ -1,7 +1,7 @@
 <script setup>
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { load, me, store } from './store';
+import { act, load, me, store } from './store';
 import { t } from './i18n';
 import CropBox from './components/CropBox.vue';
 
@@ -9,6 +9,9 @@ const router = useRouter();
 // Signing in or out moves to the right screen.
 watch(() => me.value?.id, (id, before) => {
     if (id && !before) router.push(me.value.can.admin ? { name: 'overview' } : { name: 'home' });
+    // Signed up on the public page, then logged in.
+    let wanted = null; try { wanted = sessionStorage.getItem('kdtc-programme'); sessionStorage.removeItem('kdtc-programme'); } catch { /* private mode */ }
+    if (id && !before && wanted && me.value.status === 'active') act('POST', `activities/${Number(wanted)}/going`, { going: true });
     if (!id && before) router.push('/');
 });
 const answer = (yes) => { store.question.resolve(yes); store.question = null; };

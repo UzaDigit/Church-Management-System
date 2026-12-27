@@ -40,7 +40,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
-            'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
+            'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'wants_activity_id' => ['nullable', Rule::exists('activities', 'id')->where('cancelled', false)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
         ] + MemberDetail::rules(true) + MemberDetail::placeRules() + self::salvationRules());
         $about = array_intersect_key($data, config('about'));
         $data = array_diff_key($data, $about, ['agree' => 1]);

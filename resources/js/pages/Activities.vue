@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { can, department, me, store, useForm } from '../store';
 import { date, t, today, tr } from '../i18n';
+import ProgrammeFields from '../components/ProgrammeFields.vue';
 import ActivityRow from '../components/ActivityRow.vue';
 import EventCalendar from '../components/EventCalendar.vue';
 const saved = (() => { try { return localStorage.getItem('kdtc-events'); } catch { return null; } })();
@@ -11,13 +12,13 @@ const special = ref(false); const past = ref(false); const shown = ref(3); const
 watch([past, special], () => { shown.value = 3; });
 const rows = computed(() => store.state.activities.filter((a) => !special.value || !a.weekly));
 const months = computed(() => { const list = rows.value.filter((a) => a.upcoming !== past.value); if (past.value) list.reverse(); return Object.entries(list.reduce((o, a) => { (o[a.starts_on.slice(0, 7)] ??= []).push(a); return o; }, {})); });
-const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, meeting_url: '', department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
+const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, meeting_url: '', department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false, about: '', coordinator: '', coordinator_phone: '', image: null, no_image: false });
 const form = useForm(blank());
 const depts = computed(() => (can.value.activitiesAll || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const add = (day) => { editing.value = null; form.reset(blank(day)); open.value = true; };
-const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, meeting_url: a.meeting_url ?? '', department_id: a.department_id, is_public: a.is_public }); open.value = true; };
+const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, meeting_url: a.meeting_url ?? '', department_id: a.department_id, is_public: a.is_public, about: tr(a, 'about') || '', coordinator: a.coordinator ?? '', coordinator_phone: a.coordinator_phone ?? '', image: null, no_image: false }); open.value = true; };
 const send = async () => {
-    for (const k of ['ends_on', 'start_time', 'meeting_url']) form.data[k] ||= null;
+    for (const k of ['ends_on', 'start_time', 'meeting_url', 'about', 'coordinator', 'coordinator_phone']) form.data[k] ||= null;
     if (await form.send(editing.value ? 'PUT' : 'POST', editing.value ? `activities/${editing.value.id}` : 'activities')) open.value = false;
 };
 </script>
@@ -37,7 +38,7 @@ const send = async () => {
         </template>
 
         <AppModal v-if="open" :title="editing ? t('Edit event', 'Hariri tukio') : t('Add event', 'Ongeza tukio')" @close="open = false"><form class="d-grid gap-3" @submit.prevent="send">
-            <FormField name="title" :form="form" :label="t('Name', 'Jina')" required /><FormField name="details" type="textarea" :form="form" :label="t('Details', 'Maelezo')" />
+            <FormField name="title" :form="form" :label="t('Name', 'Jina')" required /><FormField name="details" type="textarea" :form="form" :label="t('Short description', 'Maelezo mafupi')" rows="2" />
             <p v-if="editing?.weekly" class="small text-secondary mb-0">{{ t('This is a weekly session on ', 'Hiki ni kipindi cha kila wiki, tarehe ') + date(editing.starts_on) }}. {{ t('To move it, remove it and add an event on the new day.', 'Kukihamisha, kiondoe kisha ongeza tukio siku mpya.') }}</p>
             <template v-else><div class="row g-3"><div class="col-6"><FormField name="starts_on" type="date" :form="form" :label="t('Date', 'Tarehe')" required /></div><div v-if="!form.data.month_only" class="col-6"><FormField name="ends_on" type="date" :form="form" :label="t('Last day (if longer)', 'Siku ya mwisho (zikizidi moja)')" :min="form.data.starts_on" /></div></div>
                 <FormField name="month_only" type="checkbox" :form="form" :label="t('Only the month is known so far', 'Mwezi tu ndio unajulikana kwa sasa')" /></template>
@@ -45,6 +46,7 @@ const send = async () => {
             <FormField v-if="!form.data.month_only" name="meeting_url" type="url" :form="form" :label="t('Online meeting link (optional)', 'Link ya mkutano wa mtandaoni (si lazima)')" placeholder="https://meet.google.com/…" :hint="editing?.weekly_link ? t('Empty: the link of the weekly session is used.', 'Ukiacha wazi: itatumika link ya kipindi cha kila wiki.') : t('Zoom, Google Meet, YouTube Live… Members see the button when the time comes.', 'Zoom, Google Meet, YouTube Live… Wanachama wataona kitufe muda ukifika.')" />
             <FormField name="department_id" :form="form" :label="t('Department', 'Idara')" :options="depts.map((d) => ({ value: d.id, label: tr(d) }))" required />
             <FormField name="is_public" type="checkbox" :form="form" :label="t('Show on the public page', 'Onyesha kwenye ukurasa wa umma')" />
+            <template v-if="form.data.is_public"><FormField name="about" type="textarea" rows="5" :form="form" :label="t('Full description', 'Maelezo kamili')" :hint="t('What it is about and who it suits. Visitors read it under Read more.', 'Inahusu nini na inamfaa nani. Wageni wataisoma kwenye Soma zaidi.')" maxlength="3000" /><ProgrammeFields :form="form" :now="editing?.picture" /></template>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button>
         </form></AppModal>
     </div>

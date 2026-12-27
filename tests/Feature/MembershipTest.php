@@ -288,7 +288,8 @@ class MembershipTest extends TestCase
         $after = collect($this->getJson('/api/state')->json('state.activities'))->where('month_only', false);
         $this->assertCount(105, $after);
         $session = \App\Models\WeeklySession::where('weekday', 4)->first();
-        $this->putJson("/api/weekly/{$session->id}", ['start_time' => '20:00'] + $session->only(['weekday', 'title_sw', 'title_en', 'place_sw', 'place_en']))->assertOk()->assertJsonPath('state.public.weekly.1.start_time', '20:00');
+        $this->putJson("/api/weekly/{$session->id}", ['start_time' => '20:00'] + $session->only(['weekday', 'title_sw', 'title_en', 'place_sw', 'place_en']))->assertOk();
+        $this->getJson('/api/public/programmes')->assertJsonPath('weekly.1.start_time', '20:00');
     }
 
     public function test_deleting_an_account_keeps_the_money_record(): void

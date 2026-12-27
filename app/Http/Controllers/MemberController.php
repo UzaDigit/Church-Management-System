@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Activity;
 use App\Models\AuditEntry;
 use App\Models\Leadership;
 use App\Models\MemberDetail;
@@ -91,7 +92,16 @@ class MemberController extends Controller
             $class->students()->syncWithoutDetaching([$member->id]);
             Notice::send($member->id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
         }
-        $member->update(['wants_class_id' => null]);
+        // The programme they signed up for there. A weekly session that has passed gives its next day.
+        $event = $member->wants_activity_id ? Activity::find($member->wants_activity_id) : null;
+        if ($event?->weekly_session_id && $event->starts_on < now()->toDateString()) {
+            $event = Activity::where('weekly_session_id', $event->weekly_session_id)->where('cancelled', false)->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->first();
+        }
+        if ($event && Activity::upcoming()->whereKey($event->id)->exists()) {
+            $event->people()->syncWithoutDetaching([$member->id => ['going' => true]]);
+            Notice::send($member->id, 'You are signed up for: '.$event->title_en, 'Umesajiliwa kwenye: '.$event->title_sw, 'activities', 'class_joined');
+        }
+        $member->update(['wants_class_id' => null, 'wants_activity_id' => null]);
 
         return $this->done(__(':name is now a member', ['name' => $member->name]));
     }

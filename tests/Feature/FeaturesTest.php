@@ -515,7 +515,7 @@ class FeaturesTest extends TestCase
 
         $this->deleteJson("/api/weekly/{$s->id}")->assertOk();
         $this->assertSame([$past->id], $s->activities()->pluck('id')->all());
-        $this->assertFalse(collect($this->getJson('/api/state')->json('state.public.weekly'))->contains('title_sw', 'Maombi ya jioni'));
+        $this->assertFalse(collect($this->getJson('/api/public/programmes')->json('weekly'))->contains('title_sw', 'Maombi ya jioni'));
         app(\App\Services\WeeklySchedule::class)->fill(0, 371);
         $this->assertSame(1, $s->activities()->count());
         $this->putJson("/api/weekly/{$s->id}", $form)->assertNotFound();
@@ -757,7 +757,7 @@ class FeaturesTest extends TestCase
         $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-08 00:10'));
         $see($asha)->assertJsonCount(0, 'state.meetings');
         auth()->logout();
-        $this->assertStringNotContainsString('zqxv', $this->getJson('/api/state')->assertJsonPath('state.public.weekly.0.online', fn ($x) => is_bool($x))->getContent());
+        $this->assertStringNotContainsString('zqxv', $this->getJson('/api/public/programmes')->assertJsonPath('weekly.0.online', fn ($x) => is_bool($x))->getContent());
     }
 
     public function test_an_organisation_requests_a_training_on_a_topic(): void
@@ -809,5 +809,28 @@ class FeaturesTest extends TestCase
         $this->travelTo(\Illuminate\Support\Carbon::parse('2027-05-05 00:01'));
         $this->getJson('/api/state');
         $this->assertTrue($class->fresh()->is_open);   // opened again by a person
+    }
+
+    public function test_programmes_have_a_page_and_visitors_sign_up_through_membership(): void
+    {
+        $admin = $this->person('admin');
+        $im = imagecreatetruecolor(64, 36); ob_start(); imagejpeg($im); $jpg = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
+        $form = ['title' => 'Kambi', 'details' => 'Fupi', 'about' => 'Ndefu', 'starts_on' => now()->addMonth()->toDateString(), 'department_id' => \App\Models\Department::value('id'), 'is_public' => true, 'coordinator' => 'Dada Neema', 'coordinator_phone' => '0755000333', 'image' => $jpg];
+        $this->actingAs($admin)->postJson('/api/activities', ['coordinator_phone' => '12'] + $form)->assertJsonValidationErrors('coordinator_phone');
+        $this->postJson('/api/activities', ['image' => 'x'] + $form)->assertJsonValidationErrors('image');
+        $this->postJson('/api/activities', $form)->assertOk();
+        $id = \App\Models\Activity::where('title_sw', 'Kambi')->value('id');
+        auth()->logout();
+        $p = collect($this->getJson('/api/public/programmes')->assertOk()->json('special'))->firstWhere('id', $id);
+        $this->assertSame(['Ndefu', 'Dada Neema', '+255755000333', false], [$p['about_sw'], $p['coordinator'], $p['coordinator_phone'], $p['going']]);
+        $this->get($p['picture'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $new = $this->person('member', ['status' => 'pending', 'wants_activity_id' => $id]);
+        $this->actingAs($admin)->postJson("/api/members/{$new->id}/approve")->assertOk();
+        $this->assertTrue((bool) $new->fresh() && \Illuminate\Support\Facades\DB::table('activity_user')->where('user_id', $new->id)->where('activity_id', $id)->where('going', true)->exists());
+        $this->assertNull($new->fresh()->wants_activity_id);
+        $this->actingAs($new->fresh());
+        $this->assertTrue(collect($this->getJson('/api/public/programmes')->json('special'))->firstWhere('id', $id)['going']);
+        $this->actingAs($admin)->putJson("/api/activities/$id", ['image' => null, 'no_image' => true] + $form)->assertOk();
+        $this->get($p['picture'])->assertNotFound();
     }
 }

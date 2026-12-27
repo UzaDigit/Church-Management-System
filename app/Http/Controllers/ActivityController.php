@@ -14,8 +14,10 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $data = $this->check($request);
-        $activity = Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null]
-            + collect($data)->except(['title', 'details'])->all());
+        $picture = ProgrammeController::checked($data);
+        $activity = Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null, 'about_sw' => $data['about'] ?? null, 'about_en' => $data['about'] ?? null]
+            + collect($data)->except(['title', 'details', 'about', 'image', 'no_image'])->all());
+        ProgrammeController::keep($activity, 'activity', $picture, false);
         if ($activity->starts_on >= now()->toDateString()) {
             Notice::send(User::active()->pluck('id'), 'New event: '.$activity->title_en.', '.$this->day($activity), 'Tukio jipya: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_new');
         }
@@ -28,17 +30,20 @@ class ActivityController extends Controller
         abort_if($activity->cancelled, 404);
         abort_unless($request->user()->managesActivitiesOf($activity->department_id), 403);
         $data = $this->check($request);
+        $picture = ProgrammeController::checked($data);
         // A weekly session keeps its day; otherwise the schedule would create it there again.
-        $row = collect($data)->except(['title', 'details', ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
+        $row = collect($data)->except(['title', 'details', 'about', 'image', 'no_image', ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
         // Text left as it was keeps its translation.
-        foreach (['title', 'details'] as $field) {
+        foreach (array_filter(['title', 'details', 'about'], fn ($f) => $f !== 'about' || array_key_exists('about', $data)) as $field) {
             $text = $data[$field] ?? null;
             if (! in_array($text, [$activity->{$field.'_sw'}, $activity->{$field.'_en'}], true)) {
                 $row += [$field.'_sw' => $text, $field.'_en' => $text];
             }
         }
         $activity->update($row);
-        if ($activity->wasChanged(['starts_on', 'start_time', 'month_only']) && $activity->starts_on >= now()->toDateString()) {
+        $moved = $activity->wasChanged(['starts_on', 'start_time', 'month_only']);
+        ProgrammeController::keep($activity, 'activity', $picture, $data['no_image'] ?? false);
+        if ($moved && $activity->starts_on >= now()->toDateString()) {
             Notice::send($this->coming($activity), 'Date or time changed: '.$activity->title_en.', now '.$this->day($activity), 'Tarehe au saa imebadilika: '.$activity->title_sw.', sasa '.$this->day($activity), 'activities', 'activity_cancelled');
         }
 
@@ -56,7 +61,8 @@ class ActivityController extends Controller
     private function check(Request $request): array
     {
         $data = $request->validate(['title' => 'required|string|max:190', 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
-            'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean']);
+            'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean', 'about' => 'nullable|string|max:3000'] + ProgrammeController::RULES);
+        $data = ProgrammeController::phone($data);
         abort_unless($request->user()->managesActivitiesOf((int) $data['department_id']), 403);
         if ($data['month_only'] ?? false) {
             $data = ['starts_on' => substr($data['starts_on'], 0, 7).'-01', 'ends_on' => null, 'start_time' => null, 'meeting_url' => null] + $data;

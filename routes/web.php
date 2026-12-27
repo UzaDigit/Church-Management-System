@@ -27,6 +27,7 @@ use App\Http\Controllers\LeaderController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
+use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SeriesController;
@@ -43,6 +44,7 @@ Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
     Route::get('public/leaders', [LeaderController::class, 'index']);
+    Route::get('public/programmes', [ProgrammeController::class, 'index']);
     Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::get('public/partners', [PartnerPageController::class, 'index']);
@@ -280,6 +282,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
 
 // Pictures on the public page.
+Route::get('picha/programu/{kind}/{id}', [ProgrammeController::class, 'show'])->whereIn('kind', ['weekly', 'activity'])->whereNumber('id');
 Route::get('picha/somo/{week}', [PublicClassController::class, 'weekPicture']);
 Route::get('picha/mfululizo/{series}', [SeriesController::class, 'picture']);
 Route::get('picha/kifaa/{resource}', [PublicClassController::class, 'itemPicture'])->middleware('throttle:120,1');

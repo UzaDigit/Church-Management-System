@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { me, store } from '../store';
-import { clock, date, dayName, money, t, tr } from '../i18n';
+import { money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import TentScene from '../components/TentScene.vue';
 import InstallApp from '../components/InstallApp.vue';
@@ -11,6 +11,7 @@ import PublicServices from '../components/PublicServices.vue';
 import PublicTestimonies from '../components/PublicTestimonies.vue';
 import PublicLeaders from '../components/PublicLeaders.vue';
 import PublicPartners from '../components/PublicPartners.vue';
+import PublicProgrammes from '../components/PublicProgrammes.vue';
 import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
@@ -39,12 +40,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     <PublicNumbers />
     <PublicClasses />
 
-    <section id="programmes" class="band"><div class="container-xl"><div class="row g-4">
-        <div class="col-lg-5"><h2>{{ t('Every week', 'Kila wiki') }}</h2>
-            <div v-for="w in page.weekly" :key="w.id" class="week"><b>{{ dayName(w.weekday) }}, {{ clock(w.start_time) }}</b>{{ tr(w, 'title') }}<span class="d-block text-secondary">{{ tr(w, 'place') }}</span><RouterLink v-if="w.online" :to="me ? '/app' : '/login'">{{ t('Log in to join when it begins', 'Ingia ujiunge kikianza') }}</RouterLink></div></div>
-        <div v-if="page.programmes.length" class="col-lg-7" id="special"><h2>{{ t('Special programmes', 'Programu maalum') }}</h2>
-            <div v-for="p in page.programmes" :key="p.id" class="prog"><b>{{ date(p.starts_on, p.month_only) }}<template v-if="p.ends_on"> – {{ date(p.ends_on) }}</template></b><div><h3 class="h5 mb-1">{{ tr(p, 'title') }}</h3><span class="text-secondary">{{ tr(p, 'details') }}</span></div></div></div>
-    </div></div></section>
+    <PublicProgrammes />
 
     <section id="testimonies" class="band dark"><div class="container-xl">
         <div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><h2 class="mb-0">{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
@@ -69,8 +65,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 .hero-art { display: block; width: 100%; height: auto; margin-top: -10px; }
 @media (min-width: 992px) { .hero { min-height: 600px; } .hero-text { width: 46%; padding-bottom: 170px; } .hero-art { position: absolute; inset: 0; height: 100%; margin: 0; } }
 .band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); }
-.week { border-top: 3px solid var(--k-gold); padding: .6rem 0 1.2rem; } .week b { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
-.prog { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--bs-border-color); } .prog > b { color: var(--k-act); }
 .raised { font-size: clamp(38px, 6vw, 68px); font-weight: 900; line-height: 1; } .meter { background: #c98f28; height: 22px; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-deep); }
 .dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; }
 </style>

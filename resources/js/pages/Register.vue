@@ -8,8 +8,8 @@ import { blank, place, tidy } from '../about';
 import PlaceFields from '../components/PlaceFields.vue';
 import AboutFields from '../components/AboutFields.vue';
 import SalvationQuestion from '../components/SalvationQuestion.vue';
-const wanted = Number(useRoute().query.class) || null;
-const form = useForm({ wants_class_id: wanted, name: '', phone: '', email: '', region: null, ...place(), church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
+const query = useRoute().query; const wanted = Number(query.class) || null; const programme = Number(query.programme) || null;
+const form = useForm({ wants_class_id: wanted, wants_activity_id: programme, name: '', phone: '', email: '', region: null, ...place(), church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
 const step = ref(1); const one = ref(null);
 const two = ref(null);
 const ok = (box) => [...box.querySelectorAll('input, select')].every((x) => x.reportValidity());
@@ -28,7 +28,7 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
 
 <template>
     <AuthLayout>
-        <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1><p v-if="wanted">{{ t('Register first. Once you are approved, you will be in the class you chose.', 'Jisajili kwanza. Ukishaidhinishwa, utakuwa kwenye darasa ulilochagua.') }}</p>
+        <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1><p v-if="wanted">{{ t('Register first. Once you are approved, you will be in the class you chose.', 'Jisajili kwanza. Ukishaidhinishwa, utakuwa kwenye darasa ulilochagua.') }}</p><p v-if="programme">{{ t('Register as a member first. Once you are approved, your name is put on the programme you chose.', 'Jisajili kwanza kuwa mwanachama. Ukishaidhinishwa, jina lako litaingia kwenye programu uliyochagua.') }}</p>
         <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="send"><div><p class="mb-2 fs-5 fw-bold">{{ t(`Step ${step} of 3: `, `Hatua ya ${step} kati ya 3: `) + STEPS[step - 1]() }}</p><div class="steps" aria-hidden="true"><i v-for="n in 3" :key="n" :class="{ on: n <= step }"></i></div><p class="small mb-0 mt-2">{{ t('Fields with a', 'Sehemu zenye') }} <span class="star">*</span> {{ t('must be filled.', 'ni lazima kujaza.') }}</p></div><div v-show="step === 1" ref="one"><div class="d-grid gap-3">
             <FormField name="name" :form="form" autocomplete="name" :label="t('Full name', 'Jina kamili')" required />
             <div class="row g-3">
@@ -45,7 +45,7 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
             <div class="d-flex gap-2"><button type="button" class="btn btn-outline-primary" @click="back">{{ t('Back', 'Rudi') }}</button><button type="button" class="btn btn-primary flex-grow-1" @click="next">{{ t('Continue', 'Endelea') }}</button></div></div></div>
             <div v-if="step === 3" class="d-grid gap-3"><SalvationQuestion :form="form" />
             <div class="form-check"><input id="f-agree" v-model="form.data.agree" type="checkbox" class="form-check-input" :class="{ 'is-invalid': form.errors.agree }" required><label for="f-agree" class="form-check-label">{{ t('I accept the', 'Nakubali') }} <a href="/terms" target="_blank">{{ t('terms and conditions', 'vigezo na masharti') }}</a> {{ t('and the', 'na') }} <a href="/privacy" target="_blank">{{ t('privacy policy', 'sera ya faragha') }}</a>. {{ t('I consent to KDTC using my details, including those that show my faith, and keeping them with service providers outside Tanzania.', 'Naridhia KDTC itumie taarifa zangu, zikiwemo zinazoonyesha imani yangu, na izihifadhi kwa watoa huduma walio nje ya Tanzania.') }}</label><div v-if="form.errors.agree" class="invalid-feedback d-block">{{ form.errors.agree }}</div></div>
-            <p v-if="form.problem || form.errors.wants_class_id" class="text-danger mb-0">{{ form.problem || form.errors.wants_class_id }}</p>
+            <p v-if="form.problem || form.errors.wants_class_id || form.errors.wants_activity_id" class="text-danger mb-0">{{ form.problem || form.errors.wants_class_id || form.errors.wants_activity_id }}</p>
             <div class="d-flex gap-2"><button type="button" class="btn btn-outline-primary" @click="back">{{ t('Back', 'Rudi') }}</button><button class="btn btn-primary flex-grow-1" :disabled="form.sending">{{ t('Send my application', 'Tuma maombi') }}</button></div></div>
             <p class="mb-0">{{ t('Already a member?', 'Tayari ni mwanachama?') }} <RouterLink to="/login">{{ t('Log in', 'Ingia') }}</RouterLink></p>
         </form></div></div>

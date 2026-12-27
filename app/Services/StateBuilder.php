@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\SiteController;
 use App\Models\Activity;
 use App\Models\Announcement;
@@ -103,7 +104,7 @@ class StateBuilder
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
-            $state['weekly'] = WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url'])->makeVisible('meeting_url');
+            $state['weekly'] = WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ['picture' => ProgrammeController::picture($w, 'weekly')]);
             $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
                 ->map(fn ($a) => ['id' => $a->id, 'action' => __($a->action), 'subject' => $a->subject, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')]);
         }
@@ -114,11 +115,9 @@ class StateBuilder
     public function publicPage(): array
     {
         $campaign = Fund::where('is_campaign', true)->where('is_open', true)->first();
-        $online = WeeklySession::whereNotNull('meeting_url')->pluck('id')->all();   // that there is a link, never the link
 
         return [
-            'weekly' => WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en'])->toBase()->map(fn ($w) => $w->toArray() + ['online' => in_array($w->id, $online)]),
-            'programmes' => Activity::upcoming()->where('is_public', true)->orderBy('starts_on')->limit(12)->get()->map(fn ($a) => $this->activityBase($a)),
+            'programmes' => Activity::upcoming()->where('is_public', true)->exists() ? [1] : [],   // only whether there are any; the rest is public/programmes
             'testimonies' => Testimony::with('user')->where('status', 'approved')->where('on_public_page', true)->where('public_consent', true)
                 ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(), 'photo' => $t->photoApproved() ? $t->photoUrl() : null]),
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
@@ -181,7 +180,7 @@ class StateBuilder
                     'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id),
                     'going_count' => $going->count(), 'can_manage' => $manage,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
-                ] + ($manage ? ['meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+                ] + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
     }
 

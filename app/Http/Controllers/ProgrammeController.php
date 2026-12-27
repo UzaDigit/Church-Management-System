@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Activity;
+use App\Models\WeeklySession;
+use App\Support\Phone;
+use App\Support\Picture;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/** Programmes on the public page: what each one is, its picture, who coordinates it, and signing up. */
+class ProgrammeController extends Controller
+{
+    public const RULES = ['coordinator' => 'nullable|string|max:120', 'coordinator_phone' => 'nullable|string|max:30', 'image' => 'nullable|string|max:300000', 'no_image' => 'boolean'];
+
+    public function index(Request $request)
+    {
+        $me = $request->user()?->isActive() ? $request->user()->id : null;
+        $going = $me ? DB::table('activity_user')->where('user_id', $me)->where('going', true)->pluck('activity_id')->all() : [];
+        $next = Activity::whereNotNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->get(['id', 'weekly_session_id', 'starts_on'])->unique('weekly_session_id')->keyBy('weekly_session_id');
+
+        return [
+            'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + ['online' => $w->meeting_url !== null, 'sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
+            'special' => Activity::upcoming()->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
+                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $a->meeting_url !== null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
+        ];
+    }
+
+    private static function words(Activity|WeeklySession $x, string $kind): array
+    {
+        return $x->only(['id', 'title_sw', 'title_en', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => self::picture($x, $kind)];
+    }
+
+    public static function picture(Activity|WeeklySession $x, string $kind): ?string { return $x->picture_version ? "/picha/programu/$kind/{$x->id}?v={$x->picture_version}" : null; }
+
+    /** Takes the picture out of the form's data and keeps it; also puts the phone number in its usual form. */
+    public static function phone(array $data): array
+    {
+        if (filled($data['coordinator_phone'] ?? null)) {
+            $data['coordinator_phone'] = Phone::normalize($data['coordinator_phone']);
+            Phone::valid($data['coordinator_phone']) || (new self)->refuse('coordinator_phone', __('Check the phone number.'));
+        }
+
+        return $data;
+    }
+
+    /** The checked picture, before anything is saved. */
+    public static function checked(array $data): ?string
+    {
+        return filled($data['image'] ?? null) ? (Picture::jpeg($data['image']) ?? (new self)->refuse('image', __('This picture cannot be used. Choose another one.'))) : null;
+    }
+
+    public static function keep(Activity|WeeklySession $x, string $kind, ?string $picture, bool $remove): void
+    {
+        if ($picture) {
+            DB::table('programme_pictures')->updateOrInsert(['of' => "$kind-{$x->id}"], ['data' => $picture]);
+            $x->update(['picture_version' => now()->getTimestampMs()]);
+        } elseif ($remove) {
+            DB::table('programme_pictures')->where('of', "$kind-{$x->id}")->delete();
+            $x->update(['picture_version' => null]);
+        }
+    }
+
+    public function show(string $kind, int $id)
+    {
+        $x = $kind === 'weekly' ? WeeklySession::where('is_open', true)->findOrFail($id) : Activity::where('cancelled', false)->findOrFail($id);
+        abort_unless($kind === 'weekly' || $x->is_public || auth()->user()?->isActive(), 404);
+        $data = DB::table('programme_pictures')->where('of', "$kind-$id")->value('data');
+        abort_unless($data, 404);
+
+        return response(base64_decode($data), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=604800']);
+    }
+}
