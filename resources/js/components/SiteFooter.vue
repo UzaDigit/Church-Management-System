@@ -1,0 +1,28 @@
+<script setup>
+import { computed } from 'vue';
+import { store } from '../store';
+import { t } from '../i18n';
+/** Location, contacts, help with registering, and the policies. Empty details are left out. */
+const c = computed(() => store.state.public.contact);
+const wa = (n, words) => `https://wa.me/${n.replace(/\D/g, '')}?text=${encodeURIComponent(words)}`;
+const help = computed(() => c.value.support_phone || c.value.whatsapp || c.value.phone);
+const nice = (n) => n.replace(/^\+255(\d{3})(\d{3})(\d{3})$/, '0$1 $2 $3');
+const socials = computed(() => [['Facebook', c.value.facebook], ['Instagram', c.value.instagram], ['YouTube', c.value.youtube]].filter((x) => x[1]));
+const reach = computed(() => c.value.phone || c.value.whatsapp || c.value.email || socials.value.length);
+</script>
+
+<template>
+    <footer class="foot"><div class="container-xl"><div class="cols">
+        <section><div class="d-flex align-items-center gap-3 mb-2"><img src="/logo.png" alt="" width="60" height="60"><b class="name">Kingdom Discipleship Training Centre</b></div>
+            <template v-if="c.address || c.hours"><h2>{{ t('Where we are', 'Tulipo') }}</h2><p v-if="c.address" class="words">{{ c.address }}</p><p v-if="c.hours">{{ c.hours }}</p><p v-if="c.map"><a :href="c.map" target="_blank" rel="noopener noreferrer">{{ t('Open the map', 'Fungua ramani') }}</a></p></template></section>
+        <section v-if="reach"><h2>{{ t('Contacts', 'Mawasiliano') }}</h2><ul><li v-if="c.phone">{{ t('Phone', 'Simu') }}: <a :href="`tel:${c.phone}`">{{ nice(c.phone) }}</a></li><li v-if="c.whatsapp">WhatsApp: <a :href="wa(c.whatsapp, 'Shalom KDTC')" target="_blank" rel="noopener">{{ nice(c.whatsapp) }}</a></li><li v-if="c.email"><a :href="`mailto:${c.email}`">{{ c.email }}</a></li><li v-for="s in socials" :key="s[0]"><a :href="s[1]" target="_blank" rel="noopener noreferrer">{{ s[0] }}</a></li></ul></section>
+        <section><h2>{{ t('Help with joining', 'Msaada wa kujiunga') }}</h2><ol><li>{{ t('Fill in the registration form with your phone number.', 'Jaza fomu ya kujisajili kwa namba yako ya simu.') }}</li><li>{{ t('Wait for KDTC to approve you.', 'Subiri KDTC ikuidhinishe.') }}</li><li>{{ t('Log in with your phone number and password.', 'Ingia kwa namba ya simu na nenosiri lako.') }}</li></ol>
+            <p v-if="help">{{ t('Stuck?', 'Umekwama?') }} <a :href="wa(help, t('Shalom, I need help to register as a KDTC member.', 'Shalom, naomba msaada wa kujisajili kuwa mwanachama wa KDTC.'))" target="_blank" rel="noopener">{{ t('Ask for help on WhatsApp', 'Omba msaada kwa WhatsApp') }}<template v-if="c.support_name"> ({{ c.support_name }})</template></a></p></section>
+        <section><h2>{{ t('Links', 'Viungo') }}</h2><ul><li><RouterLink to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink></li><li><RouterLink to="/partner">{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</RouterLink></li><li><RouterLink to="/terms">{{ t('Terms and conditions', 'Vigezo na masharti') }}</RouterLink></li><li><RouterLink to="/privacy">{{ t('Privacy policy', 'Sera ya faragha') }}</RouterLink></li></ul></section>
+    </div><p class="end">© {{ new Date().getFullYear() }} KDTC</p></div></footer>
+</template>
+
+<style scoped>
+.foot { background: var(--k-deep); color: var(--k-soft); padding: 2.6rem 0 1.4rem; } .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 2rem 2.5rem; } .name { color: var(--k-cream); font-size: 1.25rem; line-height: 1.15; }
+h2 { font-size: 1.2rem; color: var(--k-gold); margin: .4rem 0 .6rem; } p { margin: 0 0 .5rem; } ul { list-style: none; padding: 0; margin: 0; } ol { padding-left: 1.2rem; margin: 0 0 .6rem; } li { padding: .2rem 0; overflow-wrap: anywhere; } a { color: var(--k-cream); display: inline-block; padding: .2rem 0; } .end { border-top: 1px solid #3f6970; margin: 2rem 0 0; padding-top: 1rem; }
+</style>

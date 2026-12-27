@@ -155,6 +155,19 @@ class Emails
         }
     }
 
+    /** An answer to someone without an account, for example a church that applied. The switch and the daily limit count here too. */
+    public function outsider(string $to, string $name, string $event, array $item): void
+    {
+        try {
+            $setting = $this->setting();
+            if ($setting['on'] && $this->mailer->ready() && Email::usedToday() < $setting['limit']) {
+                $this->deliver(collect([Email::create(['to' => $to, 'name' => $name, 'event' => $event, 'items' => [$item], 'batch' => (string) Str::uuid()])]));
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     /** A certificate is sent by the administrator's own hand, but it counts in the day's number too. */
     public function certificateSent(User $user): void
     {

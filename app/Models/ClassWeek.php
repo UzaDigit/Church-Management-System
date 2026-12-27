@@ -9,7 +9,7 @@ class ClassWeek extends Model
 {
     protected $guarded = ['id'];
 
-    protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime']; }
+    protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime', 'ended_at' => 'datetime']; }
 
     public function studyClass() { return $this->belongsTo(StudyClass::class); }
 
@@ -23,6 +23,9 @@ class ClassWeek extends Model
     public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }
 
     public function isActive(): bool { return $this->activated_at !== null; }
+
+    /** Was open, and closed again on its day or later. */
+    public function hasEnded(): bool { return ! $this->isActive() && $this->ended_at !== null; }
 
     /** From its day on, or earlier when the coordinator has opened it. */
     public function mayBeMarked(): bool { return $this->isActive() || $this->held_on <= now()->toDateString(); }

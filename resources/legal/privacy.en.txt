@@ -1,0 +1,51 @@
+This policy explains what information Kingdom Discipleship Training Centre (KDTC) collects through its website and system, why, who sees it, and your rights. It was prepared with Tanzania's Personal Data Protection Act, 2022 in mind.
+
+## 1. Information we collect
+- When you register: name, phone, email (optional), region, your church, the department you want to serve in, and your centre.
+- When you use the system: your photo (if you add one), attendance, classes, certificate, contributions and transaction references, pledges, testimonies, prayer requests, tasks and follow-up.
+- If you choose to take an assessment: your answers and results for spiritual growth and the Calling Discovery.
+- When a church applies for partnership: details of the church, its pastor and a contact person.
+- On your device: cookies that keep you logged in, and one that counts a device that visited the site without identifying you. We use no advertising cookies.
+
+## 2. Sensitive information
+Membership of KDTC, prayers, testimonies and assessments show your religious belief. Contributions are financial information. The law treats these as sensitive, so we use them with the consent you give when you register. You can withdraw it by deleting your account or contacting us.
+
+## 3. What we use it for
+- managing membership, classes, attendance and certificates;
+- recording contributions, issuing receipts and preparing financial reports;
+- pastoral follow-up and prayer;
+- sending you notices in the app and by email;
+- preparing statistics without names, including those shown on the website;
+- reviewing applications from partner churches.
+
+We do not sell your information.
+
+## 4. Who sees what
+- Leaders see only what the work they were given requires. The administrator sets these permissions.
+- Your contributions are seen by you, administrators and those given the finance work.
+- Spiritual growth results are seen by leaders or your teacher only if you agreed.
+- Calling results are seen by you, administrators and leaders given that permission. What you write about your life experiences is seen by administrators only.
+- Prayer requests marked "prayer team only" are seen by administrators and the prayer team.
+- A testimony and photo are public only if you agreed and KDTC approved them.
+- Anyone who has the link to your certificate can see your name, the certificate number and its date.
+
+## 5. Services we rely on
+The system and its data are kept by internet service companies outside Tanzania: Render (runs the system) and Neon (database and files). Emails are sent through Brevo. When a YouTube video or Google Drive file is opened, Google may receive information about your device. If you open WhatsApp, WhatsApp's own terms apply. By registering, you agree that your information is kept outside Tanzania for these purposes.
+
+## 6. Security
+Communication with the system is encrypted (HTTPS), passwords are stored in a form that cannot be read, and library files open only for members. No system is completely secure. If a problem affects your information, we will act and inform you as the law requires.
+
+## 7. How long we keep it
+- Membership information: for as long as you are a member.
+- If you delete your account: your details, testimonies and prayer requests are deleted. Contribution amounts stay in the accounts without your name.
+- Records of emails sent are deleted after about 90 days.
+- Declined partnership applications are deleted when the church asks.
+
+## 8. Your rights
+You have the right to see your information, correct it, ask for it to be deleted, object to or restrict its use, and withdraw your consent. You can do much of this yourself in "My profile". For the rest, contact us using the details at the bottom of this page. If you are not satisfied, you may complain to the Personal Data Protection Commission (PDPC).
+
+## 9. Children
+Anyone under 18 registers with the consent of a parent or guardian. If we find that a child's information was entered without it, we will delete it.
+
+## 10. Changes
+If we change this policy, the date of the new version appears at the top of this page.

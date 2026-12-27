@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\SiteController;
 use App\Models\Activity;
 use App\Models\Announcement;
 use App\Models\AuditEntry;
@@ -14,6 +15,7 @@ use App\Models\Expense;
 use App\Models\FollowUp;
 use App\Models\Fund;
 use App\Models\Notice;
+use App\Models\PartnerApplication;
 use App\Models\PrayerRequest;
 use App\Models\Task;
 use App\Models\Project;
@@ -71,8 +73,9 @@ class StateBuilder
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
                 // for the coordinator: weeks whose day has come and are still closed
-                'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
+                'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
                 'attendance' => $user->takesAttendance() ? AttendanceController::unticked()->count() : 0,
+                'partners' => $user->isAdmin() ? PartnerApplication::where('status', 'pending')->count() : 0,
                 'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
             ],
         ];
@@ -116,6 +119,7 @@ class StateBuilder
                 ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(), 'photo' => $t->photoApproved() ? $t->photoUrl() : null]),
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
+            'contact' => SiteController::contact(),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),
             'centres' => Centre::where('is_open', true)->orderBy('name')->get(['id', 'name', 'church', 'region']),
         ];

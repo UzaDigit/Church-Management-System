@@ -43,7 +43,7 @@ class AuthController extends Controller
         unset($data['agree']);
         $data['phone'] = self::uniquePhone($data['phone']);
 
-        $user = User::create($data + ['role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
+        $user = User::create($data + ['terms_accepted_at' => now(), 'role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
         Auth::login($user, true);
         $request->session()->regenerate();
         Notice::send(User::office('members'), "New member waiting for approval: {$user->name}, {$user->region}, {$user->phone}", "Mwanachama mpya anasubiri kuidhinishwa: {$user->name}, {$user->region}, {$user->phone}", 'members', 'member_new');

@@ -66,7 +66,8 @@ class NumberController extends Controller
             'growth' => GrowthCheck::distinct()->count('user_id'),
             'calling' => CallingAssessment::whereNotNull('completed_at')->distinct()->count('user_id'),
             'students' => DB::table('study_class_user')->distinct()->count('user_id'),
-            'graduates' => Certificate::valid()->count(),
+            // The last number of every year, so certificates given on paper before the system count too (Certificates::startAfter).
+            'certificates' => max(0, (int) DB::table('counters')->where('name', 'like', 'certificate-%')->sum('value') - Certificate::whereNotNull('revoked_at')->count()),
             'testimonies' => Testimony::where('status', 'approved')->count(),
             'attended' => DB::table('activity_user')->where('attended', true)->count(),
             'library' => Resource::where('for_class', false)->count(),

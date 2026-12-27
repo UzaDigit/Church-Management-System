@@ -420,11 +420,73 @@ class FeaturesTest extends TestCase
         $first = $this->postJson('/api/public/visit')->assertOk()->assertCookie('kdtc_visitor');
         $this->assertSame(1, collect($first->json('rows'))->firstWhere('key', 'visits')['value']);
         $this->withCredentials()->withCookie('kdtc_visitor', '1');
-        $this->assertSame([1, 1, false], [$see()['visits'], $see()['members'], $see()->has('graduates')]);   // same device; pending and zero are left out
+        $this->assertSame([1, 1, false], [$see()['visits'], $see()['members'], $see()->has('certificates')]);   // same device; pending and zero are left out
         $this->putJson('/api/settings/numbers', [])->assertUnauthorized();
         $this->actingAs($admin)->putJson('/api/settings/numbers', ['min' => 5, 'hidden' => [], 'before' => ['visits' => 900]])->assertJsonValidationErrors('before');
-        $this->putJson('/api/settings/numbers', ['min' => 5, 'hidden' => ['testimonies'], 'before' => ['graduates' => 40, 'testimonies' => 9]])->assertOk();
-        $this->assertSame(['graduates' => 40], $see()->only(['members', 'visits', 'graduates', 'testimonies'])->all());
+        $this->putJson('/api/settings/numbers', ['min' => 5, 'hidden' => ['testimonies'], 'before' => ['certificates' => 40, 'testimonies' => 9]])->assertOk();
+        $this->assertSame(['certificates' => 40], $see()->only(['members', 'visits', 'certificates', 'testimonies'])->all());
+        $this->putJson('/api/certificates/start', ['last' => 43])->assertOk();
+        $this->assertSame(83, $see()['certificates']);
         $this->getJson('/api/settings/numbers')->assertJsonPath('rows.0.count', 1);
+    }
+
+    public function test_a_closed_week_or_class_is_shown_as_ended(): void
+    {
+        $admin = $this->person('admin');
+        $class = \App\Models\StudyClass::create(['name' => 'Darasa', 'teacher_id' => $admin->id, 'starts_on' => now()->toDateString()]);
+        $set = fn (int $week, bool $on) => $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/$week/activate", ['active' => $on])->assertOk();
+        $see = fn (int $n) => collect($this->getJson('/api/public/classes')->json("classes.0.weeks.$n"))->only(['active', 'ended'])->values()->all();
+        $this->assertSame([false, false], $see(0));
+        $set(1, true);
+        $this->assertSame([true, false], $see(0));
+        $set(1, false);
+        $this->assertSame([false, true], $see(0));
+        $this->getJson('/api/state')->assertJsonPath('state.counts.classes', 0);   // nobody is asked to open it again
+        $set(2, true);
+        $set(2, false);
+        $this->assertSame([false, false], $see(1));   // its day is still to come
+        $set(1, true);
+        $this->assertSame([true, false], $see(0));
+        $this->getJson('/api/public/classes')->assertJsonCount(0, 'finished');
+        $this->putJson("/api/classes/{$class->id}", ['name' => 'Darasa', 'starts_on' => $class->starts_on, 'is_open' => false, 'enrolling' => false])->assertOk();
+        $this->getJson('/api/public/classes')->assertJsonCount(0, 'classes')->assertJsonPath('finished.0.name', 'Darasa');
+    }
+
+    public function test_churches_apply_and_the_centre_is_added_on_approval(): void
+    {
+        $admin = $this->person('admin');
+        $form = ['church' => 'Kanisa la Neema', 'denomination' => 'JCAC', 'members' => 120, 'region' => 'Mbeya', 'district' => 'Chunya', 'ward' => 'Itewe', 'pastor' => 'Mch. Juma', 'pastor_phone' => '0755000111', 'contact_name' => 'Asha', 'contact_role' => 'Katibu', 'contact_phone' => '0755000222', 'contact_email' => 'asha@church.test',
+            'students' => 30, 'seats' => 50, 'facilitators' => 2, 'equipment' => ['sound', 'power'], 'days' => 'Jumapili', 'start_on' => now()->addMonth()->toDateString(), 'reason' => 'Kukua', 'authorised' => true, 'agree' => true];
+        $this->postJson('/api/public/partners', [])->assertJsonValidationErrors(['church', 'pastor_phone', 'reason', 'authorised', 'agree']);
+        $this->postJson('/api/public/partners', ['company' => 'spam'] + $form)->assertOk();
+        $this->assertSame(0, \App\Models\PartnerApplication::count());
+        $this->postJson('/api/public/partners', $form)->assertOk()->assertJsonPath('number', 'KDTC-P-001');
+        $this->postJson('/api/public/partners', $form)->assertJsonValidationErrors('church');
+        $this->assertSame(1, Notice::where('user_id', $admin->id)->where('page', 'partners')->count());
+        $this->actingAs($this->person())->getJson('/api/partners')->assertForbidden();
+        $id = $this->actingAs($admin)->getJson('/api/partners')->assertOk()->assertJsonPath('rows.0.contact_phone', '+255755000222')->json('rows.0.id');
+        $this->getJson('/api/state')->assertJsonPath('state.counts.partners', 1);
+        \App\Models\Setting::updateOrCreate(['key' => 'mail'], ['value' => ['key' => \Illuminate\Support\Facades\Crypt::encryptString('k'), 'from' => 'k@k.test', 'name' => 'KDTC']]);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['messageId' => 'x'], 201)]);
+        $this->postJson("/api/partners/$id/approve", ['centre' => 'KDTC Chunya', 'is_open' => true])->assertOk();
+        $this->postJson("/api/partners/$id/approve", ['centre' => 'KDTC Chunya', 'is_open' => true])->assertStatus(409);
+        $this->assertSame(1, Centre::where('name', 'KDTC Chunya')->where('church', 'Kanisa la Neema')->count());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r['messageVersions'][0]['to'][0]['email'] === 'asha@church.test' && ! str_contains($r['htmlContent'], 'Wasifu wangu'));
+        $this->deleteJson("/api/partners/$id")->assertOk();
+        $this->assertSame(1, Centre::where('name', 'KDTC Chunya')->count());
+    }
+
+    public function test_policies_have_a_draft_that_the_administrator_can_replace(): void
+    {
+        $this->assertStringContainsString('## 1.', $this->getJson('/api/public/legal/privacy')->assertOk()->json('sw'));
+        $this->getJson('/api/public/legal/other')->assertNotFound();
+        $this->putJson('/api/settings/legal/terms', ['sw' => 'A', 'en' => 'B'])->assertUnauthorized();
+        $this->actingAs($this->person('admin'))->putJson('/api/settings/legal/terms', ['sw' => 'Mpya', 'en' => ''])->assertJsonValidationErrors('en');
+        $this->putJson('/api/settings/legal/terms', ['sw' => 'Mpya', 'en' => 'New'])->assertOk();
+        $this->getJson('/api/public/legal/terms')->assertJsonPath('sw', 'Mpya');
+        $this->putJson('/api/settings/legal/terms', ['sw' => null, 'en' => null])->assertOk();
+        $this->assertStringContainsString('## 1.', $this->getJson('/api/public/legal/terms')->json('en'));
+        $this->putJson('/api/settings/contact', ['phone' => '12', 'map' => 'javascript:alert(1)'])->assertJsonValidationErrors('map');
+        $this->putJson('/api/settings/contact', ['phone' => '0755000333', 'address' => 'Mbeya'])->assertOk()->assertJsonPath('state.public.contact.phone', '+255755000333');
     }
 }

@@ -20,6 +20,8 @@ const lead = computed(() => [
     can.value.attendance && { to: 'attendance', label: t('Attendance', 'Mahudhurio'), n: store.state.counts?.attendance },
     can.value.members && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
     can.value.admin && { to: 'certificates', label: t('Certificates', 'Vyeti') },
+    can.value.admin && { to: 'partners', label: t('Church partners', 'Makanisa washirika'), n: store.state.counts?.partners },
+    can.value.admin && { to: 'site', label: t('Website and policies', 'Tovuti na sera') },
     can.value.admin && { to: 'emails', label: t('Email notifications', 'Taarifa za barua pepe') },
     can.value.admin && { to: 'leadership', label: t('Leadership and permissions', 'Uongozi na ruhusa') },
     can.value.admin && { to: 'growth-analysis', label: t('Growth analysis', 'Uchambuzi wa ukuaji') },

@@ -11,6 +11,9 @@ const router = createRouter({
     scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash, top: 70 } : { top: 0 }),
     routes: [
         { path: '/', name: 'landing', component: Landing },
+        { path: '/terms', name: 'terms', component: () => import('./pages/Legal.vue'), props: { name: 'terms' } },
+        { path: '/privacy', name: 'privacy', component: () => import('./pages/Legal.vue'), props: { name: 'privacy' } },
+        { path: '/partner', name: 'partner', component: () => import('./pages/Partner.vue') },
         { path: '/login', name: 'login', component: Login, meta: { guest: true } },
         { path: '/register', name: 'register', component: () => import('./pages/Register.vue'), meta: { guest: true } },
         {
@@ -40,6 +43,8 @@ const router = createRouter({
                 page('overview', 'overview', () => import('./pages/Overview.vue'), 'admin'),
                 page('members', 'members', () => import('./pages/Members.vue'), 'members'),
                 page('certificates', 'certificates', () => import('./pages/Certificates.vue'), 'admin'),
+                page('partners', 'partners', () => import('./pages/Partners.vue'), 'admin'),
+                page('site', 'site', () => import('./pages/Site.vue'), 'admin'),
                 page('emails', 'emails', () => import('./pages/Emails.vue'), 'admin'),
                 page('leadership', 'leadership', () => import('./pages/Leadership.vue'), 'admin'),
                 page('departments', 'departments', () => import('./pages/Departments.vue'), 'staff'),

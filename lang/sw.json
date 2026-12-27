@@ -127,5 +127,15 @@
     "Set email notifications": "Alipanga taarifa za barua pepe",
     "off": "zimezimwa",
     ":n emails were sent.": "Barua pepe :n zimetumwa.",
-    "Set the public numbers": "Alipanga namba za ukurasa wa umma"
+    "Set the public numbers": "Alipanga namba za ukurasa wa umma",
+    "This church already has an application waiting. KDTC will contact you.": "Kanisa hili tayari lina ombi linalosubiri. KDTC itawasiliana nawe.",
+    "Approved. The centre was added.": "Limekubaliwa. Kituo kimeongezwa.",
+    "Answer this application first.": "Jibu kwanza ombi hili.",
+    "Approved partner church": "Alikubali kanisa mshirika",
+    "Declined partner church": "Alikataa kanisa mshirika",
+    "Deleted partner application": "Alifuta ombi la ushirika",
+    "Changed public contacts": "Alibadili mawasiliano ya umma",
+    "Changed the terms": "Alibadili masharti",
+    "Changed the privacy policy": "Alibadili sera ya faragha",
+    "Week :n has ended": "Wiki ya :n imemalizika"
 }

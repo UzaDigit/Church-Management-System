@@ -57,7 +57,7 @@ class ClassController extends Controller
         $lesson = $lessons[$w->week] ?? null;
         $teach = $w->taughtBy($me);
         $row = ['week' => $w->week, 'title_sw' => $w->title ?? $lesson?->title_sw, 'title_en' => $w->title ?? $lesson?->title_en, 'verse' => $w->verse ?? $lesson?->verse,
-            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'picture' => $w->picture(), 'due' => ! $w->isActive() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
+            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'due' => ! $w->isActive() && ! $w->hasEnded() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
@@ -164,7 +164,9 @@ class ClassController extends Controller
         if ($active === $row->isActive()) {
             return $this->done();
         }
-        $row->update(['activated_at' => $active ? now() : null, 'activated_by' => $active ? $request->user()->id : null]);
+        $row->update(['activated_at' => $active ? now() : null, 'activated_by' => $active ? $request->user()->id : null,
+            // Closed before its day, it was only opened by mistake and is still to come.
+            'ended_at' => ! $active && $row->held_on <= now()->toDateString() ? now() : null]);
         AuditEntry::record($active ? 'Opened class week' : 'Closed class week', $class->name.', '.$week);
         if ($active) {
             $lesson = Lesson::where('week', $week)->first();
@@ -174,7 +176,7 @@ class ClassController extends Controller
             }
         }
 
-        return $this->done($active ? __('Week :n is open to the students', ['n' => $week]) : __('Week :n is closed again', ['n' => $week]));
+        return $this->done($active ? __('Week :n is open to the students', ['n' => $week]) : ($row->hasEnded() ? __('Week :n has ended', ['n' => $week]) : __('Week :n is closed again', ['n' => $week])));
     }
 
     /** A student says they took this class. The teacher sees it and confirms. */

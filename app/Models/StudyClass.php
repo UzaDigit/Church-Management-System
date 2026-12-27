@@ -27,7 +27,7 @@ class StudyClass extends Model
         static::updated(function (StudyClass $class) {
             if ($class->wasChanged('starts_on')) {
                 $days = (int) Carbon::parse($class->getPrevious()['starts_on'])->diffInDays(Carbon::parse($class->starts_on));
-                $class->weeks()->whereNull('activated_at')->get()->each(fn ($w) => $w->update(['held_on' => Carbon::parse($w->held_on)->addDays($days)->toDateString()]));
+                $class->weeks()->whereNull('activated_at')->whereNull('ended_at')->get()->each(fn ($w) => $w->update(['held_on' => Carbon::parse($w->held_on)->addDays($days)->toDateString()]));
             }
         });
     }
@@ -43,6 +43,6 @@ class StudyClass extends Model
     /** Classes still on the way: open, and the last week not reached. */
     public function scopeUnderWay($query)
     {
-        return $query->where('is_open', true)->whereHas('weeks', fn ($q) => $q->where('week', self::WEEKS)->whereNull('activated_at'));
+        return $query->where('is_open', true)->whereHas('weeks', fn ($q) => $q->where('week', self::WEEKS)->whereNull('activated_at')->whereNull('ended_at'));
     }
 }

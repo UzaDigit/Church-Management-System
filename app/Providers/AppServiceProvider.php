@@ -43,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinutes(15, 10)->by('phone:'.Phone::normalize($request->string('phone'))),
             Limit::perMinutes(15, 60)->by('ip:'.$request->ip()),
         ]);
+        RateLimiter::for('partners', fn (Request $request) => Limit::perHour(20)->by($request->ip()));
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(60)->by($request->ip()));
     }
 }

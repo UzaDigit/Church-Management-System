@@ -6,6 +6,11 @@
 <p style="font-size:18px;margin-bottom:4px"><b>{{ $i['sw'] }}</b></p>
 <p style="color:#4B656C;margin-top:0">{{ $i['en'] }}</p>
 @endforeach
-<p><a href="{{ url('/app/'.($items[0]['page'] === 'home' ? '' : $items[0]['page'])) }}" style="background:#1F6B61;color:#ffffff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block">Fungua KDTC / Open KDTC</a></p>
+@php($page = $items[0]['page'])
+@if ($page[0] === '/')
+<p><a href="{{ url($page) }}" style="color:#1F6B61;font-weight:bold">{{ url($page) }}</a></p>
+@else
+<p><a href="{{ url('/app/'.($page === 'home' ? '' : $page)) }}" style="background:#1F6B61;color:#ffffff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block">Fungua KDTC / Open KDTC</a></p>
 <p style="color:#4B656C;font-size:13px">Ukitaka kuacha kupokea barua pepe hizi: Wasifu wangu, kisha "Nitumie taarifa kwa barua pepe". / To stop these emails: My profile, then "Send me notices by email".</p>
+@endif
 </div></div>
