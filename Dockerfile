@@ -6,11 +6,11 @@ RUN npm ci --no-audit --no-fund
 COPY resources ./resources
 RUN npm run build
 
-# 2. PHP and Laravel
+# 2. PHP and Laravel. Apache's alias module is off because it takes /icons/ for itself and hides the app icons.
 FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev libzip-dev unzip \
     && docker-php-ext-install pdo_pgsql pdo_mysql zip opcache \
-    && a2enmod rewrite headers && rm -rf /var/lib/apt/lists/*
+    && a2enmod rewrite headers && a2dismod -f alias && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY composer.json composer.lock ./
