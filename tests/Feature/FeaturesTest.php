@@ -642,4 +642,21 @@ class FeaturesTest extends TestCase
         $this->assertFalse($t->fresh()->photoApproved());
         $this->assertSame('approved', $t->fresh()->status);
     }
+
+    public function test_about_page_is_public_and_only_an_administrator_changes_it(): void
+    {
+        $info = $this->getJson('/api/public/info')->assertOk()->assertJsonCount(7, 'info.training')->assertJsonPath('photo', null)->json('info');
+        $info['mission']['sw'] = 'Mpya';
+        $info['work'] = [];
+        $this->actingAs($this->person())->putJson('/api/settings/info', $info)->assertForbidden();
+        $this->actingAs($this->person('admin'))->putJson('/api/settings/info', ['story' => ['sw' => '', 'en' => 'x']] + $info)->assertJsonValidationErrors('story.sw');
+        $this->putJson('/api/settings/info', $info)->assertOk();
+        $this->getJson('/api/public/info')->assertJsonPath('info.mission.sw', 'Mpya')->assertJsonPath('info.work', [])->assertJsonPath('own', true);
+        $this->postJson('/api/settings/founder-photo', ['image' => 'data:image/jpeg;base64,AAAA'])->assertJsonValidationErrors('image');
+        $im = imagecreatetruecolor(72, 90); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
+        $this->postJson('/api/settings/founder-photo', ['image' => 'data:image/jpeg;base64,'.base64_encode($jpg)])->assertOk();
+        $this->get('/photos/founder')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->putJson('/api/settings/info', ['restore' => true])->assertOk();
+        $this->getJson('/api/public/info')->assertJsonPath('own', false)->assertJsonCount(6, 'info.work');
+    }
 }

@@ -21,6 +21,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\NumberController;
 use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\InfoController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
@@ -39,6 +40,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
+    Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
@@ -212,6 +214,8 @@ Route::prefix('api')->group(function () {
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::get('settings/site', [SiteController::class, 'show']);
+            Route::put('settings/info', [InfoController::class, 'save']);
+            Route::post('settings/founder-photo', [InfoController::class, 'savePhoto']);
             Route::put('settings/front', [SiteController::class, 'saveFront']);
             Route::put('settings/about', [SiteController::class, 'saveAbout']);
             Route::put('settings/contact', [SiteController::class, 'saveContact']);
@@ -249,6 +253,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');
 });
 
+Route::get('photos/founder', [InfoController::class, 'photo']);
 Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('files/certificate-design', [CertificateController::class, 'design']);
