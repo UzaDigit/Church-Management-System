@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
- * What a visitor sees of the classes and the library: names and pictures. Addresses, files and notes are never sent here,
- * only that they exist, so watching, listening and reading begin with membership.
+ * What a visitor sees of the classes and the library: names and pictures. Addresses and files are never sent here, and what is
+ * inside a class is not even named. Only the notes of an open lesson can be read by everyone.
  */
 class PublicClassController extends Controller
 {
@@ -25,7 +25,7 @@ class PublicClassController extends Controller
     {
         $clock->tick();
         $lessons = Lesson::get()->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'weeks.teacher:id,name', 'weeks.resources' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->withCount('students')->where('is_open', true)->orderByDesc('starts_on')->get();
+        $classes = StudyClass::with(['teacher:id,name', 'weeks.teacher:id,name'])->withCount('students')->where('is_open', true)->orderByDesc('starts_on')->get();
         // The last classes that came to their end; one that never began is not shown.
         $finished = StudyClass::with('teacher:id,name')->withCount('students')->where('is_open', false)->whereHas('weeks', fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at'))->orderByDesc('starts_on')->limit(3)->get();
 
@@ -34,12 +34,33 @@ class PublicClassController extends Controller
             'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about', 'about_en']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
                 'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week] + $w->setRelation('studyClass', $c)->words($lessons) + $w->pictures() + [
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
-                    + ($w->isActive() ? ['has_notes' => filled($w->notes), 'materials' => $w->resources->map(fn ($r) => $this->item($r))] : []))]),
+                    + ($w->isActive() ? ['has_notes' => filled($w->notes), 'read' => $w->readable() ? ['id' => $w->id, 'first' => mb_strimwidth(trim(preg_replace('/\s+/', ' ', preg_replace('/^\s*(## |- )/m', '', $w->notes))), 0, 320, '…')] : null] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
             'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->whereHas('items')->latest('updated_at')->limit(12)->get()
                 ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first()]),
             'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
         ];
+    }
+
+    /** The notes of one open lesson, for anyone. Its materials and meeting links are for members, so they are not even mentioned. */
+    public function lesson(ClassWeek $week)
+    {
+        abort_unless($week->readable(), 404);
+        $c = $week->studyClass;
+        $lessons = Lesson::get()->keyBy('week');
+        $next = $c->weeks()->where('week', $week->week + 1)->first()?->setRelation('studyClass', $c);
+
+        return ['lesson' => $week->only(['id', 'week', 'notes', 'held_on']) + $week->words($lessons) + $week->pictures() + ['teacher' => $week->teacher?->name ?? $c->teacher?->name, 'needed' => config('kdtc.graduate_weeks'),
+            'class' => $c->only(['id', 'name', 'name_en', 'kind', 'enrolling', 'lessons']),
+            'next' => $next ? $next->only(['id', 'week', 'held_on']) + $next->words($lessons) + $next->pictures() + ['open' => $next->readable()] : null]];
+    }
+
+    /** The page itself, with a name and a picture for WhatsApp and Facebook. */
+    public function lessonPage(ClassWeek $week)
+    {
+        $words = $week->readable() ? $week->words(Lesson::get()->keyBy('week')) : null;
+
+        return view('app', $words ? ['share' => ['title' => $words['title_sw'].' | '.$week->studyClass->name, 'text' => mb_strimwidth(preg_replace('/\s+/', ' ', $week->notes), 0, 180, '…'), 'picture' => ($p = $week->pictures()['picture']) ? url($p) : null]] : []);
     }
 
     private function item(Resource $r): array
@@ -55,10 +76,10 @@ class PublicClassController extends Controller
         return $this->jpeg($data);
     }
 
-    /** The picture of a library item, or of a material in a week that is open. A YouTube picture is fetched once and kept, because its address would give the video away. */
+    /** The picture of a library item. A YouTube picture is fetched once and kept, because its address would give the video away. */
     public function itemPicture(Resource $resource)
     {
-        abort_unless(! $resource->for_class || $resource->classWeeks()->whereNotNull('activated_at')->exists(), 404);
+        abort_if($resource->for_class, 404);
         if (! $resource->thumb && $id = Resource::youtube($resource->url)) {
             try {
                 $picture = Picture::check(Http::timeout(6)->get("https://i.ytimg.com/vi/$id/hqdefault.jpg")->body());

@@ -16,7 +16,7 @@ class ClassWeek extends Model
 
     protected $hidden = ['meeting_url'];
 
-    protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime', 'ended_at' => 'datetime']; }
+    protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime', 'ended_at' => 'datetime', 'notes_private' => 'boolean']; }
 
     public function studyClass() { return $this->belongsTo(StudyClass::class); }
 
@@ -58,6 +58,9 @@ class ClassWeek extends Model
     public function phase(): string { return now()->lessThan($this->startsAt()) ? 'soon' : (now()->lessThan($this->endsAt()) ? 'live' : 'held'); }
 
     public function isActive(): bool { return $this->activated_at !== null; }
+
+    /** Notes that anyone may read: the lesson is open, and the teacher did not keep them for the students. */
+    public function readable(): bool { return $this->isActive() && ! $this->notes_private && filled($this->notes) && $this->studyClass->is_open; }
 
     /** Was open, and closed again on its day or later. */
     public function hasEnded(): bool { return ! $this->isActive() && $this->ended_at !== null; }

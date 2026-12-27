@@ -394,13 +394,25 @@ class FeaturesTest extends TestCase
         $this->putJson("/api/classes/{$class->id}/weeks/2/picture", ['picture' => 'data:image/jpeg;base64,'.base64_encode($jpeg)])->assertOk();
         auth()->logout();
 
-        $seen = $this->getJson('/api/public/classes')->assertOk()->assertJsonCount(10, 'classes.0.weeks')->assertJsonPath('classes.0.weeks.0.materials.0.title', 'Somo la video')->assertJsonPath('classes.0.weeks.0.has_notes', true)->assertJsonMissingPath('classes.0.weeks.1.materials')->assertJsonCount(1, 'library');
+        $seen = $this->getJson('/api/public/classes')->assertOk()->assertJsonCount(10, 'classes.0.weeks')->assertJsonMissingPath('classes.0.weeks.0.materials')->assertJsonPath('classes.0.weeks.0.has_notes', true)->assertJsonMissingPath('classes.0.weeks.1.materials')->assertJsonCount(1, 'library');
+        // the notes of an open lesson are for everyone, unless the teacher keeps them for the students
+        $this->getJson("/api/public/lessons/{$one->id}")->assertOk()->assertJsonPath('lesson.notes', 'Zoom siri 123')->assertDontSee('Somo la video')->assertJsonPath('lesson.next.open', false)->assertDontSee('dQw4w9WgXcQ');
+        $this->get("/somo/{$one->id}")->assertOk()->assertSee('og:title', false);
+        $two->update(['notes' => 'Bado mapema']);
+        $this->getJson("/api/public/lessons/{$two->id}")->assertNotFound();
+        $two->update(['notes' => null]);
+        $this->actingAs($admin)->putJson("/api/classes/{$class->id}/weeks/1", ['held_on' => $one->held_on, 'notes' => 'Zoom siri 123', 'notes_private' => true])->assertOk();
+        auth()->logout();
+        $this->getJson("/api/public/lessons/{$one->id}")->assertNotFound();
+        $this->get("/somo/{$one->id}")->assertOk()->assertDontSee('siri');
+        $seen = $this->getJson('/api/public/classes')->assertOk();
         foreach (['dQw4w9WgXcQ', 'hidden.test', 'Zoom siri', 'Bado'] as $secret) {
             $this->assertStringNotContainsString($secret, $seen->getContent());
         }
         $this->get($seen->json('classes.0.weeks.1.picture'))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         \Illuminate\Support\Facades\Http::fake(['i.ytimg.com/*' => \Illuminate\Support\Facades\Http::response($jpeg)]);
-        $this->get($seen->json('classes.0.weeks.0.materials.0.picture'))->assertOk();
+        $this->get('/picha/kifaa/'.\App\Models\Resource::where('title', 'Somo la video')->value('id'))->assertNotFound();   // of a class: members only
+        $this->get('/picha/kifaa/'.\App\Models\Resource::create(['title' => 'Wazi', 'kind' => 'video', 'url' => 'https://youtu.be/dQw4w9WgXcQ'])->id)->assertOk();
         $this->get('/picha/kifaa/'.\App\Models\Resource::where('title', 'Bado')->value('id'))->assertNotFound();
         $this->postJson("/api/classes/{$class->id}/enrol", ['in' => true])->assertUnauthorized();
 

@@ -13,6 +13,7 @@ const router = createRouter({
         { path: '/', name: 'landing', component: Landing },
         { path: '/terms', name: 'terms', component: () => import('./pages/Legal.vue'), props: { name: 'terms' } },
         { path: '/privacy', name: 'privacy', component: () => import('./pages/Legal.vue'), props: { name: 'privacy' } },
+        { path: '/somo/:id(\\d+)', name: 'lesson', component: () => import('./pages/Lesson.vue') },
         { path: '/about', name: 'about', component: () => import('./pages/About.vue') },
         { path: '/partner', name: 'partner', component: () => import('./pages/Partner.vue') },
         { path: '/login', name: 'login', component: Login, meta: { guest: true } },

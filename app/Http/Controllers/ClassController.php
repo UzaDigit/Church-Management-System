@@ -72,7 +72,7 @@ class ClassController extends Controller
             $row += ['notes' => $w->notes, 'materials' => $w->resources->map(fn (Resource $r) => $r->present())->values()];
         }
 
-        return $teach ? $row + ['id' => $w->id, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
+        return $teach ? $row + ['id' => $w->id, 'notes_private' => $w->notes_private, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
     }
 
     public function save(Request $request, ?StudyClass $class = null)
@@ -183,8 +183,8 @@ class ClassController extends Controller
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
         abort_unless($row->taughtBy($request->user()), 403);
-        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
-        $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['meeting_url' => 1, 'start_time' => 1]);
+        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'notes_private' => 'boolean', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
+        $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['meeting_url' => 1, 'start_time' => 1, 'notes_private' => 1]);
         if (filled($data['meeting_url'] ?? null) && blank($data['start_time'] ?? null) && ! $class->start_time) {
             $this->refuse('start_time', __('Set the time the meeting begins.'));
         }

@@ -47,6 +47,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
+    Route::get('public/lessons/{week}', [PublicClassController::class, 'lesson'])->whereNumber('week');
     Route::get('public/leaders', [LeaderController::class, 'index']);
     Route::get('public/programmes', [ProgrammeController::class, 'index']);
     Route::get('public/info', [InfoController::class, 'show']);
@@ -334,4 +335,5 @@ Route::middleware('throttle:60,1')->group(function () {
 });
 
 // Every other address opens the Vue app, which draws the right screen.
+Route::get('/somo/{week}', [PublicClassController::class, 'lessonPage'])->whereNumber('week');
 Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|files/|up$).*');
