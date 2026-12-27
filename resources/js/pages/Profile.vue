@@ -1,13 +1,14 @@
 <script setup>
 import { ref } from 'vue';
 import { department, me, useForm } from '../store';
-import { REGIONS } from '../labels';
+import { place } from '../about';
+import PlaceFields from '../components/PlaceFields.vue';
 import { date, t, tr } from '../i18n';
 import SalvationCard from '../components/SalvationCard.vue';
 import AboutCard from '../components/AboutCard.vue';
 import PhotoPicker from '../components/PhotoPicker.vue';
 import PasswordForm from '../components/PasswordForm.vue';
-const form = useForm({ name: me.value.name, phone: me.value.phone, email: me.value.email, region: me.value.region, church: me.value.church, wants_email: me.value.wants_email });
+const form = useForm({ name: me.value.name, phone: me.value.phone, email: me.value.email, region: me.value.region, church: me.value.church, wants_email: me.value.wants_email, ...place(me.value.about) });
 const leaving = ref(false);
 const leave = useForm({ current_password: '' });
 </script>
@@ -17,7 +18,8 @@ const leave = useForm({ current_password: '' });
         <h1>{{ t('My profile', 'Wasifu wangu') }}</h1>
         <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Photo', 'Picha') }}</h2><PhotoPicker /><p class="small text-secondary mb-0 mt-2">{{ t('Leaders can see your photo. It appears with a testimony only if you allow it there.', 'Viongozi wanaweza kuona picha yako. Itaonekana kwenye ushuhuda tu ukiruhusu.') }}</p></div></div>
         <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="form.send('PUT', 'profile')"><FormField name="name" :form="form" :label="t('Full name', 'Jina kamili')" required />
-            <div class="row g-3"><div class="col-sm-6"><FormField name="phone" type="tel" :form="form" :label="t('Phone (used to log in)', 'Simu (ya kuingilia)')" required /></div><div class="col-sm-6"><FormField name="email" type="email" :form="form" :label="t('Email', 'Barua pepe')" :hint="t('Receipts, notices and your certificate are sent here.', 'Risiti, taarifa na cheti chako vitatumwa hapa.')" /></div><div class="col-sm-6"><FormField name="region" :form="form" empty="–" :label="t('Region', 'Mkoa')" :options="REGIONS.map((r) => ({ value: r, label: r }))" /></div><div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" /></div></div>
+            <div class="row g-3"><div class="col-sm-6"><FormField name="phone" type="tel" :form="form" :label="t('Phone (used to log in)', 'Simu (ya kuingilia)')" required /></div><div class="col-sm-6"><FormField name="email" type="email" :form="form" :label="t('Email', 'Barua pepe')" :hint="t('Receipts, notices and your certificate are sent here.', 'Risiti, taarifa na cheti chako vitatumwa hapa.')" /></div><div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" /></div></div>
+            <div><h3 class="h5">{{ t('Where you live', 'Unapoishi') }}</h3><PlaceFields :form="form" /></div>
             <FormField name="wants_email" type="checkbox" :form="form" :label="t('Send me notices by email', 'Nitumie taarifa kwa barua pepe')" />
             <p class="text-secondary mb-0">{{ t('Department', 'Idara') }}: <b>{{ me.department_id ? tr(department(me.department_id)) : '–' }}</b> · {{ t('Joined', 'Ulijiunga') }} {{ date(me.joined_on) }}</p><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></div></form></div></div>
         <AboutCard />

@@ -8,7 +8,7 @@ import Announcements from '../components/Announcements.vue';
 import Certificate from '../components/Certificate.vue';
 import ContributionForm from '../components/ContributionForm.vue';
 // Nothing yet, or a year since the member last looked at them (age group, work and family change).
-const missing = computed(() => Object.entries(store.state.public.about).some(([k, q]) => q.need && !q.off && !q.apart && !answer(k, me.value.about)));
+const missing = computed(() => Object.entries(store.state.public.about).some(([k, q]) => (q.place ? k !== 'street' : q.need && !q.off && !q.apart) && !answer(k, me.value.about)));
 const ask = computed(() => missing.value || Date.now() - new Date(me.value.about.on) > 365 * 864e5);
 const giving = ref(false);
 const cert = ref(false);

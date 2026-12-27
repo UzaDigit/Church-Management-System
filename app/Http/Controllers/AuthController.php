@@ -41,7 +41,7 @@ class AuthController extends Controller
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
             'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
-        ] + MemberDetail::rules(true) + self::salvationRules());
+        ] + MemberDetail::rules(true) + MemberDetail::placeRules() + self::salvationRules());
         $about = array_intersect_key($data, config('about'));
         $data = array_diff_key($data, $about, ['agree' => 1]);
         $data['phone'] = self::uniquePhone($data['phone']);
@@ -71,9 +71,14 @@ class AuthController extends Controller
 
     public function profile(Request $request)
     {
-        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190', 'wants_email' => 'boolean']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190', 'wants_email' => 'boolean', 'district' => 'nullable|string|max:120', 'ward' => 'nullable|string|max:120', 'street' => 'nullable|string|max:120']);
+        $place = array_intersect_key($data, MemberDetail::placeRules());
+        $data = array_diff_key($data, $place);
         $data['phone'] = self::uniquePhone($data['phone'], $request->user()->id);
         $request->user()->update($data);
+        if ($place) {
+            MemberDetail::updateOrCreate(['user_id' => $request->user()->id], $place);
+        }
 
         return $this->done(__('Saved'));
     }

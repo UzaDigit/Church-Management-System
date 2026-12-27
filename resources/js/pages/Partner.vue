@@ -3,10 +3,11 @@ import { ref } from 'vue';
 import AuthLayout from '../layouts/AuthLayout.vue';
 import HelpLine from '../components/HelpLine.vue';
 import { useForm } from '../store';
-import { EQUIPMENT, REGIONS } from '../labels';
+import PlaceFields from '../components/PlaceFields.vue';
+import { EQUIPMENT } from '../labels';
 import { t, today } from '../i18n';
 /** A church applies to be a KDTC partner centre. No account is needed. */
-const form = useForm({ church: '', denomination: '', registration_no: '', founded: '', members: '', region: null, district: '', ward: '', website: '', pastor: '', pastor_phone: '', contact_name: '', contact_role: '', contact_phone: '', contact_email: '', students: '', seats: '', facilitators: '', equipment: [], days: '', start_on: '', reason: '', heard: '', authorised: false, agree: false, company: '' });
+const form = useForm({ church: '', denomination: '', registration_no: '', founded: '', members: '', region: null, district: null, ward: null, website: '', pastor: '', pastor_phone: '', contact_name: '', contact_role: '', contact_phone: '', contact_email: '', students: '', seats: '', facilitators: '', equipment: [], days: '', start_on: '', reason: '', heard: '', authorised: false, agree: false, company: '' });
 const number = ref('');
 const send = async () => { for (const k of ['founded', 'website', 'contact_email', 'registration_no', 'heard']) if (form.data[k] === '') form.data[k] = null; const done = await form.send('POST', 'public/partners'); if (done) { number.value = done.number; scrollTo(0, 0); } else setTimeout(() => document.querySelector('.is-invalid')?.scrollIntoView({ block: 'center' }), 50); };
 </script>
@@ -16,12 +17,11 @@ const send = async () => { for (const k of ['founded', 'website', 'contact_email
         <div v-if="number" class="card"><div class="card-body"><h1>{{ t('Your application was received', 'Ombi lako limepokelewa') }}</h1><p class="fs-5">{{ t('Application number: ', 'Namba ya ombi: ') }}<b>{{ number }}</b></p><p>{{ t('Keep this number. KDTC will review the application and contact you by phone or email.', 'Tunza namba hii. KDTC italipitia ombi na kuwasiliana nawe kwa simu au barua pepe.') }}</p><RouterLink class="btn btn-primary" to="/">{{ t('Back to the first page', 'Rudi ukurasa wa mwanzo') }}</RouterLink></div></div>
         <template v-else><h1>{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</h1><p>{{ t('A partner church becomes a KDTC centre, where its people take the Purpose Discovery Journey. KDTC reviews every application before partnership begins.', 'Kanisa mshirika linakuwa kituo cha KDTC, ambapo washirika wake wanapitia Safari ya Kugundua Kusudi. KDTC inapitia kila ombi kabla ya ushirika kuanza.') }}</p>
             <HelpLine topic="partners" class="mb-3" :words="t('Shalom, I have a question about partner churches.', 'Shalom, nina swali kuhusu ushirika wa makanisa.')" />
-            <form class="d-grid gap-4" @submit.prevent="send">
+            <form class="d-grid gap-4" @submit.prevent="send"><p class="small mb-0">{{ t('Fields with a', 'Sehemu zenye') }} <span class="star">*</span> {{ t('must be filled.', 'ni lazima kujaza.') }}</p>
                 <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('The church', 'Kanisa') }}</h2><div class="row g-3">
                     <div class="col-sm-6"><FormField name="church" :form="form" :label="t('Name of the church', 'Jina la kanisa')" maxlength="160" required /></div><div class="col-sm-6"><FormField name="denomination" :form="form" :label="t('Denomination or network', 'Dhehebu au mtandao')" maxlength="120" required /></div>
                     <div class="col-sm-6"><FormField name="registration_no" :form="form" :label="t('Registration number (if any)', 'Namba ya usajili (kama ipo)')" maxlength="80" /></div><div class="col-sm-6"><FormField name="founded" type="number" inputmode="numeric" :form="form" :label="t('Year it began (optional)', 'Mwaka lilipoanza (si lazima)')" /></div>
-                    <div class="col-sm-6"><FormField name="members" type="number" min="1" inputmode="numeric" :form="form" :label="t('Number of church members', 'Idadi ya washirika wa kanisa')" required /></div><div class="col-sm-6"><FormField name="region" :form="form" :empty="t('Choose', 'Chagua')" :label="t('Region', 'Mkoa')" :options="REGIONS.map((r) => ({ value: r, label: r }))" required /></div>
-                    <div class="col-sm-6"><FormField name="district" :form="form" :label="t('District', 'Wilaya')" maxlength="80" required /></div><div class="col-sm-6"><FormField name="ward" :form="form" :label="t('Ward and street', 'Kata na mtaa')" maxlength="120" required /></div>
+                    <div class="col-sm-6"><FormField name="members" type="number" min="1" inputmode="numeric" :form="form" :label="t('Number of church members', 'Idadi ya washirika wa kanisa')" required /></div><div class="col-12"><PlaceFields :form="form" no-street /></div>
                     <div class="col-12"><FormField name="website" type="url" :form="form" :label="t('Website or social media page (optional)', 'Tovuti au ukurasa wa mitandao (si lazima)')" placeholder="https://" /></div></div></div></div>
                 <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Leader and contact person', 'Kiongozi na mtu wa mawasiliano') }}</h2><div class="row g-3">
                     <div class="col-sm-6"><FormField name="pastor" :form="form" :label="t('Senior pastor’s full name', 'Jina kamili la mchungaji kiongozi')" maxlength="120" required /></div><div class="col-sm-6"><FormField name="pastor_phone" type="tel" :form="form" placeholder="07XX XXX XXX" :label="t('Pastor’s phone', 'Simu ya mchungaji')" required /></div>

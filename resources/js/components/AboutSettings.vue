@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { api, ask, say, store, useForm } from '../store';
 import { t } from '../i18n';
 /** The questions a new member answers: their words, whether they must be answered, and the choices. */
-const copy = () => ({ questions: Object.fromEntries(Object.entries(store.state.public.about).filter(([, q]) => !q.apart).map(([k, q]) => [k, { sw: q.sw, en: q.en, ask: q.off ? 'off' : q.need ? 'need' : 'free', ...(q.options ? { options: Object.entries(q.options).map(([key, [sw, en]]) => ({ key, sw, en, off: !!q.hide?.includes(key) })) } : {}) }])) });
+const copy = () => ({ questions: Object.fromEntries(Object.entries(store.state.public.about).filter(([, q]) => !q.apart && !q.place).map(([k, q]) => [k, { sw: q.sw, en: q.en, ask: q.off ? 'off' : q.need ? 'need' : 'free', ...(q.options ? { options: Object.entries(q.options).map(([key, [sw, en]]) => ({ key, sw, en, off: !!q.hide?.includes(key) })) } : {}) }])) });
 const form = useForm(copy()); const open = ref(false); const one = ref(null);
 const fixed = (k) => k.startsWith('contact_');
 const ASK = { need: () => t('Must be answered', 'Lazima kujibu'), free: () => t('Optional', 'Si lazima'), off: () => t('Do not ask', 'Usiulize') };

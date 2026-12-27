@@ -1,15 +1,15 @@
 <script setup>
 import AuthLayout from '../layouts/AuthLayout.vue';
 import { store, useForm } from '../store';
-import { REGIONS } from '../labels';
 import { t, tr } from '../i18n';
 import { useRoute } from 'vue-router';
 import { nextTick, ref } from 'vue';
-import { blank, tidy } from '../about';
+import { blank, place, tidy } from '../about';
+import PlaceFields from '../components/PlaceFields.vue';
 import AboutFields from '../components/AboutFields.vue';
 import SalvationQuestion from '../components/SalvationQuestion.vue';
 const wanted = Number(useRoute().query.class) || null;
-const form = useForm({ wants_class_id: wanted, name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
+const form = useForm({ wants_class_id: wanted, name: '', phone: '', email: '', region: null, ...place(), church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
 const step = ref(1); const one = ref(null);
 const two = ref(null);
 const ok = (box) => [...box.querySelectorAll('input, select')].every((x) => x.reportValidity());
@@ -20,7 +20,7 @@ const send = async () => {
     tidy(form.data);
     if (await form.send('POST', 'register')) return;
     const wrong = Object.keys(form.errors);   // go to the step that has the problem
-    if (wrong.some((k) => ['name', 'phone', 'email', 'region', 'church', 'password'].includes(k))) step.value = 1; else if (wrong.some((k) => !k.startsWith('saved') && k !== 'agree')) step.value = 2;
+    if (wrong.some((k) => ['name', 'phone', 'email', 'region', 'district', 'ward', 'street', 'church', 'password'].includes(k))) step.value = 1; else if (wrong.some((k) => !k.startsWith('saved') && k !== 'agree')) step.value = 2;
     await nextTick(); document.querySelector('.is-invalid')?.scrollIntoView({ block: 'center' });
 };
 const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'kukuhusu'), () => t('your salvation', 'wokovu wako')];
@@ -29,14 +29,14 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
 <template>
     <AuthLayout>
         <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1><p v-if="wanted">{{ t('Register first. Once you are approved, you will be in the class you chose.', 'Jisajili kwanza. Ukishaidhinishwa, utakuwa kwenye darasa ulilochagua.') }}</p>
-        <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="send"><div><p class="mb-1 text-secondary">{{ t(`Step ${step} of 3: `, `Hatua ya ${step} kati ya 3: `) + STEPS[step - 1]() }}</p><div class="steps" aria-hidden="true"><i v-for="n in 3" :key="n" :class="{ on: n <= step }"></i></div></div><div v-show="step === 1" ref="one"><div class="d-grid gap-3">
+        <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="send"><div><p class="mb-1 text-secondary">{{ t(`Step ${step} of 3: `, `Hatua ya ${step} kati ya 3: `) + STEPS[step - 1]() }}</p><div class="steps" aria-hidden="true"><i v-for="n in 3" :key="n" :class="{ on: n <= step }"></i></div><p class="small mb-0 mt-2">{{ t('Fields with a', 'Sehemu zenye') }} <span class="star">*</span> {{ t('must be filled.', 'ni lazima kujaza.') }}</p></div><div v-show="step === 1" ref="one"><div class="d-grid gap-3">
             <FormField name="name" :form="form" autocomplete="name" :label="t('Full name', 'Jina kamili')" required />
             <div class="row g-3">
                 <div class="col-sm-6"><FormField name="phone" :form="form" type="tel" autocomplete="tel" placeholder="07XX XXX XXX" :label="t('Phone number', 'Namba ya simu')" required /></div>
                 <div class="col-sm-6"><FormField name="email" :form="form" type="email" autocomplete="email" :label="t('Email (optional)', 'Barua pepe (si lazima)')" /></div>
-                <div class="col-sm-6"><FormField name="region" :form="form" :label="t('Region', 'Mkoa')" :options="REGIONS.map((r) => ({ value: r, label: r }))" /></div>
                 <div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" required /></div>
             </div>
+            <div><h2 class="h5">{{ t('Where you live', 'Unapoishi') }}</h2><PlaceFields :form="form" /></div>
             <FormField name="password" :form="form" type="password" autocomplete="new-password" minlength="8" :label="t('Password', 'Nenosiri')" :hint="t('8 characters or more', 'Herufi 8 au zaidi')" required />
             <button type="button" class="btn btn-primary" @click="next">{{ t('Continue', 'Endelea') }}</button></div></div>
             <div v-show="step === 2" ref="two"><div v-if="step > 1" class="d-grid gap-3"><p class="mb-0">{{ t('This helps KDTC prepare teaching and help that suit you.', 'Hii inaisaidia KDTC kuandaa mafundisho na msaada unaokufaa.') }}</p><AboutFields :form="form" />

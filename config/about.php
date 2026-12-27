@@ -2,7 +2,7 @@
 
 /**
  * What a member tells KDTC about themselves, so that it can serve them better. The screens, the checks and the Excel file all read this list.
- * need = asked when registering; many = more than one answer; apart = asked on its own as the last step of registering, after the meaning of salvation (SalvationQuestion.vue), and answered only by the member. Keys are stored, so do not change one that is in use.
+ * need = asked when registering; many = more than one answer; place = chosen after the region (PlaceFields.vue, public/places); apart = asked on its own as the last step of registering, after the meaning of salvation (SalvationQuestion.vue), and answered only by the member. Keys are stored, so do not change one that is in use.
  */
 return [
     'gender' => ['sw' => 'Jinsia', 'en' => 'Gender', 'need' => true, 'options' => ['female' => ['Mwanamke', 'Female'], 'male' => ['Mwanaume', 'Male']]],
@@ -13,7 +13,9 @@ return [
 
     'profession' => ['sw' => 'Taaluma au ujuzi', 'en' => 'Profession or skills', 'need' => true, 'max' => 160],
     'children' => ['sw' => 'Idadi ya watoto', 'en' => 'Number of children', 'need' => true, 'number' => 30],
-    'district' => ['sw' => 'Wilaya na mtaa unapoishi', 'en' => 'District and street where you live', 'need' => true, 'max' => 160],
+    'district' => ['sw' => 'Wilaya', 'en' => 'District', 'place' => true, 'max' => 120],
+    'ward' => ['sw' => 'Kata', 'en' => 'Ward', 'place' => true, 'max' => 120],
+    'street' => ['sw' => 'Mtaa au kijiji', 'en' => 'Street or village', 'place' => true, 'max' => 120],
     'saved' => ['sw' => 'Ameokoka?', 'en' => 'Saved?', 'apart' => true, 'options' => ['yes' => ['Ndiyo', 'Yes'], 'no' => ['Bado', 'Not yet']]],
     'saved_when' => ['sw' => 'Aliokoka lini', 'en' => 'Saved when', 'apart' => true, 'max' => 7],
     'saved_ready' => ['sw' => 'Yuko tayari kuokoka?', 'en' => 'Ready to be saved?', 'apart' => true, 'options' => ['yes' => ['Yuko tayari sasa', 'Ready now'], 'talk' => ['Anataka kuzungumza na mtu kwanza', 'Wants to talk to someone first'], 'not_yet' => ['Bado', 'Not yet']]],

@@ -68,7 +68,11 @@ class MemberController extends Controller
     public function saveDetails(Request $request, User $member)
     {
         abort_unless($request->user()->managesAccountOf($member), 403);
-        MemberDetail::keep($member->id, $request->validate(MemberDetail::rules(false)));
+        $data = $request->validate(['region' => 'nullable|string|max:60', 'district' => 'nullable|string|max:120', 'ward' => 'nullable|string|max:120', 'street' => 'nullable|string|max:120'] + MemberDetail::rules(false));
+        MemberDetail::keep($member->id, $data);
+        if (filled($data['region'] ?? null)) {
+            $member->update(['region' => $data['region']]);
+        }
         AuditEntry::record('Updated member', $member->name);
 
         return $this->done(__('Saved'));

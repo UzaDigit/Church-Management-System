@@ -24,7 +24,7 @@ class MemberDetail extends Model
     {
         $rules = [];
         foreach (About::questions() as $key => $q) {
-            if (($q['apart'] ?? false) || ($q['off'] ?? false)) {
+            if ($q['apart'] ?? $q['place'] ?? $q['off'] ?? false) {
                 continue;
             }
             $first = $need && ($q['need'] ?? false) ? 'required' : 'nullable';
@@ -43,6 +43,12 @@ class MemberDetail extends Model
         }
 
         return $rules;
+    }
+
+    /** Where they live, below the region. Outside Tanzania it is the country and the town, and the street may stay empty. */
+    public static function placeRules(): array
+    {
+        return ['district' => 'required|string|max:120', 'ward' => 'required|string|max:120', 'street' => 'nullable|required_unless:region,Nje ya Tanzania|string|max:120'];
     }
 
     /** Keeps only the questions of config/about.php from checked data. */

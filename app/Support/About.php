@@ -40,8 +40,8 @@ class About
         return $all;
     }
 
-    /** Salvation is its own step and is always asked. */
-    public static function movable(string $key, array $q): bool { return ! ($q['apart'] ?? false); }
+    /** Salvation is its own step, and the place goes with the region: both are always asked. */
+    public static function movable(string $key, array $q): bool { return ! ($q['apart'] ?? $q['place'] ?? false); }
 
     public static function save(?array $changes): void
     {
