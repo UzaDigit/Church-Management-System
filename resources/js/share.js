@@ -1,5 +1,6 @@
 import { say } from './store';
 import { t } from './i18n';
+export const copy = async (words) => { try { await navigator.clipboard.writeText(words); say(t('Link copied', 'Link imenakiliwa')); } catch { say(words); } };
 /** Hands a PDF to the phone's share sheet, where WhatsApp is chosen. Computers that cannot do this open the PDF instead. Returns true when it was shared. */
 const ready = new Map();
 export async function sharePdf(url, name, text) {

@@ -220,6 +220,8 @@ Route::get('picha/kifaa/{resource}', [PublicClassController::class, 'itemPicture
 
 // The member's own link, sent by email or WhatsApp.
 Route::middleware('throttle:60,1')->group(function () {
+    Route::get('cheti/mfano', [CertificateController::class, 'sampleShow']);
+    Route::get('cheti/mfano/pdf', [CertificateController::class, 'sampleShared']);
     Route::get('cheti/{token}', [CertificateController::class, 'show'])->whereAlphaNumeric('token');
     Route::get('cheti/{token}/pdf', [CertificateController::class, 'shared'])->whereAlphaNumeric('token');
 });

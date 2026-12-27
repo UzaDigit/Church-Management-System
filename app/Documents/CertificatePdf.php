@@ -32,10 +32,13 @@ class CertificatePdf
             }
         }
 
-        return file_get_contents(resource_path('certificate/template.jpg'));
+        return self::unsigned();
     }
 
-    public function make(string $name, string $number, string $day, bool $sample = false): string
+    private static function unsigned(): string { return file_get_contents(resource_path('certificate/template.jpg')); }
+
+    /** $signed false leaves the signature lines empty, for the example that anyone may open. */
+    public function make(string $name, string $number, string $day, bool $sample = false, bool $signed = true): string
     {
         $this->fonts = json_decode(file_get_contents(resource_path('certificate/fonts.json')), true);
         $this->text = '';
@@ -57,7 +60,7 @@ class CertificatePdf
             $this->text .= '/Pale gs 0.79 0.5 0 rg BT /F1 120 Tf 0.819 0.574 -0.574 0.819 290 170 Tm ('.$this->escape('MFANO').") Tj ET\n";
         }
 
-        return $this->build("$number, $name");
+        return $this->build("$number, $name", $signed ? self::design() : self::unsigned());
     }
 
     private function latin(string $text): string
@@ -86,9 +89,8 @@ class CertificatePdf
         $this->text .= sprintf("%s rg %s RG BT /%s %.3F Tf %s %.3F %.3F Td (%s) Tj ET\n", $rgb, $rgb, $id, $size * $sx, $thicker ? sprintf('2 Tr %.3F w', $thicker * $sx) : '0 Tr', $x * $sx, self::PAGE[1] - $y * $sy, $this->escape($text));
     }
 
-    private function build(string $title): string
+    private function build(string $title, string $design): string
     {
-        $design = self::design();
         [$w, $h] = getimagesizefromstring($design);
         $stream = fn (string $head, string $data) => "<< $head /Length ".strlen($data)." >>\nstream\n$data\nendstream";
         $page = sprintf("q %.2F 0 0 %.2F 0 0 cm /Im Do Q\n", ...self::PAGE).$this->text;

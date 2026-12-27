@@ -367,6 +367,8 @@ class FeaturesTest extends TestCase
         $this->get($link)->assertOk()->assertSee("KDTC/$year/PDJ/015")->assertSee('Asha');
         $this->get("$link/pdf")->assertOk();
         $this->get('/cheti/'.str_repeat('a', 40))->assertNotFound();
+        $this->get('/cheti/mfano')->assertOk()->assertSee('Mfano tu')->assertDontSee('Cheti halali');
+        $this->get('/cheti/mfano/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
         // a correction takes it back and keeps its number
         $asha->fresh()->setWeeks(3);

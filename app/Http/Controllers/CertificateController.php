@@ -29,7 +29,7 @@ class CertificateController extends Controller
         ];
     }
 
-    private function sample(): array { return ['name' => 'Neema Mfano', 'number' => Certificates::number(now()->year, 'MFANO'), 'awarded_on' => now()->toDateString()]; }
+    private function sample(): array { return ['name' => 'Neema Mfano', 'number' => Certificates::number(now()->year, 'MFANO'), 'awarded_on' => now()->toDateString(), 'link' => url('/cheti/mfano')]; }
 
     /** Corrects the name as printed. */
     public function update(Request $request, Certificate $certificate)
@@ -88,7 +88,7 @@ class CertificateController extends Controller
         $to = $request->user()->email;
         abort_unless($to, 409, __('Add your own email in My profile first.'));
         $x = $this->sample();
-        $problem = $this->mailer->send($to, $request->user()->name, 'Mfano wa cheti cha KDTC', view('emails.certificate', ['name' => $x['name'], 'number' => $x['number'], 'link' => null])->render(), $pdf->make($x['name'], $x['number'], $x['awarded_on'], true), 'KDTC-cheti-mfano.pdf');
+        $problem = $this->mailer->send($to, $request->user()->name, 'Mfano wa cheti cha KDTC', view('emails.certificate', ['name' => $x['name'], 'number' => $x['number'], 'link' => $x['link']])->render(), $pdf->make($x['name'], $x['number'], $x['awarded_on'], true), 'KDTC-cheti-mfano.pdf');
         abort_if($problem !== null, 502, (string) $problem);
 
         return ['message' => __('Sent to :to', ['to' => $to])];
@@ -134,6 +134,19 @@ class CertificateController extends Controller
         $certificate = Certificate::where('token', $token)->firstOrFail();
 
         return response()->view('certificate', ['c' => $certificate])->header('X-Robots-Tag', 'noindex')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    /** The example of that address. Anyone may open it, so it has no signatures. */
+    public function sampleShow()
+    {
+        return response()->view('certificate', ['c' => (object) ($this->sample() + ['token' => 'mfano', 'revoked_at' => null])])->header('X-Robots-Tag', 'noindex');
+    }
+
+    public function sampleShared(CertificatePdf $pdf)
+    {
+        $x = $this->sample();
+
+        return $this->pdf($pdf->make($x['name'], $x['number'], $x['awarded_on'], true, false), 'KDTC-cheti-mfano.pdf')->header('X-Robots-Tag', 'noindex');
     }
 
     public function shared(CertificatePdf $pdf, string $token)
