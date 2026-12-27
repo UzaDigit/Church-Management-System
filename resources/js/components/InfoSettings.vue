@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { act, ask, say, useForm, usePage } from '../store';
-import { cut } from '../picture';
+import { crop } from '../picture';
 import { t } from '../i18n';
 /** Everything on the About KDTC page: words, lists and the founder's photo. */
 const page = usePage('public/info', {}); const form = useForm({}); const open = ref(false); const lang = ref('sw'); const busy = ref(false);
@@ -19,7 +19,7 @@ const save = async () => {
     if (await form.send('PUT', 'settings/info')) { await page.reload(); fresh(); }
 };
 const restore = async () => { if (await ask(t('Bring back the words that came with the system?', 'Urudishe maneno yaliyokuja na mfumo?'))) { await act('PUT', 'settings/info', { restore: true }); await page.reload(); fresh(); } };
-const photo = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { await act('POST', 'settings/founder-photo', { image: await cut(file, 720, 900) }); await page.reload(); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
+const photo = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { const x = await crop(file, 720, 900); if (x) { await act('POST', 'settings/founder-photo', { image: x }); await page.reload(); } } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
 const noPhoto = async () => { await act('POST', 'settings/founder-photo', { image: null }); await page.reload(); };
 </script>
 

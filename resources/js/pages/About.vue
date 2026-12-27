@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { cut } from '../picture';
+import { crop } from '../picture';
 import AuthLayout from '../layouts/AuthLayout.vue';
 import HelpLine from '../components/HelpLine.vue';
 import { act, me, say, usePage } from '../store';
@@ -10,7 +10,7 @@ const page = usePage('public/info', {});
 const x = computed(() => page.data.info);
 // An administrator changes the photo right here; visitors do not see the buttons.
 const admin = computed(() => me.value?.role === 'admin'); const busy = ref(false);
-const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { await act('POST', 'settings/founder-photo', { image: await cut(file, 720, 900) }); await page.reload(); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
+const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { const x = await crop(file, 720, 900); if (x) { await act('POST', 'settings/founder-photo', { image: x }); await page.reload(); } } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
 const remove = async () => { await act('POST', 'settings/founder-photo', { image: null }); await page.reload(); };
 const w = (o) => (o ? t(o.en, o.sw) : '');
 </script>

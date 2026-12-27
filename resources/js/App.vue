@@ -3,6 +3,7 @@ import { watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { load, me, store } from './store';
 import { t } from './i18n';
+import CropBox from './components/CropBox.vue';
 
 const router = useRouter();
 // Signing in or out moves to the right screen.
@@ -33,6 +34,7 @@ const retry = () => load().catch(() => {});
             <button class="btn btn-outline-primary" @click="answer(false)">{{ t('No', 'Hapana') }}</button>
         </div>
     </AppModal>
+    <CropBox v-if="store.crop" :job="store.crop" />
     <div v-if="store.toast" class="toast-note" role="status">{{ store.toast }}</div>
 </template>
 

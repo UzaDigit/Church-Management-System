@@ -2,7 +2,7 @@ import { computed, reactive } from 'vue';
 import { locale, t } from './i18n';
 
 /** Everything the server allows this person to see (see app/Services/StateBuilder.php). */
-export const store = reactive({ state: null, busy: false, toast: '', question: null });
+export const store = reactive({ state: null, busy: false, toast: '', question: null, crop: null });
 export const me = computed(() => store.state?.me);
 export const can = computed(() => me.value?.can ?? {});
 

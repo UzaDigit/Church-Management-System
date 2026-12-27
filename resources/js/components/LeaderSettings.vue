@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { act, ask, say, useForm, usePage } from '../store';
-import { cut } from '../picture';
+import { crop } from '../picture';
 import { t, tr } from '../i18n';
 import AppModal from './AppModal.vue';
 /** The people shown under "Our leader" and "Our management" on the public page. */
@@ -14,7 +14,7 @@ const edit = (l) => { form.reset(l ? { ...blank, id: l.id, name: l.name, role_sw
 // The button on the public page opens the form at once.
 const route = useRoute(); const router = useRouter();
 onMounted(() => { if (route.query.leader === 'new') { edit(); router.replace({ query: {} }); } });
-const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { form.data.image = await cut(file, 600, 750); form.data.no_photo = false; } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
+const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { const x = await crop(file, 600, 750); if (x) { form.data.image = x; form.data.no_photo = false; } } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
 const save = async () => { if (await (form.data.id ? form.send('PUT', `settings/leaders/${form.data.id}`) : form.send('POST', 'settings/leaders'))) { open.value = false; page.reload(); } };
 const run = async (...x) => { await act(...x); page.reload(); };
 const remove = async (l) => { if (await ask(t(`Remove ${l.name} from this list?`, `Umwondoe ${l.name} kwenye orodha hii?`))) run('DELETE', `settings/leaders/${l.id}`); };

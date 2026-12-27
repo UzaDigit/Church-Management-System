@@ -1,19 +1,13 @@
 import { say } from './store';
+import { crop } from './picture';
 import { t } from './i18n';
 
 /** The size asked for wherever a thumbnail is chosen. Every place that shows one uses the same 16:9 shape. */
-export const thumbSize = () => t('Best thumbnail size: 1280 × 720 pixels (wide, 16:9), JPG or PNG. Another shape is cut at the edges, so keep words and faces in the middle.', 'Ukubwa sahihi wa picha: 1280 × 720 pixels (ya mlalo, 16:9), JPG au PNG. Umbo lingine litakatwa pembeni, hivyo weka maneno na nyuso katikati.');
+export const thumbSize = () => t('Best thumbnail size: 1280 × 720 pixels (wide, 16:9), JPG or PNG. You can move and enlarge it after choosing.', 'Ukubwa sahihi wa picha: 1280 × 720 pixels (ya mlalo, 16:9), JPG au PNG. Ukishaichagua unaweza kuisogeza na kuikuza.');
 
-/** Makes a chosen picture small enough to keep with the item. */
+/** The person places the thumbnail in a 16:9 frame. Null when they cancel or the picture does not open. */
 export async function shrink(f) {
-    const address = URL.createObjectURL(f);
-    try {
-        const image = new Image(); image.src = address; await image.decode();
-        const k = Math.min(1, 640 / Math.max(image.naturalWidth, image.naturalHeight));
-        const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(image.naturalWidth * k)), height: Math.max(1, Math.round(image.naturalHeight * k)) });
-        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(image, 0, 0, c.width, c.height);
-        return c.toDataURL('image/jpeg', 0.8);
-    } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); return null; } finally { URL.revokeObjectURL(address); }
+    try { return await crop(f, 640, 360); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); return null; }
 }
 
 /** One small picture from an uploaded video. Some phones cannot do it; then the card simply has no picture. */

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { say, useForm, usePage } from '../store';
-import { cut } from '../picture';
+import { crop } from '../picture';
 import { t, tr } from '../i18n';
 /** An appointed leader's own words and photo for the public page. */
 const page = usePage('my-public-profile', { leader: null }); const l = computed(() => page.data.leader);
@@ -9,7 +9,7 @@ const form = useForm({ name: '', bio_sw: '', bio_en: '', agreed: false, image: n
 const fresh = () => form.reset({ name: l.value.name, bio_sw: l.value.bio_sw ?? '', bio_en: l.value.bio_en ?? '', agreed: l.value.agreed, image: null, no_photo: false });
 watch(() => page.ready, (r) => r && fresh(), { immediate: true });
 const seen = computed(() => form.data.image ?? (form.data.no_photo ? null : l.value?.photo));
-const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { form.data.image = await cut(file, 600, 750); form.data.no_photo = false; } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
+const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { const x = await crop(file, 600, 750); if (x) { form.data.image = x; form.data.no_photo = false; } } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
 const save = async () => { if (await form.send('PUT', 'my-public-profile')) { await page.reload(); fresh(); } };
 </script>
 

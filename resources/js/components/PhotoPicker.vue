@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { act, me, say } from '../store';
-import { cut } from '../picture';
+import { crop } from '../picture';
 import { t } from '../i18n';
 const busy = ref(false);
 async function choose(event) {
@@ -9,7 +9,7 @@ async function choose(event) {
     event.target.value = '';
     if (!file) return;
     busy.value = true;
-    try { await act('POST', 'photo', { image: await cut(file, 400, 400) }); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; }
+    try { const x = await crop(file, 400, 400, true); if (x) await act('POST', 'photo', { image: x }); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; }
 }
 </script>
 
