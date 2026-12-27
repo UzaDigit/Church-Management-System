@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
@@ -220,6 +221,7 @@ Route::prefix('api')->group(function () {
         Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
 
         Route::middleware('can:admin')->group(function () {
+            Route::get('audit', [AuditController::class, 'index']);
             Route::get('records', [RecordController::class, 'index']);
             Route::get('records-bin', [RecordController::class, 'bin']);
             Route::get('records-history', [RecordController::class, 'history']);

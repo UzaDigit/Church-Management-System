@@ -204,5 +204,17 @@
     "Some of the last lessons were already held or have notes. They cannot be taken away.": "Baadhi ya masomo ya mwisho tayari yamefanyika au yana maelezo. Hayawezi kuondolewa.",
     "Started a class": "Ameanzisha darasa",
     "Set the day and the time of this programme in the calendar first, then add the link.": "Weka kwanza siku na saa ya programu hii kwenye kalenda, kisha uongeze link.",
-    "Write between :min and :max words. You have :n.": "Andika kati ya maneno :min na :max. Una maneno :n."
+    "Write between :min and :max words. You have :n.": "Andika kati ya maneno :min na :max. Una maneno :n.",
+    "Deleted": "Imefutwa",
+    "Corrected": "Imerekebishwa",
+    "Activated": "Imewashwa",
+    "Downloaded analytics": "Alipakua uchambuzi",
+    "Shared KDTC report": "Alishirikisha ripoti ya KDTC",
+    "Stopped sharing KDTC report": "Aliacha kushirikisha ripoti ya KDTC",
+    "Changed the words of a programme": "Alibadili maneno ya programu",
+    "Withdrew own waiting contribution": "Aliondoa mchango wake uliokuwa unasubiri",
+    "Chose who signs KDTC report": "Alichagua wasaini wa ripoti ya KDTC",
+    "Sent department report": "Alituma ripoti ya idara",
+    "Gave back department report": "Alirudisha ripoti ya idara irekebishwe",
+    "Signed KDTC report": "Alisaini ripoti ya KDTC"
 }

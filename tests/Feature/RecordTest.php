@@ -143,4 +143,19 @@ class RecordTest extends TestCase
         $this->actingAs(User::where('role', 'admin')->first())->putJson("/api/library/{$x->id}/poster", ['sw' => $body['en'], 'en' => null, 'poster' => null])->assertOk();
         $this->getJson('/api/library')->assertJsonPath('items.0.thumb_en', null)->assertJsonPath('items.0.poster', null);
     }
+
+    public function test_the_history_of_actions_is_searched_by_administrators(): void
+    {
+        $admin = $this->person('admin', ['name' => 'Msimamizi Mmoja']);
+        $this->actingAs($admin);
+        \App\Models\AuditEntry::record('Approved member', 'Asha 100%');
+        \App\Models\AuditEntry::record('Paid expense', 'Viti');
+        \App\Models\AuditEntry::record('Downloaded analytics', '2026-01-01 - 2026-02-01 (overview, members)');
+        $this->getJson('/api/audit')->assertOk()->assertJsonPath('rows.0.subject', '2026-01-01 - 2026-02-01')->assertJsonPath('rows.1.kind', 'money')->assertJsonPath('rows.2.kind', 'people')->assertJsonPath('more', false);
+        $this->getJson('/api/audit?kind=money')->assertJsonCount(1, 'rows');
+        $this->getJson('/api/audit?q='.urlencode('0%'))->assertJsonCount(1, 'rows');
+        $this->getJson('/api/audit?q=mmoja')->assertJsonCount(3, 'rows');
+        $this->getJson('/api/audit?q='.urlencode(mb_strtoupper(__('Paid expense', [], 'sw'))), ['X-Locale' => 'sw'])->assertJsonCount(1, 'rows');
+        $this->actingAs($this->person('treasurer'))->getJson('/api/audit')->assertForbidden();
+    }
 }

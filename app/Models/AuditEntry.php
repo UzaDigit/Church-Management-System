@@ -13,6 +13,24 @@ class AuditEntry extends Model
 
     protected function casts(): array { return ['details' => 'array']; }
 
+    /** What an action is about, from its words; the first that fits. */
+    private const KINDS = [
+        'money' => '/contribution|expense|budget|fund\b|funds|financial|calling gift|pledge|project/i', 'reports' => '/report|downloaded/i',
+        'teaching' => '/class|librar|series|programme|weekly session|certificate|calling result/i', 'site' => '/public|about kdtc|testimon|terms|privacy|announcement/i',
+        'people' => '/member|leadership|appointed|permissions|password|partner|training|leader|user/i',
+    ];
+
+    public static function kind(string $action): string
+    {
+        foreach (self::KINDS as $kind => $words) {
+            if (preg_match($words, $action)) {
+                return $kind;
+            }
+        }
+
+        return 'settings';
+    }
+
     /** @param array|null $details [field => [before, after]], and 'reason' */
     public static function record(string $action, ?string $subject = null, ?array $details = null): void
     {

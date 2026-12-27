@@ -125,3 +125,7 @@ Sharing: `report_shares` holds which member reads which report and which parts. 
 ## Library pictures
 
 `resources/js/posters.js` writes a title on one of the scenes in `public/art/scenes` (1280 x 720 JPEG) and guesses the scene from the words. `PictureStudio.vue` (⋮ menu of an item or a series) shows the picture in both languages, downloads it, changes it, or takes one's own. It saves to `PUT /api/library/{id}/poster` or `/api/library/series/{id}/poster`: `thumb` (Kiswahili), `thumb_en`, and `poster` (scene and words, so that it can be changed later). The English picture is served with `?l=en`. A new item without a picture gets one from its title (`MaterialForm.vue`), except YouTube videos, which keep their own. Migration 000042 puts the first pictures in `database/posters` on the items KDTC had on 27 December 2026.
+
+## Recent actions
+
+`GET /api/audit` (administrators) reads `audit_entries` forty at a time, by kind and words. `AuditEntry::kind()` decides the kind from the English action, so a new action may need a word there, and its Kiswahili in `lang/sw.json`. `ActionList.vue` puts them under days and folds repeats into one line.

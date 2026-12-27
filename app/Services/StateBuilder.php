@@ -7,7 +7,6 @@ use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\SiteController;
 use App\Models\Activity;
 use App\Models\Announcement;
-use App\Models\AuditEntry;
 use App\Models\Centre;
 use App\Models\ClassWeek;
 use App\Models\Contribution;
@@ -107,8 +106,6 @@ class StateBuilder
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
             $state['weekly'] = WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ['picture' => ProgrammeController::picture($w, 'weekly')]);
-            $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
-                ->map(fn ($a) => ['id' => $a->id, 'action' => __($a->action), 'subject' => $a->subject, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')]);
         }
 
         return $state;
