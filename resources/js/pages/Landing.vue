@@ -6,6 +6,7 @@ import LangSwitch from '../components/LangSwitch.vue';
 import TentScene from '../components/TentScene.vue';
 import InstallApp from '../components/InstallApp.vue';
 import SiteFooter from '../components/SiteFooter.vue';
+import SiteNav from '../components/SiteNav.vue';
 import PublicServices from '../components/PublicServices.vue';
 import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
@@ -17,9 +18,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 <template>
     <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-3 py-2">
         <img src="/logo.png" alt="KDTC" width="48" height="48"><b class="site-name">Kingdom Discipleship Training Centre</b>
-        <nav class="d-none d-lg-flex gap-4 fw-bold"><a href="#services">{{ t('Services', 'Huduma') }}</a><a href="#classes">{{ t('Classes', 'Madarasa') }}</a><a href="#programmes">{{ t('Programmes', 'Programu') }}</a><a href="#testimonies">{{ t('Testimonies', 'Shuhuda') }}</a><a v-if="page.campaign" href="#campaign">{{ tr(page.campaign) }}</a></nav>
         <LangSwitch /><RouterLink class="btn btn-sm btn-gold" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
-    </div></header>
+    </div><SiteNav /></header>
 
     <section class="hero"><div class="container-xl hero-in"><div class="hero-text">
         <h1>{{ t(page.front.title.en, page.front.title.sw) }}</h1>
@@ -30,6 +30,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
     </div></div><TentScene class="hero-art" /></section>
 
+    <section id="who" class="band who"><div class="container-xl"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words mb-0">{{ t(page.front.about.en, page.front.about.sw) }}</p></div></section>
     <PublicServices />
     <PublicNumbers />
     <PublicClasses />
@@ -53,13 +54,13 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><span>{{ percent.toFixed(1) }}% {{ t('of the goal of', 'ya lengo la') }} {{ money(page.campaign.goal) }}</span><RouterLink class="btn btn-dark" :to="me ? '/app/my-contributions' : '/login'">{{ t('Contribute', 'Changia') }}</RouterLink></div>
     </div></section>
 
-    <section class="band"><div class="container-xl"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="row g-0"><div v-for="d in page.departments" :key="d.id" class="col-sm-6 col-lg-4 dept">{{ cap(tr(d)) }}</div></div></div></section>
-    <section class="band partner"><div class="container-xl d-lg-flex justify-content-between align-items-center gap-5"><div><h2 class="mb-2">{{ t('Your church can be a KDTC centre', 'Kanisa lako linaweza kuwa kituo cha KDTC') }}</h2><p class="mb-3 mb-lg-0">{{ t('Your people take the Purpose Discovery Journey in their own church. Send an application, and KDTC will review it and contact you.', 'Washirika wako wanapitia Safari ya Kugundua Kusudi wakiwa kwenye kanisa lao. Tuma ombi, KDTC italipitia na kuwasiliana nawe.') }}</p></div><RouterLink class="btn btn-dark btn-lg flex-shrink-0" to="/partner">{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</RouterLink></div></section>
+    <section id="serve" class="band"><div class="container-xl"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="row g-0"><div v-for="d in page.departments" :key="d.id" class="col-sm-6 col-lg-4 dept">{{ cap(tr(d)) }}</div></div></div></section>
+    <section id="partner" class="band partner"><div class="container-xl d-lg-flex justify-content-between align-items-center gap-5"><div><h2 class="mb-2">{{ t('Your church can be a KDTC centre', 'Kanisa lako linaweza kuwa kituo cha KDTC') }}</h2><p class="mb-3 mb-lg-0">{{ t('Your people take the Purpose Discovery Journey in their own church. Send an application, and KDTC will review it and contact you.', 'Washirika wako wanapitia Safari ya Kugundua Kusudi wakiwa kwenye kanisa lao. Tuma ombi, KDTC italipitia na kuwasiliana nawe.') }}</p></div><RouterLink class="btn btn-dark btn-lg flex-shrink-0" to="/partner">{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</RouterLink></div></section>
     <SiteFooter />
 </template>
 
 <style scoped>
-.site-top { background: var(--k-teal); color: var(--k-cream); } .site-top nav a { color: inherit; text-decoration: none; }
+.site-top { background: var(--k-teal); color: var(--k-cream); } .who .words { font-size: 1.25rem; line-height: 1.5; max-width: 42em; }
 .hero { position: relative; overflow: hidden; color: var(--k-cream); background: linear-gradient(#142E36, #1C3D47 45%, #3d6a6c 78%, #c99a4a); }
 .hero-in { position: relative; z-index: 1; } .hero-text { padding: clamp(28px, 6vw, 84px) 0 12px; } .hero h1 { font-size: clamp(42px, 5vw, 76px); line-height: .98; } .hero p { font-size: 1.25rem; line-height: 1.4; max-width: 34em; color: #dfe9e3; margin: 1rem 0 1.4rem; }
 .hero-art { display: block; width: 100%; height: auto; margin-top: -10px; }

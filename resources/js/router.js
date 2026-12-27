@@ -8,7 +8,7 @@ const page = (path, name, component, needs) => ({ path, name, component, meta: {
 
 const router = createRouter({
     history: createWebHistory(),
-    scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash, top: 70 } : { top: 0 }),
+    scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash, top: 116 } : { top: 0 }),
     routes: [
         { path: '/', name: 'landing', component: Landing },
         { path: '/terms', name: 'terms', component: () => import('./pages/Legal.vue'), props: { name: 'terms' } },

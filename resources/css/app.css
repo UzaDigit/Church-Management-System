@@ -53,7 +53,7 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
     /* An open receipt or certificate prints alone. */
     body.modal-open > *:not(.modal) { display: none !important; } .modal { position: static !important; } .modal-dialog { max-width: none; margin: 0; } .modal-header, .modal-backdrop { display: none !important; } .modal-content { border: 0; }
 }
-section[id], [id="special"] { scroll-margin-top: 70px; }
+section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 .table { --bs-table-bg: transparent; }
 
 /* A red star on every field that must be filled. It follows the "required" of the field itself, so a new form gets it too. */

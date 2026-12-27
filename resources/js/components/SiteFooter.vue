@@ -13,7 +13,7 @@ const reach = computed(() => c.value.phone || c.value.whatsapp || c.value.email 
 </script>
 
 <template>
-    <footer class="foot"><div class="container-xl"><div class="cols">
+    <footer id="contacts" class="foot"><div class="container-xl"><div class="cols">
         <section><div class="d-flex align-items-center gap-3 mb-2"><img src="/logo.png" alt="" width="60" height="60"><b class="name">Kingdom Discipleship Training Centre</b></div>
             <template v-if="c.address || c.hours"><h2>{{ t('Where we are', 'Tulipo') }}</h2><p v-if="c.address" class="words">{{ t(c.address_en || c.address, c.address) }}</p><p v-if="c.hours">{{ t(c.hours_en || c.hours, c.hours) }}</p><p v-if="c.map"><a :href="c.map" target="_blank" rel="noopener noreferrer">{{ t('Open the map', 'Fungua ramani') }}</a></p></template></section>
         <section v-if="reach"><h2>{{ t('Contacts', 'Mawasiliano') }}</h2><ul><li v-if="c.phone">{{ t('Phone', 'Simu') }}: <a :href="`tel:${c.phone}`">{{ nice(c.phone) }}</a></li><li v-if="c.whatsapp">WhatsApp: <a :href="wa(c.whatsapp, 'Shalom KDTC')" target="_blank" rel="noopener">{{ nice(c.whatsapp) }}</a></li><li v-if="c.email"><a :href="`mailto:${c.email}`">{{ c.email }}</a></li><li v-for="s in socials" :key="s[0]"><a :href="s[1]" target="_blank" rel="noopener noreferrer">{{ s[0] }}</a></li></ul></section>

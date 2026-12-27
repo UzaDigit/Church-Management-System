@@ -1,0 +1,26 @@
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { t } from '../i18n';
+/** Shortcuts to the parts of the public page. A part that is not on the page (no library yet, no campaign) has no shortcut. */
+const ALL = [['who', () => t('Who we are', 'Sisi ni nani')], ['services', () => t('Services', 'Huduma')], ['classes', () => t('Classes', 'Madarasa')], ['library', () => t('Library', 'Maktaba')], ['programmes', () => t('Programmes', 'Programu')], ['testimonies', () => t('Testimonies', 'Shuhuda')], ['campaign', () => t('Contribute', 'Changia')], ['serve', () => t('Serve', 'Kutumika')], ['partner', () => t('Partner churches', 'Makanisa washirika')], ['contacts', () => t('Contacts', 'Mawasiliano')]];
+const here = ref([]); const now = ref(''); const bar = ref(null); let watcher;
+const look = () => { const found = ALL.filter(([id]) => document.getElementById(id)); if (found.length !== here.value.length) here.value = found; };
+const follow = () => {
+    const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    const passed = here.value.filter(([id]) => document.getElementById(id)?.getBoundingClientRect().top < 180);
+    const id = end ? here.value.at(-1)?.[0] : passed.at(-1)?.[0] ?? '';
+    if (id === now.value) return; now.value = id;
+    nextTick(() => { const a = bar.value?.querySelector('.on'); if (a) bar.value.scrollTo({ left: a.offsetLeft - 60, behavior: 'smooth' }); });
+};
+onMounted(() => { look(); watcher = new MutationObserver(look); watcher.observe(document.getElementById('app'), { childList: true, subtree: true }); addEventListener('scroll', follow, { passive: true }); });
+onBeforeUnmount(() => { watcher?.disconnect(); removeEventListener('scroll', follow); });
+</script>
+
+<template>
+    <nav class="ribbon" :aria-label="t('Parts of this page', 'Sehemu za ukurasa huu')"><div ref="bar" class="container-xl"><a v-for="[id, name] in here" :key="id" :href="`#${id}`" :class="{ on: now === id }" :aria-current="now === id ? 'true' : undefined">{{ name() }}</a></div></nav>
+</template>
+
+<style scoped>
+.ribbon { background: var(--k-deep); } .ribbon > div { position: relative; display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; } .ribbon > div::-webkit-scrollbar { display: none; }
+a { flex: none; padding: .65rem .7rem .5rem; color: var(--k-cream); text-decoration: none; font-weight: 700; border-bottom: 4px solid transparent; } @media (hover: hover) { a:hover { color: var(--k-gold); } } .on { color: var(--k-gold); border-color: var(--k-gold); }
+</style>

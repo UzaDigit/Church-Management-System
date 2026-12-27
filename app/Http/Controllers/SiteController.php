@@ -70,7 +70,7 @@ class SiteController extends Controller
         if ($request->boolean('restore')) {
             Setting::where('key', 'front')->delete();
         } else {
-            $data = $request->validate(['title' => 'required|array:sw,en', 'title.*' => 'required|string|max:120', 'intro' => 'required|array:sw,en', 'intro.*' => 'required|string|max:900', 'services' => 'required|array:'.implode(',', array_keys(config('front.services'))),
+            $data = $request->validate(['title' => 'required|array:sw,en', 'title.*' => 'required|string|max:120', 'intro' => 'required|array:sw,en', 'intro.*' => 'required|string|max:900', 'about' => 'required|array:sw,en', 'about.*' => 'required|string|max:1500', 'services' => 'required|array:'.implode(',', array_keys(config('front.services'))),
                 'services.*' => 'array:name,text,off', 'services.*.name' => 'required|array:sw,en', 'services.*.name.*' => 'required|string|max:80', 'services.*.text' => 'required|array:sw,en', 'services.*.text.*' => 'required|string|max:200', 'services.*.off' => 'boolean']);
             Setting::updateOrCreate(['key' => 'front'], ['value' => $data]);
         }
