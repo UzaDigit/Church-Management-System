@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
@@ -71,6 +72,10 @@ Route::prefix('api')->group(function () {
         Route::post('pledges', [PledgeController::class, 'store']);
         Route::delete('pledges/{pledge}', [PledgeController::class, 'destroy']);
 
+        Route::get('calling', [CallingController::class, 'index']);
+        Route::get('calling/members', [CallingController::class, 'members']);
+        Route::post('calling', [CallingController::class, 'store'])->middleware('throttle:20,60');
+        Route::delete('calling/{assessment}', [CallingController::class, 'destroy']);
         Route::get('growth', [GrowthController::class, 'index']);
         Route::get('growth/analysis', [GrowthController::class, 'analysis']);
         Route::post('growth/remind', [GrowthController::class, 'remind']);

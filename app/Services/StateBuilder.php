@@ -41,7 +41,7 @@ class StateBuilder
         $state['me'] = $this->profile($user) + ['can' => [
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->isAdmin() || ($user->role === 'leader' && $user->isActive()),
-            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(),
+            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
         ], 'must_change_password' => $user->must_change_password];
 
         if (! $user->isActive() || $user->must_change_password) {

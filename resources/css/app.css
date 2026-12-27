@@ -17,7 +17,7 @@ body { font-variant-numeric: lining-nums; }
 h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-wrap: balance; }
 .btn { --bs-btn-font-weight: 800; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .btn-primary { --bs-btn-bg: var(--k-act); --bs-btn-border-color: var(--k-act); --bs-btn-hover-bg: #17534b; --bs-btn-hover-border-color: #17534b; --bs-btn-active-bg: #17534b; --bs-btn-disabled-bg: var(--k-act); --bs-btn-disabled-border-color: var(--k-act); }
-.btn-outline-primary { --bs-btn-color: var(--k-act); --bs-btn-border-color: var(--k-act); --bs-btn-hover-bg: var(--k-act); --bs-btn-hover-border-color: var(--k-act); --bs-btn-active-bg: var(--k-act); }
+.btn-outline-primary { --bs-btn-color: var(--k-act); --bs-btn-border-color: var(--k-act); --bs-btn-hover-bg: var(--k-act); --bs-btn-hover-border-color: var(--k-act); --bs-btn-active-bg: var(--k-act); --bs-btn-disabled-color: var(--k-act); --bs-btn-disabled-border-color: var(--k-act); }
 .btn-gold { --bs-btn-bg: var(--k-gold); --bs-btn-color: var(--k-deep); --bs-btn-border-color: var(--k-gold); --bs-btn-hover-bg: #f3c768; --bs-btn-hover-color: var(--k-deep); --bs-btn-active-bg: #d9a43c; }
 .btn-dark { --bs-btn-bg: var(--k-deep); --bs-btn-border-color: var(--k-deep); }
 .card { --bs-card-bg: #fffdf7; --bs-card-border-color: #d9d8c8; --bs-card-border-radius: .75rem; }

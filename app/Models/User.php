@@ -66,6 +66,9 @@ class User extends Authenticatable
 
     public function managesLibrary(): bool { return $this->isAdmin() || ($this->isActive() && $this->role === 'leader'); }
 
+    /** Calling results: administrators see everyone, a leader their own department. */
+    public function seesGiftings(): bool { return $this->isAdmin() || ($this->isActive() && $this->role === 'leader' && $this->department_id !== null); }
+
     /** Sets the week count and remembers the day the ten weeks were finished. */
     public function setWeeks(int $weeks): void
     {

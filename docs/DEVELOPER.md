@@ -15,6 +15,7 @@
 | KDTC quarterly, half-year and annual report | `app/Services/OrganisationReport.php`, `resources/js/pages/OrganisationReport.vue` |
 | Library files, signed addresses | `app/Services/FileStorage.php`, limits in `config/kdtc.php` |
 | Spiritual growth statements | `config/growth.php` (keep the keys when changing words) |
+| Calling discovery: statements, tags, results | `config/calling.php` (keep the keys), `app/Services/CallingScore.php` |
 | Growth advice to members, helpers and KDTC | `config/growth_advice.php` |
 | Growth analysis for administrators | `app/Services/GrowthAnalysis.php` |
 | Growth steps and group averages | `app/Services/Growth.php` |
@@ -60,6 +61,7 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - Financial reports are on a cash basis and follow the calendar year. Closing balance = opening + confirmed contributions - paid expenses, for each fund.
 - The KDTC report joins every part. Leaders write the words; completing it stores its figures, so later corrections do not change what was presented.
 - Growth self-check answers belong to the member. The member decides whether administrators see them (`for_leaders`, asked every time, changeable later) and whether the class teacher does (`shared`). Everyone else gets averages of five people or more, which leave out private checks when there are fewer than five of them. Contributions are never part of growth.
+- Calling results are seen by the member and administrators; a department leader sees their own department without the experience tags. Single answers are never sent out. Each attempt is kept; leaders see the latest.
 - A testimony is public only with the member's consent and an administrator's approval. Editing it sends it back for approval.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.
 - Deleting an account removes the person; amounts stay in the accounts without the name.
