@@ -20,6 +20,7 @@ use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
+use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TaskController;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Route;
 // The JSON routes live here, not in routes/api.php, because the Vue app uses Laravel's own session and CSRF protection.
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
+    Route::get('public/classes', [PublicClassController::class, 'index']);
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('demo', [AuthController::class, 'demo']);
@@ -74,6 +76,7 @@ Route::prefix('api')->group(function () {
         Route::put('classes/{class}/week', [ClassController::class, 'mark']);
         Route::post('classes/{class}/enrol', [ClassController::class, 'enrol']);
         Route::put('classes/{class}/weeks/{week}', [ClassController::class, 'saveWeek'])->whereNumber('week');
+        Route::put('classes/{class}/weeks/{week}/picture', [ClassController::class, 'picture'])->whereNumber('week');
         Route::post('classes/{class}/weeks/{week}/activate', [ClassController::class, 'activate'])->whereNumber('week');
         Route::post('classes/{class}/weeks/{week}/done', [ClassController::class, 'claim'])->whereNumber('week');
         Route::delete('classes/{class}/weeks/{week}/materials/{resource}', [ClassController::class, 'removeMaterial'])->whereNumber('week');
@@ -210,6 +213,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('files/library/{resource}/thumb', [LibraryController::class, 'thumb']);
 });
 Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
+
+// Pictures on the public page.
+Route::get('picha/somo/{week}', [PublicClassController::class, 'weekPicture']);
+Route::get('picha/kifaa/{resource}', [PublicClassController::class, 'itemPicture'])->middleware('throttle:120,1');
 
 // The member's own link, sent by email or WhatsApp.
 Route::middleware('throttle:60,1')->group(function () {

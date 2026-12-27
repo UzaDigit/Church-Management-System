@@ -3,12 +3,14 @@ import AuthLayout from '../layouts/AuthLayout.vue';
 import { store, useForm } from '../store';
 import { REGIONS } from '../labels';
 import { t, tr } from '../i18n';
-const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, centre_id: null, password: '', agree: false });
+import { useRoute } from 'vue-router';
+const wanted = Number(useRoute().query.class) || null;
+const form = useForm({ wants_class_id: wanted, name: '', phone: '', email: '', region: 'Dar es Salaam', church: '', department_id: null, centre_id: null, password: '', agree: false });
 </script>
 
 <template>
     <AuthLayout>
-        <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1>
+        <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1><p v-if="wanted">{{ t('Register first. Once you are approved, you will be in the class you chose.', 'Jisajili kwanza. Ukishaidhinishwa, utakuwa kwenye darasa ulilochagua.') }}</p>
         <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="form.send('POST', 'register')">
             <FormField name="name" :form="form" autocomplete="name" :label="t('Full name', 'Jina kamili')" required />
             <div class="row g-3">
@@ -21,7 +23,7 @@ const form = useForm({ name: '', phone: '', email: '', region: 'Dar es Salaam', 
             <FormField v-if="store.state.public.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.public.centres.map((c) => ({ value: c.id, label: [c.name, c.region].filter(Boolean).join(', ') }))" />
             <FormField name="password" :form="form" type="password" autocomplete="new-password" minlength="8" :label="t('Password', 'Nenosiri')" :hint="t('8 characters or more', 'Herufi 8 au zaidi')" required />
             <FormField name="agree" :form="form" type="checkbox" :label="t('I agree that KDTC keeps these details to manage my membership.', 'Nakubali KDTC itunze taarifa hizi kwa ajili ya uanachama wangu.')" required />
-            <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
+            <p v-if="form.problem || form.errors.wants_class_id" class="text-danger mb-0">{{ form.problem || form.errors.wants_class_id }}</p>
             <button class="btn btn-primary" :disabled="form.sending">{{ t('Register', 'Jisajili') }}</button>
             <p class="mb-0">{{ t('Already a member?', 'Tayari ni mwanachama?') }} <RouterLink to="/login">{{ t('Log in', 'Ingia') }}</RouterLink></p>
         </form></div></div>

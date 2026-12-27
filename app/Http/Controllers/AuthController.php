@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -36,7 +37,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
-            'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
+            'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
         ]);
         unset($data['agree']);
         $data['phone'] = self::uniquePhone($data['phone']);

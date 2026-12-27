@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\Leadership;
 use App\Models\Notice;
+use App\Models\StudyClass;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -60,6 +61,14 @@ class MemberController extends Controller
         $member->update(['status' => 'active', 'joined_on' => now()->toDateString()]);
         AuditEntry::record('Approved member', $member->name);
         Notice::send($member->id, 'Welcome to KDTC. Your membership is active.', 'Karibu KDTC. Uanachama wako umeidhinishwa.', 'home');
+
+        // The class they asked for on the public page.
+        $class = $member->wants_class_id ? StudyClass::where('is_open', true)->where('enrolling', true)->find($member->wants_class_id) : null;
+        if ($class) {
+            $class->students()->syncWithoutDetaching([$member->id]);
+            Notice::send($member->id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes');
+        }
+        $member->update(['wants_class_id' => null]);
 
         return $this->done(__(':name is now a member', ['name' => $member->name]));
     }

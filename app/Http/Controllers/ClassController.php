@@ -11,6 +11,7 @@ use App\Models\StudyClass;
 use App\Models\User;
 use App\Services\ClassProgress;
 use App\Services\FileStorage;
+use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,7 @@ class ClassController extends Controller
         $lesson = $lessons[$w->week] ?? null;
         $teach = $w->taughtBy($me);
         $row = ['week' => $w->week, 'title_sw' => $w->title ?? $lesson?->title_sw, 'title_en' => $w->title ?? $lesson?->title_en, 'verse' => $w->verse ?? $lesson?->verse,
-            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'due' => ! $w->isActive() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
+            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'picture' => $w->picture(), 'due' => ! $w->isActive() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
@@ -133,6 +134,23 @@ class ClassController extends Controller
         if ($request->has('resources')) {
             $row->resources()->sync([...$data['resources'], ...$row->resources()->where('for_class', true)->pluck('resources.id')]);
         }
+
+        return $this->done(__('Saved'));
+    }
+
+    /** The picture of the lesson, shown on the classes page and the public page. Empty takes it away. */
+    public function picture(Request $request, StudyClass $class, int $week)
+    {
+        $row = $class->weeks()->where('week', $week)->firstOrFail();
+        abort_unless($row->taughtBy($request->user()), 403);
+        $data = $request->validate(['picture' => 'nullable|string|max:300000'])['picture'] ?? null;
+        $picture = Picture::jpeg($data);
+        if ($data && ! $picture) {
+            $this->refuse('picture', __('This picture cannot be opened. Choose a JPG or PNG.'));
+        }
+        $picture ? DB::table('week_pictures')->updateOrInsert(['class_week_id' => $row->id], ['data' => $picture]) : DB::table('week_pictures')->where('class_week_id', $row->id)->delete();
+        // The number changes each time, so nobody keeps seeing the old picture.
+        $row->update(['picture_version' => $picture ? now()->timestamp : 0]);
 
         return $this->done(__('Saved'));
     }

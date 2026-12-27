@@ -1,0 +1,51 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { api, me, store } from '../store';
+import { KINDS } from '../labels';
+import { date, t, today, tr } from '../i18n';
+/** Classes and library on the public page. Everything can be seen; opening anything begins with membership. */
+const router = useRouter();
+const data = ref(null); const gate = ref(null);
+onMounted(async () => { try { data.value = await api('GET', 'public/classes'); } catch { data.value = { classes: [], library: [], needed: 7 }; } });
+const centre = (id) => store.state.public.centres.find((c) => c.id === id)?.name;
+const active = computed(() => me.value?.status === 'active');
+const join = (c) => (active.value ? router.push('/app/classes') : (gate.value = { kind: 'join', c }));
+const ask = (kind, c = null) => (active.value ? router.push(c ? '/app/classes' : '/app/library') : (gate.value = { kind, c }));
+const verb = { video: () => t('watch', 'kutazama'), audio: () => t('listen', 'kusikiliza') };
+const reason = computed(() => (gate.value.kind === 'join' ? t('To join this class, first register as a KDTC member.', 'Ili ujiunge na darasa hili, jisajili kwanza kuwa mwanachama wa KDTC.') : t(`To ${verb[gate.value.kind]?.() ?? 'read or open'} this, first register as a KDTC member.`, `Ili ${verb[gate.value.kind]?.() ?? 'kusoma au kufungua'}, jisajili kwanza kuwa mwanachama wa KDTC.`)));
+const act = { video: () => t('Watch', 'Tazama'), audio: () => t('Listen', 'Sikiliza') };
+const hide = (e) => { e.target.style.display = 'none'; };
+</script>
+
+<template>
+    <section v-if="data?.classes.length" id="classes" class="band"><div class="container-xl">
+        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`The Purpose Discovery Journey: ten weeks, ten classes. Take at least ${data.needed} and graduate with a certificate.`, `Safari ya Kugundua Kusudi: wiki kumi, madarasa kumi. Hudhuria angalau ${data.needed} uhitimu na upate cheti.`) }}</p>
+        <article v-for="c in data.classes" :key="c.id" class="mb-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ c.name }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div>
+                <button v-if="c.enrolling" class="btn btn-primary btn-lg" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button><span v-else class="badge b-plain">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span></div>
+            <div class="weeks"><div v-for="w in c.weeks" :key="w.week" class="card" :class="{ shut: !w.active }">
+                <div class="shot"><img v-if="w.picture" :src="w.picture" alt="" loading="lazy" @error="hide"><span class="week-no">{{ t('Week', 'Wiki') }} {{ w.week }}</span></div>
+                <div class="card-body"><div :class="{ blur: !w.active }"><h4 class="h5 mb-1">{{ tr(w, 'title') }}</h4><div class="small text-secondary">{{ [w.verse, w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</div></div>
+                    <div class="small mt-1"><template v-if="w.active">{{ date(w.held_on) }}</template><b v-else>{{ t('Opens ', 'Itafunguliwa ') + date(w.held_on) }}</b></div>
+                    <ul v-if="w.active && (w.has_notes || w.materials.length)" class="things"><li v-if="w.has_notes"><span>{{ t('Class notes', 'Maelezo ya somo') }}</span><button class="btn btn-sm btn-outline-primary" @click="ask('document', c)">{{ t('Read', 'Soma') }}</button></li><li v-for="m in w.materials" :key="m.id"><img v-if="m.picture" :src="m.picture" alt="" loading="lazy" @error="hide"><span>{{ m.title }} <small class="text-secondary">{{ KINDS[m.kind]() }}</small></span><button class="btn btn-sm btn-outline-primary" @click="ask(m.kind, c)">{{ act[m.kind]?.() ?? t('Open', 'Fungua') }}</button></li></ul></div></div></div>
+            <p class="small text-secondary mt-2 mb-0 d-md-none">{{ t('Slide sideways to see all the weeks.', 'Teleza kando uone wiki zote.') }}</p>
+        </article></div></section>
+
+    <section v-if="data?.library.length" id="library" class="band soft"><div class="container-xl"><h2>{{ t('Library', 'Maktaba') }}</h2><p class="lead">{{ t('Teaching in video, audio and documents.', 'Mafundisho kwa video, sauti na hati.') }}</p>
+        <div class="weeks"><div v-for="m in data.library" :key="m.id" class="card"><button class="shot" :aria-label="`${act[m.kind]?.() ?? t('Open', 'Fungua')} ${m.title}`" @click="ask(m.kind)"><img v-if="m.picture" :src="m.picture" alt="" loading="lazy" @error="hide"><svg v-if="m.kind === 'video'" viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="33" fill="#142E36" fill-opacity=".85" /><path d="M27 20l23 14-23 14z" fill="#E9B44C" /></svg><span v-else-if="!m.picture" class="kind">{{ KINDS[m.kind]() }}</span></button><div class="card-body"><h3 class="h5 mb-1">{{ m.title }}</h3><div class="small text-secondary mb-2">{{ KINDS[m.kind]() }} · {{ date(m.date) }}</div><p v-if="m.description" class="small words mb-2">{{ m.description }}</p><button class="btn btn-sm btn-outline-primary" @click="ask(m.kind)">{{ act[m.kind]?.() ?? t('Open', 'Fungua') }}</button></div></div></div></div></section>
+
+    <AppModal v-if="gate" :title="me ? t('Almost there', 'Bado kidogo') : t('Register first', 'Jisajili kwanza')" @close="gate = null">
+        <template v-if="me"><p class="mb-0">{{ t('Your membership is waiting for approval. After that, the classes and all materials open for you.', 'Uanachama wako unasubiri kuidhinishwa. Kisha madarasa na vifaa vyote vitafunguka kwako.') }}</p></template>
+        <template v-else><p class="fs-5">{{ reason }}</p><p class="text-secondary">{{ t('It is free and takes two minutes. An administrator then approves you.', 'Ni bure na inachukua dakika mbili. Kisha msimamizi atakuidhinisha.') }}<template v-if="gate.c?.enrolling">{{ ' ' + t(`You will be added to “${gate.c.name}” automatically.`, `Utaingizwa kwenye "${gate.c.name}" moja kwa moja.`) }}</template></p>
+            <div class="d-flex flex-wrap gap-2"><RouterLink class="btn btn-primary" :to="{ name: 'register', query: gate.c?.enrolling ? { class: gate.c.id } : {} }">{{ t('Register as a member', 'Jisajili uwe mwanachama') }}</RouterLink><RouterLink class="btn btn-outline-primary" to="/login">{{ t('I am already a member', 'Tayari ni mwanachama') }}</RouterLink></div></template></AppModal>
+</template>
+
+<style scoped>
+.band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); } .soft { background: #e6ebe1; } .lead { max-width: 44em; margin-bottom: 1.5rem; }
+.weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1rem; } .card { overflow: hidden; }
+.shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; background: linear-gradient(135deg, #1C3D47, #1F6B61); overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 60px; } .kind { color: var(--k-cream); font-size: 1.5rem; font-weight: 900; }
+.week-no { position: absolute; left: .7rem; bottom: .7rem; background: var(--k-gold); color: var(--k-deep); font-weight: 900; border-radius: .4rem; padding: .1rem .6rem; } .shut .shot img { filter: blur(5px); } .shut .week-no { background: #e6ebe1; }
+.blur { filter: blur(1.1px); opacity: .65; } .things { list-style: none; padding: 0; margin: .75rem 0 0; } .things li { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--bs-border-color); } .things span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .things img { width: 56px; height: 42px; object-fit: cover; border-radius: .3rem; }
+@media (max-width: 767px) { .weeks { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px 12px; } .weeks > .card { flex: 0 0 80%; scroll-snap-align: center; } }
+</style>

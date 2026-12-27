@@ -19,6 +19,9 @@ class ClassWeek extends Model
 
     public function claims() { return $this->belongsToMany(User::class, 'class_claims'); }
 
+    /** Address of the lesson's picture, open to everyone. */
+    public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }
+
     public function isActive(): bool { return $this->activated_at !== null; }
 
     /** From its day on, or earlier when the coordinator has opened it. */

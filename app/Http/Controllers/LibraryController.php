@@ -6,6 +6,7 @@ use App\Models\AuditEntry;
 use App\Models\ClassWeek;
 use App\Models\Resource;
 use App\Services\FileStorage;
+use App\Support\Picture;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -71,12 +72,12 @@ class LibraryController extends Controller
                 $this->storage->delete($file['key']);
                 $this->refuse('file', __('The upload did not finish. Try again.'));
             }
-            $row = ['file_key' => $file['key'], 'file_name' => $file['name'], 'file_size' => $file['size'], 'thumb' => $this->picture($data['thumb'] ?? null)] + $row;
+            $row = ['file_key' => $file['key'], 'file_name' => $file['name'], 'file_size' => $file['size'], 'thumb' => Picture::jpeg($data['thumb'] ?? null)] + $row;
             if ($file['kind'] !== 'document' || $row['kind'] !== 'book') {
                 $row['kind'] = $file['kind'];
             }
         } else {
-            $row = ['url' => $data['url'], 'thumb' => $this->picture($data['thumb'] ?? null)] + $row;
+            $row = ['url' => $data['url'], 'thumb' => Picture::jpeg($data['thumb'] ?? null)] + $row;
             if (Resource::youtube($data['url'])) {
                 $row['kind'] = 'video';
             }
@@ -112,7 +113,7 @@ class LibraryController extends Controller
     public function setThumb(Request $request, Resource $resource)
     {
         abort_unless($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id), 403);
-        $picture = $this->picture($request->validate(['thumb' => 'required|string|max:200000'])['thumb']);
+        $picture = Picture::jpeg($request->validate(['thumb' => 'required|string|max:200000'])['thumb']);
         if (! $picture) {
             $this->refuse('thumb', __('This picture cannot be opened. Choose a JPG or PNG.'));
         }
@@ -132,13 +133,5 @@ class LibraryController extends Controller
         }
 
         return $this->done(__('Removed'));
-    }
-
-    private function picture(?string $data): ?string
-    {
-        $bytes = $data && str_starts_with($data, 'data:image/jpeg;base64,') ? base64_decode(substr($data, 23), true) : false;
-        $size = $bytes ? @getimagesizefromstring($bytes) : false;
-
-        return $size && $size[2] === IMAGETYPE_JPEG ? base64_encode($bytes) : null;
     }
 }

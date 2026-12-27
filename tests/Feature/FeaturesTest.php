@@ -375,4 +375,38 @@ class FeaturesTest extends TestCase
         $this->assertSame("KDTC/$year/PDJ/015", $asha->fresh()->certificate->number);
         $this->assertSame(16, app(\App\Services\Certificates::class)->last($year));
     }
+
+    public function test_visitors_see_classes_but_nothing_that_opens(): void
+    {
+        $admin = $this->person('admin');
+        $class = \App\Models\StudyClass::create(['name' => 'Darasa la Januari', 'teacher_id' => $admin->id, 'starts_on' => now()->toDateString()]);
+        [$one, $two] = $class->weeks()->limit(2)->get();
+        $this->actingAs($admin)->postJson('/api/library', ['title' => 'Somo la video', 'kind' => 'video', 'url' => 'https://youtu.be/dQw4w9WgXcQ', 'class_week_id' => $one->id])->assertOk();
+        $this->postJson('/api/library', ['title' => 'Bado', 'kind' => 'link', 'url' => 'https://hidden.test/two', 'class_week_id' => $two->id])->assertOk();
+        $this->postJson('/api/library', ['title' => 'Hati ya maktaba', 'kind' => 'document', 'url' => 'https://hidden.test/doc'])->assertOk();
+        $one->update(['notes' => 'Zoom siri 123', 'activated_at' => now()]);
+        ob_start();
+        imagejpeg(imagecreatetruecolor(40, 30));
+        $jpeg = ob_get_clean();
+        $this->putJson("/api/classes/{$class->id}/weeks/2/picture", ['picture' => 'data:image/jpeg;base64,PHN2Zz4='])->assertJsonValidationErrors('picture');
+        $this->putJson("/api/classes/{$class->id}/weeks/2/picture", ['picture' => 'data:image/jpeg;base64,'.base64_encode($jpeg)])->assertOk();
+        auth()->logout();
+
+        $seen = $this->getJson('/api/public/classes')->assertOk()->assertJsonCount(10, 'classes.0.weeks')->assertJsonPath('classes.0.weeks.0.materials.0.title', 'Somo la video')->assertJsonPath('classes.0.weeks.0.has_notes', true)->assertJsonMissingPath('classes.0.weeks.1.materials')->assertJsonCount(1, 'library');
+        foreach (['dQw4w9WgXcQ', 'hidden.test', 'Zoom siri', 'Bado'] as $secret) {
+            $this->assertStringNotContainsString($secret, $seen->getContent());
+        }
+        $this->get($seen->json('classes.0.weeks.1.picture'))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        \Illuminate\Support\Facades\Http::fake(['i.ytimg.com/*' => \Illuminate\Support\Facades\Http::response($jpeg)]);
+        $this->get($seen->json('classes.0.weeks.0.materials.0.picture'))->assertOk();
+        $this->get('/picha/kifaa/'.\App\Models\Resource::where('title', 'Bado')->value('id'))->assertNotFound();
+        $this->postJson("/api/classes/{$class->id}/enrol", ['in' => true])->assertUnauthorized();
+
+        // registering from the class: in it once approved
+        $this->postJson('/api/register', ['name' => 'Mgeni', 'phone' => '0755123123', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true, 'wants_class_id' => $class->id])->assertOk();
+        $new = User::where('name', 'Mgeni')->first();
+        $this->assertSame(0, $class->students()->count());
+        $this->actingAs($admin)->postJson("/api/members/{$new->id}/approve")->assertOk();
+        $this->assertTrue($class->students()->whereKey($new->id)->exists());
+    }
 }

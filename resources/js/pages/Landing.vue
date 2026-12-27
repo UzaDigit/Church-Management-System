@@ -5,6 +5,7 @@ import { clock, date, dayName, money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import TentScene from '../components/TentScene.vue';
 import InstallApp from '../components/InstallApp.vue';
+import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
 const percent = computed(() => Math.min(100, (page.value.campaign.raised / page.value.campaign.goal) * 100));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -13,7 +14,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 <template>
     <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-3 py-2">
         <img src="/logo.png" alt="KDTC" width="48" height="48"><b class="fs-4 flex-grow-1">KDTC</b>
-        <nav class="d-none d-lg-flex gap-4 fw-bold"><a href="#programmes">{{ t('Programmes', 'Programu') }}</a><a href="#testimonies">{{ t('Testimonies', 'Shuhuda') }}</a><a v-if="page.campaign" href="#campaign">{{ tr(page.campaign) }}</a></nav>
+        <nav class="d-none d-lg-flex gap-4 fw-bold"><a href="#classes">{{ t('Classes', 'Madarasa') }}</a><a href="#programmes">{{ t('Programmes', 'Programu') }}</a><a href="#testimonies">{{ t('Testimonies', 'Shuhuda') }}</a><a v-if="page.campaign" href="#campaign">{{ tr(page.campaign) }}</a></nav>
         <LangSwitch /><RouterLink class="btn btn-sm btn-gold" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
     </div></header>
 
@@ -25,6 +26,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
             <InstallApp v-slot="{ install }"><button class="btn btn-outline-light" @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
         </div>
     </div></div><TentScene class="hero-art" /></section>
+
+    <PublicClasses />
 
     <section id="programmes" class="band"><div class="container-xl"><div class="row g-4">
         <div class="col-lg-5"><h2>{{ t('Every week', 'Kila wiki') }}</h2>
