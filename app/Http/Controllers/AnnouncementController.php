@@ -10,7 +10,7 @@ class AnnouncementController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['title' => 'required|string|max:120', 'body' => 'required|string|max:3000', 'department_id' => 'nullable|integer|exists:departments,id']);
-        abort_unless($request->user()->actsForDepartment(isset($data['department_id']) ? (int) $data['department_id'] : null), 403);
+        abort_unless(isset($data['department_id']) ? $request->user()->actsForDepartment((int) $data['department_id']) : $request->user()->may('announce'), 403);
         Announcement::create($data + ['user_id' => $request->user()->id]);
 
         return $this->done(__('Posted'));

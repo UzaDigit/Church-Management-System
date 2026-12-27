@@ -16,7 +16,7 @@ class ExportController extends Controller
         AuditEntry::record('Downloaded member list');
 
         return $this->csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Joined'],
-            User::with('department')->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->role, $u->weeks_completed, $u->status, $u->joined_on]));
+            User::with('department')->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->leadership()?->name_sw ?? 'Mwanachama', $u->weeks_completed, $u->status, $u->joined_on]));
     }
 
     public function contributions()

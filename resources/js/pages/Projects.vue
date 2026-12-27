@@ -13,10 +13,10 @@ const posted = (p) => store.state.expenses.filter((e) => e.project_id === p.id);
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Projects', 'Miradi') }}</h1><button v-if="can.admin" class="btn btn-primary" @click="edit()">{{ t('Open a project', 'Fungua mradi') }}</button></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Projects', 'Miradi') }}</h1><button v-if="can.projects" class="btn btn-primary" @click="edit()">{{ t('Open a project', 'Fungua mradi') }}</button></div>
         <p class="text-secondary mb-0">{{ t('Every expense is posted to an open project. Running costs go to Operations.', 'Kila matumizi yanawekwa kwenye mradi uliofunguliwa. Gharama za kawaida zinaingia kwenye Uendeshaji.') }}</p>
         <div class="row g-4"><div v-for="p in store.state.projects" :key="p.id" class="col-xl-6"><div class="card h-100"><div class="card-body">
-            <div class="d-flex justify-content-between gap-2"><div><h2 class="card-title mb-1">{{ tr(p) }}</h2><span class="badge b-plain">{{ NATURES[p.nature]() }}</span> <span v-if="!p.is_open" class="badge b-no">{{ t('Closed', 'Umefungwa') }}</span></div><button v-if="can.admin" class="btn btn-sm btn-outline-primary" @click="edit(p)">{{ t('Edit', 'Hariri') }}</button></div>
+            <div class="d-flex justify-content-between gap-2"><div><h2 class="card-title mb-1">{{ tr(p) }}</h2><span class="badge b-plain">{{ NATURES[p.nature]() }}</span> <span v-if="!p.is_open" class="badge b-no">{{ t('Closed', 'Umefungwa') }}</span></div><button v-if="can.projects" class="btn btn-sm btn-outline-primary" @click="edit(p)">{{ t('Edit', 'Hariri') }}</button></div>
             <div class="small text-secondary mt-2">{{ t('Uses', 'Unatumia') }} {{ tr(fund(p.fund_id)) }}<template v-if="p.starts_on || p.ends_on"> · {{ date(p.starts_on) }} – {{ date(p.ends_on) }}</template></div>
             <div class="d-flex flex-wrap justify-content-between mt-3"><span>{{ t('Spent', 'Imetumika') }} <b class="num">{{ money(p.spent) }}</b></span><span v-if="p.budget" class="text-secondary num">{{ t('budget', 'bajeti') }} {{ money(p.budget) }}</span></div>
             <div v-if="p.budget" class="progress mt-1"><div class="progress-bar" :style="{ width: Math.min(100, (p.spent / p.budget) * 100) + '%', background: OUT }"></div></div>

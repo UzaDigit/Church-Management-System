@@ -93,5 +93,10 @@
     "Give once to open your full result.": "Toa sadaka mara moja kufungua matokeo yako yote.",
     "Choose the member this gift is from.": "Chagua mwanachama aliyetoa sadaka hii.",
     "This gift was already given. It is needed only once.": "Sadaka hii imeshatolewa. Inahitajika mara moja tu.",
-    "The gift is TZS :amount.": "Sadaka ni TZS :amount."
+    "The gift is TZS :amount.": "Sadaka ni TZS :amount.",
+    "Set permissions of": "Ameweka ruhusa za",
+    "Removed leadership category": "Ameondoa nafasi ya uongozi",
+    "Someone still holds this position. Give them another one first.": "Bado kuna mtu kwenye nafasi hii. Mpe nafasi nyingine kwanza.",
+    "Appointed": "Ameteua",
+    "Ended leadership of": "Ameondoa uongozi wa"
 }

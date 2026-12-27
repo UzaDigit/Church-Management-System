@@ -11,6 +11,7 @@ use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\GrowthController;
+use App\Http\Controllers\LeadershipController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\OrganisationReportController;
@@ -115,7 +116,6 @@ Route::prefix('api')->group(function () {
 
         Route::middleware('can:see-finance')->group(function () {
             Route::get('contributions', [ContributionController::class, 'index']);
-            Route::get('kdtc-report', [OrganisationReportController::class, 'show']);
             Route::get('statement', [ReportController::class, 'statement']);
             Route::get('report', [ReportController::class, 'show']);
             Route::put('budgets', [ReportController::class, 'saveBudget']);
@@ -129,25 +129,40 @@ Route::prefix('api')->group(function () {
             Route::post('expenses/{expense}/pay', [ExpenseController::class, 'pay']);
         });
 
-        Route::middleware('can:admin')->group(function () {
+        Route::middleware('can:members')->group(function () {
             Route::post('members', [MemberController::class, 'store']);
             Route::put('members/{member}', [MemberController::class, 'update']);
             Route::post('members/{member}/approve', [MemberController::class, 'approve']);
             Route::post('members/{member}/decline', [MemberController::class, 'decline']);
             Route::post('members/{member}/reset-password', [MemberController::class, 'resetPassword']);
+        });
+
+        Route::middleware('can:testimonies')->group(function () {
             Route::post('testimonies/{testimony}/approve', [TestimonyController::class, 'approve']);
             Route::post('testimonies/{testimony}/reject', [TestimonyController::class, 'reject']);
             Route::post('testimonies/{testimony}/photo', [TestimonyController::class, 'approvePhoto']);
             Route::post('testimonies/{testimony}/publish', [TestimonyController::class, 'publish']);
+        });
+
+        Route::middleware('can:projects')->group(function () {
+            Route::post('projects', [SetupController::class, 'saveProject']);
+            Route::put('projects/{project}', [SetupController::class, 'saveProject']);
+        });
+        Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
+        Route::put('kdtc-report', [OrganisationReportController::class, 'save'])->middleware('can:report');
+
+        Route::middleware('can:admin')->group(function () {
+            Route::get('leadership', [LeadershipController::class, 'index']);
+            Route::post('leadership', [LeadershipController::class, 'save']);
+            Route::put('leadership/{leadership}', [LeadershipController::class, 'save']);
+            Route::delete('leadership/{leadership}', [LeadershipController::class, 'destroy']);
+            Route::put('members/{member}/leadership', [LeadershipController::class, 'appoint']);
             Route::post('departments', [SetupController::class, 'saveDepartment']);
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('funds', [SetupController::class, 'saveFund']);
             Route::put('funds/{fund}', [SetupController::class, 'saveFund']);
-            Route::put('kdtc-report', [OrganisationReportController::class, 'save']);
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
-            Route::post('projects', [SetupController::class, 'saveProject']);
-            Route::put('projects/{project}', [SetupController::class, 'saveProject']);
             Route::put('settings/calling', [SetupController::class, 'callingGift']);
             Route::post('calling/open/{member}', [CallingController::class, 'open']);
             Route::post('centres', [SetupController::class, 'saveCentre']);
@@ -161,9 +176,9 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('calling-sample.docx', [CallingController::class, 'word']);
     Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
-    Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:admin');
+    Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:members');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
-    Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-finance');
+    Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
     Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
     Route::get('report.csv', [ReportController::class, 'csv'])->middleware('can:see-finance');

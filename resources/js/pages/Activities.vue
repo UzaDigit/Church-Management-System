@@ -13,7 +13,7 @@ const rows = computed(() => store.state.activities.filter((a) => !special.value 
 const months = computed(() => { const list = rows.value.filter((a) => a.upcoming !== past.value); if (past.value) list.reverse(); return Object.entries(list.reduce((o, a) => { (o[a.starts_on.slice(0, 7)] ??= []).push(a); return o; }, {})); });
 const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
 const form = useForm(blank());
-const depts = computed(() => (can.value.admin || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
+const depts = computed(() => (can.value.activitiesAll || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const add = (day) => { editing.value = null; form.reset(blank(day)); open.value = true; };
 const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, department_id: a.department_id, is_public: a.is_public }); open.value = true; };
 const send = async () => {

@@ -40,7 +40,7 @@ class PhotoController extends Controller
     /** For the member and the leadership. */
     public function member(Request $request, User $member)
     {
-        abort_unless($member->id === $request->user()->id || $request->user()->isStaff(), 404);
+        abort_unless($member->id === $request->user()->id || $request->user()->role !== 'member', 404);
 
         return $this->send($member);
     }
@@ -49,7 +49,7 @@ class PhotoController extends Controller
     public function testimony(Request $request, Testimony $testimony)
     {
         $viewer = $request->user();
-        $insider = $viewer && $viewer->isActive() && ($viewer->isAdmin() || $viewer->id === $testimony->user_id);
+        $insider = $viewer && $viewer->isActive() && ($viewer->may('testimonies') || $viewer->id === $testimony->user_id);
         $approved = $testimony->status === 'approved' && $testimony->photoApproved()
             && ($viewer?->isActive() || ($testimony->on_public_page && $testimony->public_consent));
         abort_unless($approved || ($insider && $testimony->wantsPhoto()), 404);

@@ -25,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('finance', fn ($user) => $user->handlesFinance());
         Gate::define('see-finance', fn ($user) => $user->seesFinance());
         Gate::define('staff', fn ($user) => $user->isStaff());
+        Gate::define('see-report', fn ($user) => $user->seesReport());
+        foreach (['members', 'testimonies', 'projects', 'report'] as $permission) {
+            Gate::define($permission, fn ($user) => $user->may($permission));
+        }
 
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinutes(15, 10)->by('phone:'.Phone::normalize($request->string('phone'))),

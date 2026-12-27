@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AuditEntry;
+use App\Models\Leadership;
+use App\Models\Notice;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Leadership categories, their permissions, and who holds them. Administrators only (see routes/web.php). */
+class LeadershipController extends Controller
+{
+    public function index()
+    {
+        $holders = User::where('role', '!=', 'member')->where('status', '!=', 'pending')->orderBy('name')->get();
+
+        return [
+            'groups' => config('permissions.groups'), 'admin_only' => config('permissions.admin_only'),
+            'categories' => Leadership::list()->map(fn (Leadership $l) => $l->only(['id', 'key', 'name_sw', 'name_en', 'permissions'])
+                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status']))->values()])->values(),
+        ];
+    }
+
+    public function save(Request $request, ?Leadership $leadership = null)
+    {
+        abort_if($leadership?->key === 'admin', 403);
+        $data = $request->validate(['name_sw' => 'required|string|max:80', 'name_en' => 'nullable|string|max:80', 'permissions' => 'present|array', 'permissions.*' => ['string', 'distinct', Rule::in(Leadership::keys())]]);
+        $data['name_en'] = $data['name_en'] ?? $data['name_sw'];
+        $data['permissions'] = array_values(array_intersect(Leadership::keys(), $data['permissions']));
+        $leadership?->exists ? $leadership->update($data) : Leadership::create($data);
+        AuditEntry::record('Set permissions of', $data['name_sw']);
+
+        return $this->done(__('Saved'));
+    }
+
+    public function destroy(Leadership $leadership)
+    {
+        abort_if($leadership->key !== null, 403);
+        abort_if(User::where('leadership_id', $leadership->id)->exists(), 409, __('Someone still holds this position. Give them another one first.'));
+        AuditEntry::record('Removed leadership category', $leadership->name_sw);
+        $leadership->delete();
+
+        return $this->done(__('Removed'));
+    }
+
+    /** Gives a member a leadership position, changes it, or takes it away (leadership_id empty). */
+    public function appoint(Request $request, User $member)
+    {
+        $data = $request->validate(['leadership_id' => 'nullable|exists:leaderships,id', 'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader']);
+        abort_if($member->status === 'pending', 409, __('Approve this member first.'));
+        $new = isset($data['leadership_id']) ? Leadership::find($data['leadership_id']) : null;
+        if ($member->is($request->user()) && $new?->key !== 'admin') {
+            $this->refuse('leadership_id', __('You cannot remove your own administrator access.'));
+        }
+        $before = $member->leadership()?->id;
+        $member->placeIn($new)->fill(collect($data)->only(['department_id', 'position'])->all())->save();
+        if ($before !== $new?->id) {
+            AuditEntry::record($new ? 'Appointed' : 'Ended leadership of', $member->name.($new ? ': '.$new->name_sw : ''));
+            if ($new) {
+                Notice::send($member->id, 'You have been appointed: '.$new->name_en, 'Umeteuliwa kuwa: '.$new->name_sw, 'home');
+            }
+        }
+
+        return $this->done(__('Saved'));
+    }
+}

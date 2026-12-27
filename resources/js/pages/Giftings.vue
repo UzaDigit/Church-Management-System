@@ -20,7 +20,7 @@ const clear = () => { gift.value = heart.value = ability.value = q.value = ''; d
 const show = (on) => { clear(); example.value = on; };
 const openFree = async () => { if (await act('POST', `calling/open/${who.value.id}`)) { who.value = null; real.reload(); } };
 const view = (m) => { who.value = m; place.value = m.department_id; };
-const move = async () => { const u = store.state.members.find((x) => x.id === who.value.id); const body = Object.fromEntries(['centre_id', 'position', 'role', 'weeks_completed', 'status'].map((k) => [k, u[k]])); if (await act('PUT', `members/${u.id}`, { ...body, position: 'member', department_id: place.value })) { who.value = null; real.reload(); } };
+const move = async () => { const u = store.state.members.find((x) => x.id === who.value.id); const body = Object.fromEntries(['centre_id', 'position', 'weeks_completed', 'status'].map((k) => [k, u[k]])); if (await act('PUT', `members/${u.id}`, { ...body, position: 'member', department_id: place.value })) { who.value = null; real.reload(); } };
 </script>
 
 <template>

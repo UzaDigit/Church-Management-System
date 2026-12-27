@@ -8,7 +8,7 @@
 | KDTC departments, funds, timetable, 2027 programmes | `database/seeders/CoreSeeder.php` |
 | Sample people (demo only) | `database/seeders/DemoSeeder.php` |
 | Routes and who may use them | `routes/web.php` |
-| Permission rules | `app/Models/User.php` |
+| Permission rules | `app/Models/User.php`, list in `config/permissions.php` |
 | What each person may see | `app/Services/StateBuilder.php` |
 | Analytics totals | `app/Services/ReportBuilder.php` |
 | Monthly, quarterly, half-year and yearly financial report | `app/Services/FinancialStatement.php` |
@@ -30,23 +30,17 @@
 
 Hiding a button in Vue is never the protection: the server checks each request.
 
-## Roles
+## Leadership categories and permissions
 
-| | Member | Leader | Treasurer | Administrator |
-| --- | --- | --- | --- | --- |
-| Own profile, contributions, testimonies, prayer | yes | yes | yes | yes |
-| Department team, announcements, expense requests | | own department | own department | all |
-| Activities and attendance | | own department; all for Program Coordination | | all |
-| See all money and reports | | | yes | yes |
-| Confirm, record and void contributions; pay expenses | | | yes | only while there is no treasurer |
-| Approve expenses | | | only an administrator's request | yes; their own only while nobody else can |
-| Projects | see | see | see | open, edit, close |
-| Classes | own | Program Coordination leader; a class's teacher marks weeks | | all |
-| Member care | given to them | Welfare leader and assistants | | all |
-| Property | | see; Building Management leader and assistants edit | see | all |
-| Tasks | own | own department | own department | all |
-| Budget | | see own department | set | set |
-| Members, testimonies, departments, funds, setup | | | | yes |
+An administrator creates categories, ticks their permissions and appoints people at *Leadership and permissions* (`leaderships` table, `LeadershipController`). The permissions are listed in `config/permissions.php`; check one with `$user->may('key')`, and find who has it with `User::allowed('key')`.
+
+Three categories are built in and follow `users.role`: administrator (everything, cannot be edited), treasurer and department leader (editable). KDTC's own categories are stored in `users.leadership_id`, with role `leader`.
+
+- Only administrators appoint leaders, change permissions and setup, see one person's growth self-check, and complete the KDTC report.
+- The `members` permission covers ordinary members only. It never reaches a leader's account, because resetting an administrator's password would be a way to take over.
+- Whoever has `finance_handle` confirms contributions and pays. Administrators do it only while nobody has it.
+- Nobody approves their own expense, except an administrator while nobody else can.
+- Leaders and assistants of the Welfare, Building Management, Prayer and Program Coordination departments also manage that department's work (`User::guides`).
 
 ## Rules the tests protect
 

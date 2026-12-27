@@ -32,24 +32,56 @@ class User extends Authenticatable
 
     public function isAdmin(): bool { return $this->isActive() && $this->role === 'admin'; }
 
-    /** The treasurer handles money. Until one is appointed, an administrator does. */
-    public function handlesFinance(): bool
+    /** The leadership category: KDTC's own, or the built-in one that goes with the role. Null for a member. */
+    public function leadership(): ?Leadership
     {
-        if (! $this->isActive()) {
-            return false;
-        }
-
-        return $this->role === 'treasurer'
-            || ($this->role === 'admin' && ! static::active()->where('role', 'treasurer')->exists());
+        return $this->leadership_id ? Leadership::list()->firstWhere('id', $this->leadership_id) : Leadership::list()->firstWhere('key', $this->role);
     }
 
-    public function seesFinance(): bool { return $this->isAdmin() || ($this->isActive() && $this->role === 'treasurer'); }
+    /** Sets the category and the matching role. The caller saves. */
+    public function placeIn(?Leadership $category): self
+    {
+        $this->role = $category ? ($category->key ?? 'leader') : 'member';
+        $this->leadership_id = $category && $category->key === null ? $category->id : null;
 
-    public function isStaff(): bool { return $this->isActive() && in_array($this->role, ['admin', 'treasurer', 'leader'], true); }
+        return $this;
+    }
+
+    /** A permission from config/permissions.php. Administrators have them all. */
+    public function may(string $permission): bool
+    {
+        return $this->isAdmin() || ($this->isActive() && in_array($permission, $this->leadership()?->allows() ?? [], true));
+    }
+
+    /** Active members whose category has the permission. Administrators are not included. */
+    public static function allowed(string $permission)
+    {
+        [$own, $builtIn] = Leadership::list()->filter(fn ($l) => in_array($permission, $l->allows(), true))->partition(fn ($l) => $l->key === null);
+
+        return static::active()->where('role', '!=', 'admin')->where(fn ($q) => $q->whereIn('leadership_id', $own->pluck('id'))->orWhere(fn ($q) => $q->whereNull('leadership_id')->whereIn('role', $builtIn->pluck('key'))));
+    }
+
+    /** Whoever was given the money work does it. Until someone is, an administrator does. */
+    public function handlesFinance(): bool
+    {
+        return $this->isAdmin() ? ! static::allowed('finance_handle')->exists() : $this->may('finance_handle');
+    }
+
+    public function seesFinance(): bool { return $this->may('finance_see'); }
+
+    public function approvesExpenses(): bool { return $this->may('expenses_approve'); }
+
+    /** Works with departments, projects or money, so sees those pages. */
+    public function isStaff(): bool { return $this->may('department') || $this->may('finance_see') || $this->may('expenses_approve') || $this->may('projects'); }
+
+    public function seesReport(): bool { return $this->may('finance_see') || $this->may('report'); }
+
+    /** Someone who manages members may not touch a leader's account; otherwise they could take over an administrator's. */
+    public function managesAccountOf(User $member): bool { return $this->isAdmin() || ($this->may('members') && $member->role === 'member'); }
 
     public function seesTeamPrayers(): bool
     {
-        return $this->isAdmin() || $this->guides('prayer');
+        return $this->may('prayer') || $this->guides('prayer');
     }
 
     /** Leader or assistant of the department of this kind. */
@@ -58,16 +90,16 @@ class User extends Authenticatable
         return $this->isActive() && $this->department?->kind === $kind && in_array($this->position, ['leader', 'assistant'], true);
     }
 
-    public function managesClasses(): bool { return $this->isAdmin() || ($this->role === 'leader' && $this->guides('programmes')); }
+    public function managesClasses(): bool { return $this->may('classes') || ($this->may('department') && $this->guides('programmes')); }
 
-    public function managesCare(): bool { return $this->isAdmin() || $this->guides('welfare'); }
+    public function managesCare(): bool { return $this->may('care') || $this->guides('welfare'); }
 
-    public function managesAssets(): bool { return $this->isAdmin() || $this->guides('building'); }
+    public function managesAssets(): bool { return $this->may('assets') || $this->guides('building'); }
 
-    public function managesLibrary(): bool { return $this->isAdmin() || ($this->isActive() && $this->role === 'leader'); }
+    public function managesLibrary(): bool { return $this->may('library'); }
 
-    /** Calling results: administrators see everyone, a leader their own department. */
-    public function seesGiftings(): bool { return $this->isAdmin() || ($this->isActive() && $this->role === 'leader' && $this->department_id !== null); }
+    /** Calling results of everyone, or of their own department. */
+    public function seesGiftings(): bool { return $this->may('giftings_all') || ($this->may('giftings') && $this->department_id !== null); }
 
     /** Sets the week count and remembers the day the ten weeks were finished. */
     public function setWeeks(int $weeks): void
@@ -77,10 +109,10 @@ class User extends Authenticatable
         $this->save();
     }
 
-    /** Administrators and the programmes leader manage every activity; other leaders manage their department's. */
+    /** Every activity, or their own department's. Whoever leads the programmes department manages them all. */
     public function managesActivitiesOf(?int $departmentId): bool
     {
-        return $this->isAdmin() || ($this->isActive() && $this->role === 'leader' && $this->department_id
+        return $this->may('activities_all') || ($this->may('activities') && $this->department_id
             && ($this->department?->kind === 'programmes' || $this->department_id === $departmentId));
     }
 
@@ -90,24 +122,31 @@ class User extends Authenticatable
     }
 
     /**
-     * An administrator approves. An administrator's own request goes to another administrator or the treasurer.
-     * Only when nobody else can do it, for example while one person runs the system, may they approve their own,
-     * and the action is then recorded as such.
+     * An administrator, or a category allowed to, approves. Nobody approves their own request, with one exception: an administrator
+     * while nobody else can do it, for example while one person runs the system. The action is then recorded as such.
+     * Whoever handles the money may approve an administrator's request, so that it never waits for the person who asked.
      */
     public function mayApprove(Expense $expense): bool
     {
-        if ($expense->status !== 'requested' || ! $this->seesFinance()) {
+        if ($expense->status !== 'requested') {
             return false;
         }
         if ($expense->user_id === $this->id) {
             return $this->isAdmin() && ! static::otherApprovers($this->id)->exists();
         }
 
-        return $this->isAdmin() || $expense->user?->role === 'admin';
+        return $this->approvesExpenses() || ($this->may('finance_handle') && $expense->user?->role === 'admin');
     }
 
+    /** Who else can approve an administrator's own request. */
     public static function otherApprovers(?int $exceptId)
     {
-        return static::active()->whereIn('role', ['admin', 'treasurer'])->whereKeyNot($exceptId ?? 0);
+        return static::active()->whereKeyNot($exceptId ?? 0)->where(fn ($q) => $q->where('role', 'admin')->orWhereIn('id', static::allowed('finance_handle')->select('id'))->orWhereIn('id', static::allowed('expenses_approve')->select('id')));
+    }
+
+    /** Who can approve a department's request. */
+    public static function approvers()
+    {
+        return static::active()->where(fn ($q) => $q->where('role', 'admin')->orWhereIn('id', static::allowed('expenses_approve')->select('id')));
     }
 }

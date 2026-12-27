@@ -2,8 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { act, can, me, store } from '../store';
-import { ROLES } from '../labels';
-import { t } from '../i18n';
+import { t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import InstallApp from '../components/InstallApp.vue';
 import PasswordForm from '../components/PasswordForm.vue';
@@ -14,20 +13,21 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
     { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Events calendar', 'Kalenda ya matukio'), short: t('Calendar', 'Kalenda') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
-    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'calling', label: t('My calling', 'Wito wangu') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
+    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.testimonies ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'calling', label: t('My calling', 'Wito wangu') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
     (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
-    can.value.admin && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
+    can.value.members && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
+    can.value.admin && { to: 'leadership', label: t('Leadership and permissions', 'Uongozi na ruhusa') },
     can.value.admin && { to: 'growth-analysis', label: t('Growth analysis', 'Uchambuzi wa ukuaji') },
     can.value.giftings && { to: 'giftings', label: t('Members’ giftings', 'Vipawa vya wanachama') },
-    can.value.staff && { to: 'departments', label: can.value.admin ? t('Departments', 'Idara') : t('My department', 'Idara yangu'), short: t('Department', 'Idara') },
+    (can.value.admin || can.value.department) && { to: 'departments', label: can.value.admin ? t('Departments', 'Idara') : t('My department', 'Idara yangu'), short: t('Department', 'Idara') },
     can.value.seeFinance && { to: 'finance', label: t('All contributions', 'Michango yote'), short: t('Finance', 'Fedha'), n: store.state.pending_contributions?.length },
     can.value.staff && { to: 'expenses', label: t('Expenses', 'Matumizi'), n: count(store.state.expenses, (e) => e.can_approve || e.can_pay) },
     can.value.staff && { to: 'projects', label: t('Projects', 'Miradi') },
     can.value.staff && { to: 'budget', label: t('Budget', 'Bajeti') },
     (can.value.staff || can.value.assets) && { to: 'assets', label: t('Property', 'Mali za KDTC') },
-    can.value.seeFinance && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
+    can.value.seeReport && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
     can.value.seeFinance && { to: 'reports', label: t('Analytics', 'Takwimu') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
@@ -45,7 +45,7 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
                 <RouterLink v-for="i in mine" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink>
                 <template v-if="lead.length"><small>{{ t('Leadership', 'Uongozi') }}</small><RouterLink v-for="i in lead" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></template>
             </template>
-            <div class="d-flex align-items-center gap-2 px-2 pt-3"><Avatar :src="me.photo" :name="me.name" :size="42" /><small class="p-0">{{ me.name }}<br>{{ ROLES[me.role]() }}</small></div>
+            <div class="d-flex align-items-center gap-2 px-2 pt-3"><Avatar :src="me.photo" :name="me.name" :size="42" /><small class="p-0">{{ me.name }}<br>{{ tr(me, 'title') || t('Member', 'Mwanachama') }}</small></div>
             <InstallApp v-slot="{ install }"><button @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
             <RouterLink to="/" active-class="" exact-active-class="">{{ t('Public page', 'Ukurasa wa umma') }}</RouterLink>
             <button @click="act('POST', 'logout')">{{ t('Log out', 'Toka') }}</button>

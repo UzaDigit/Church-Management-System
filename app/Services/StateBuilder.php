@@ -40,8 +40,10 @@ class StateBuilder
         $user = $user->fresh('department');
         $state['me'] = $this->profile($user) + ['can' => [
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
-            'staff' => $user->isStaff(), 'activities' => $user->isAdmin() || ($user->role === 'leader' && $user->isActive()),
+            'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
+            'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
+            'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
         ], 'must_change_password' => $user->must_change_password];
 
         if (! $user->isActive() || $user->must_change_password) {
@@ -68,8 +70,10 @@ class StateBuilder
             ],
         ];
 
-        if ($user->isStaff()) {
+        if ($user->role !== 'member') {
             $state['people'] = User::active()->orderBy('name')->get(['id', 'name']);
+        }
+        if ($user->isStaff()) {
             $state['team'] = $user->isAdmin() ? [] : User::active()->where('department_id', $user->department_id ?? 0)->orderBy('name')->get(['id', 'name', 'phone', 'position']);
             $state['expenses'] = $this->expenses($user);
             $state['projects'] = $this->projects();
@@ -81,8 +85,10 @@ class StateBuilder
         if ($user->handlesFinance()) {
             $state['calling_amount'] = app(CallingGift::class)->amount();
         }
+        if ($user->may('members')) {
+            $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u) + ['can_manage' => $user->managesAccountOf($u)]);
+        }
         if ($user->isAdmin()) {
-            $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u));
             $state['calling_gift'] = app(CallingGift::class)->setting();
             $state['weekly'] = WeeklySession::orderBy('weekday')->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en']);
             $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
@@ -111,6 +117,7 @@ class StateBuilder
     private function profile(User $u): array
     {
         return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on', 'centre_id', 'completed_on'])
+            + ['leadership_id' => $u->leadership()?->id, 'title_sw' => $u->leadership()?->name_sw, 'title_en' => $u->leadership()?->name_en]
             + ['photo' => $u->photo_version ? "/photos/members/{$u->id}?v={$u->photo_version}" : null];
     }
 
@@ -163,16 +170,16 @@ class StateBuilder
     private function testimonies(User $user)
     {
         return Testimony::with(['user', 'amens:id'])->latest('id')
-            ->when(! $user->isAdmin(), fn ($q) => $q->where(fn ($q) => $q->where('status', 'approved')->orWhere('user_id', $user->id)))
+            ->when(! $user->may('testimonies'), fn ($q) => $q->where(fn ($q) => $q->where('status', 'approved')->orWhere('user_id', $user->id)))
             ->limit(200)->get()->map(function (Testimony $t) use ($user) {
                 $mine = $t->user_id === $user->id;
                 $row = $t->only(['id', 'category', 'title', 'body', 'status', 'on_public_page']) + [
                     'mine' => $mine, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(),
-                    'photo' => $t->photoApproved() || ($t->wantsPhoto() && ($mine || $user->isAdmin())) ? $t->photoUrl() : null,
+                    'photo' => $t->photoApproved() || ($t->wantsPhoto() && ($mine || $user->may('testimonies'))) ? $t->photoUrl() : null,
                     'amens' => $t->amens->count(), 'amened' => $t->amens->contains('id', $user->id),
                 ];
 
-                return $mine || $user->isAdmin() ? $row + $t->only(['name_display', 'public_consent', 'show_photo']) + ['photo_waiting' => $t->wantsPhoto() && ! $t->photoApproved()] : $row;
+                return $mine || $user->may('testimonies') ? $row + $t->only(['name_display', 'public_consent', 'show_photo']) + ['photo_waiting' => $t->wantsPhoto() && ! $t->photoApproved()] : $row;
             });
     }
 
@@ -197,15 +204,15 @@ class StateBuilder
 
     private function expenses(User $user)
     {
-        $approvers = User::active()->whereIn('role', ['admin', 'treasurer'])->orderBy('name')->get(['id', 'name', 'role']);
-        $admins = $approvers->where('role', 'admin')->pluck('name')->values();
-        $others = $approvers->where('id', '!=', $user->id)->pluck('name')->values();
+        $usual = User::approvers()->orderBy('name')->get(['id', 'name']);
+        $forAdmins = User::otherApprovers(null)->orderBy('name')->get(['id', 'name']);
+        $names = fn ($list, $e) => $list->where('id', '!=', $e->user_id)->pluck('name')->values();
 
-        return Expense::with('user')->when(! $user->seesFinance(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
+        return Expense::with('user')->when(! $user->seesFinance() && ! $user->approvesExpenses(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
             ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason']) + [
                 'by' => $e->user?->name, 'mine' => $e->user_id === $user->id, 'can_approve' => $user->mayApprove($e),
                 // Who the request is waiting for, so nobody has to guess.
-                'waits_for' => $e->status === 'requested' ? ($e->user?->role === 'admin' ? $others : $admins) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
+                'waits_for' => $e->status === 'requested' ? $names($e->user?->role === 'admin' ? $forAdmins : $usual, $e) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
             ]);
     }
 

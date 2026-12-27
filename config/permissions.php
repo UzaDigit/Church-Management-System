@@ -1,0 +1,38 @@
+<?php
+
+/**
+ * What a leadership category may be allowed to do. The administrator ticks these on the Leadership page.
+ * The rules that use the keys are in app/Models/User.php. A few things always stay with administrators: see 'admin_only'.
+ * money = shown with a warning, because it touches KDTC's money.
+ */
+return [
+    'groups' => [
+        'people' => ['sw' => 'Watu', 'en' => 'People', 'items' => [
+            'department' => ['sw' => 'Kuongoza idara yake: timu, matangazo ya idara, kazi, na kuomba fedha', 'en' => 'Lead their own department: team, department announcements, tasks and money requests'],
+            'members' => ['sw' => 'Kuidhinisha na kusimamia wanachama wa kawaida', 'en' => 'Approve and manage ordinary members'],
+            'care' => ['sw' => 'Ufuatiliaji wa wanachama wote', 'en' => 'Care and follow-up of all members'],
+            'prayer' => ['sw' => 'Kuona maombi ya "timu ya maombi tu"', 'en' => 'See requests meant for the prayer team only'],
+            'testimonies' => ['sw' => 'Kuidhinisha shuhuda na kuziweka kwa umma', 'en' => 'Approve testimonies and put them on the public page'],
+            'announce' => ['sw' => 'Kuweka matangazo kwa wanachama wote', 'en' => 'Post announcements to all members'],
+        ]],
+        'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry', 'items' => [
+            'activities' => ['sw' => 'Matukio na mahudhurio ya idara yake', 'en' => 'Events and attendance of their own department'],
+            'activities_all' => ['sw' => 'Matukio na mahudhurio yote kwenye kalenda', 'en' => 'All events and attendance on the calendar'],
+            'classes' => ['sw' => 'Madarasa yote ya uanafunzi', 'en' => 'All discipleship classes'],
+            'library' => ['sw' => 'Kuongeza vitu kwenye Maktaba', 'en' => 'Add to the Library'],
+            'giftings' => ['sw' => 'Kuona vipawa vya wanachama wa idara yake', 'en' => 'See the giftings of their own department'],
+            'giftings_all' => ['sw' => 'Kuona vipawa vya wanachama wote', 'en' => 'See the giftings of all members'],
+        ]],
+        'money' => ['sw' => 'Fedha na mali', 'en' => 'Money and property', 'items' => [
+            'finance_see' => ['sw' => 'Kuona fedha zote, ripoti za fedha na bajeti', 'en' => 'See all money, financial reports and the budget', 'money' => true],
+            'finance_handle' => ['sw' => 'Kuthibitisha michango na kulipa matumizi', 'en' => 'Confirm contributions and pay expenses', 'money' => true],
+            'expenses_approve' => ['sw' => 'Kuidhinisha maombi ya fedha', 'en' => 'Approve money requests', 'money' => true],
+            'projects' => ['sw' => 'Kufungua na kubadilisha miradi', 'en' => 'Open and change projects', 'money' => true],
+            'assets' => ['sw' => 'Kusimamia mali za KDTC', 'en' => 'Manage KDTC property'],
+            'report' => ['sw' => 'Kuandika Ripoti ya KDTC (inaonyesha fedha pia)', 'en' => 'Write the KDTC report (it also shows the finances)', 'money' => true],
+        ]],
+    ],
+    // Having the first gives the second as well.
+    'implies' => ['activities_all' => ['activities'], 'giftings_all' => ['giftings'], 'finance_handle' => ['finance_see']],
+    'admin_only' => ['sw' => 'Kuteua viongozi, ruhusa, mipangilio, uchambuzi wa ukuaji wa kiroho, na kukamilisha Ripoti ya KDTC hubaki kwa msimamizi mkuu.', 'en' => 'Appointing leaders, permissions, setup, spiritual growth analysis and completing the KDTC report stay with the administrator.'],
+];

@@ -195,6 +195,63 @@ class MembershipTest extends TestCase
         $this->putJson('/api/password', ['current_password' => $password, 'password' => 'brand-new-1'])->assertOk()->assertJsonPath('state.me.must_change_password', false);
     }
 
+    public function test_leadership_categories_and_their_permissions(): void
+    {
+        [$admin, $asha, $juma] = [$this->person('admin'), $this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Juma'])];
+        $this->actingAs($asha)->getJson('/api/leadership')->assertForbidden();
+        $this->actingAs($admin)->postJson('/api/leadership', ['name_sw' => 'Katibu', 'permissions' => ['members', 'fly']])->assertStatus(422);
+        $this->postJson('/api/leadership', ['name_sw' => 'Katibu', 'permissions' => ['members', 'testimonies', 'announce', 'activities_all', 'expenses_approve']])->assertOk();
+        $list = $this->getJson('/api/leadership')->assertJsonCount(4, 'categories')->json('categories');
+        $id = $list[3]['id'];
+        $this->putJson("/api/leadership/{$list[0]['id']}", ['name_sw' => 'X', 'permissions' => []])->assertForbidden();   // administrator
+        $this->deleteJson("/api/leadership/{$list[1]['id']}")->assertForbidden();                                          // built in
+
+        $form = ['leadership_id' => $id, 'department_id' => null, 'position' => 'member'];
+        $this->putJson("/api/members/{$admin->id}/leadership", $form)->assertJsonValidationErrors('leadership_id');
+        $this->putJson("/api/members/{$asha->id}/leadership", $form)->assertOk();
+        $this->deleteJson("/api/leadership/$id")->assertStatus(409);
+        $this->assertDatabaseHas('notices', ['user_id' => $asha->id, 'text_sw' => 'Umeteuliwa kuwa: Katibu']);
+
+        $asha = $asha->fresh();
+        $me = $this->actingAs($asha)->getJson('/api/state')->assertJsonPath('state.me.title_sw', 'Katibu')->assertJsonPath('state.me.can.members', true)->assertJsonPath('state.me.can.admin', false)
+            ->assertJsonPath('state.me.can.seeFinance', false)->assertJsonPath('state.me.can.activities', true)->assertJsonMissingPath('state.reports')->assertJsonMissingPath('state.audit');
+        $this->postJson('/api/announcements', ['title' => 'T', 'body' => 'B'])->assertOk();
+        $this->getJson('/api/statement?type=year&year=2026&number=1')->assertForbidden();
+        $this->getJson('/api/leadership')->assertForbidden();
+        $this->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => $list[0]['id']] + $form)->assertForbidden();
+
+        // manages ordinary members, but cannot raise anyone or reach a leader's account
+        $member = ['department_id' => 1, 'position' => 'member', 'weeks_completed' => 2, 'status' => 'active'];
+        $this->putJson("/api/members/{$juma->id}", $member + ['role' => 'admin', 'leadership_id' => $id])->assertOk();
+        $this->assertSame(['member', null, 1], [$juma->fresh()->role, $juma->fresh()->leadership_id, $juma->fresh()->department_id]);
+        $this->postJson("/api/members/{$admin->id}/reset-password")->assertForbidden();
+        $this->putJson("/api/members/{$asha->id}", $member)->assertForbidden();
+        $this->postJson('/api/members', ['name' => 'New', 'phone' => '0755000111', 'role' => 'admin'] + $member)->assertOk();
+        $this->assertSame('member', User::where('name', 'New')->value('role'));
+
+        // saving the member form as an administrator keeps the category
+        $this->actingAs($admin)->putJson("/api/members/{$asha->id}", $member)->assertOk();
+        $this->assertSame($id, $asha->fresh()->leadership_id);
+
+        // approves a department's request, never their own; administrators keep the money work until someone has it
+        $leader = $this->person('leader', ['department_id' => 1]);
+        $ask = ['description' => 'x', 'amount' => 1000, 'project_id' => \App\Models\Project::first()->id, 'department_id' => 1];
+        $this->actingAs($leader)->postJson('/api/expenses', $ask)->assertOk();
+        $this->actingAs($asha->fresh())->postJson('/api/expenses', $ask)->assertOk();
+        [$theirs, $own] = \App\Models\Expense::orderBy('id')->pluck('id')->all();
+        $this->postJson("/api/expenses/$own/approve")->assertForbidden();
+        $this->postJson("/api/expenses/$theirs/approve")->assertOk();
+        $this->assertTrue($admin->fresh()->handlesFinance());
+        $this->actingAs($admin)->putJson("/api/leadership/$id", ['name_sw' => 'Katibu', 'permissions' => ['finance_handle']])->assertOk();
+        $this->assertFalse($admin->fresh()->handlesFinance());
+        $this->assertTrue($asha->fresh()->seesFinance());
+        $this->assertFalse($asha->fresh()->may('members'));
+
+        $this->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => null, 'department_id' => null, 'position' => 'member'])->assertOk();
+        $this->assertNull($asha->fresh()->leadership());
+        $this->deleteJson("/api/leadership/$id")->assertOk();
+    }
+
     public function test_calendar_is_filled_for_a_year_and_events_can_be_edited(): void
     {
         [$admin, $member] = [$this->person('admin'), $this->person()];

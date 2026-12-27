@@ -21,7 +21,7 @@ class ExpenseController extends Controller
         abort_unless($request->user()->actsForDepartment((int) $data['department_id']), 403);
         $data['fund_id'] = Project::find($data['project_id'])->fund_id;
         $expense = Expense::create($data + ['user_id' => $request->user()->id, 'requested_on' => now()->toDateString(), 'status' => 'requested']);
-        $approvers = $request->user()->isAdmin() ? User::otherApprovers($request->user()->id) : User::active()->where('role', 'admin');
+        $approvers = $request->user()->isAdmin() ? User::otherApprovers($request->user()->id) : User::approvers();
         foreach ($approvers->pluck('id') as $id) {
             Notice::send($id, 'Expense waiting for approval: '.$expense->description, 'Matumizi yanasubiri idhini: '.$expense->description, 'expenses');
         }
@@ -35,7 +35,7 @@ class ExpenseController extends Controller
         $expense->update(['status' => 'approved', 'approved_by' => $request->user()->id]);
         Notice::send($expense->user_id, 'Expense approved: '.$expense->description, 'Matumizi yameidhinishwa: '.$expense->description, 'expenses');
         AuditEntry::record($expense->user_id === $request->user()->id ? 'Approved own expense' : 'Approved expense', $this->label($expense));
-        foreach (User::active()->where('role', 'treasurer')->pluck('id') as $id) {
+        foreach (User::allowed('finance_handle')->pluck('id') as $id) {
             Notice::send($id, 'Expense to pay: '.$expense->description, 'Matumizi ya kulipa: '.$expense->description, 'expenses');
         }
 

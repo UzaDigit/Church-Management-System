@@ -5,7 +5,7 @@ import { date, t, tr } from '../i18n';
 defineProps({ canPost: Boolean });
 const open = ref(false);
 const form = useForm({ title: '', body: '', department_id: null });
-const start = () => { form.reset({ title: '', body: '', department_id: can.value.admin ? null : me.value.department_id }); open.value = true; };
+const start = () => { form.reset({ title: '', body: '', department_id: can.value.announce ? null : me.value.department_id }); open.value = true; };
 const send = async () => { if (await form.send('POST', 'announcements')) open.value = false; };
 const remove = async (n) => { if (await ask(t('Remove this announcement?', 'Uondoe tangazo hili?'))) act('DELETE', `announcements/${n.id}`); };
 </script>
@@ -22,7 +22,7 @@ const remove = async (n) => { if (await ask(t('Remove this announcement?', 'Uond
             <form class="d-grid gap-3" @submit.prevent="send">
                 <FormField name="title" :form="form" :label="t('Title', 'Kichwa')" required maxlength="120" />
                 <FormField name="body" type="textarea" :form="form" :label="t('Message', 'Ujumbe')" required />
-                <FormField v-if="can.admin" name="department_id" :form="form" :label="t('For', 'Kwa')" :empty="t('All members', 'Wanachama wote')" :options="store.state.departments.map((d) => ({ value: d.id, label: tr(d) }))" />
+                <FormField v-if="can.announce" name="department_id" :form="form" :label="t('For', 'Kwa')" :empty="t('All members', 'Wanachama wote')" :options="store.state.departments.filter((d) => can.admin || (can.staff && d.id === me.department_id)).map((d) => ({ value: d.id, label: tr(d) }))" />
                 <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
                 <button class="btn btn-primary" :disabled="form.sending">{{ t('Post', 'Weka') }}</button>
             </form>

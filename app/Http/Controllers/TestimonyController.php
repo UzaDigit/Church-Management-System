@@ -28,7 +28,7 @@ class TestimonyController extends Controller
 
     public function destroy(Request $request, Testimony $testimony)
     {
-        abort_unless($testimony->user_id === $request->user()->id || $request->user()->isAdmin(), 403);
+        abort_unless($testimony->user_id === $request->user()->id || $request->user()->may('testimonies'), 403);
         $testimony->delete();
 
         return $this->done(__('Removed'));

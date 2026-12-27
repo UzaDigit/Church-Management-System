@@ -74,14 +74,14 @@ class CallingController extends Controller
         $me = $request->user();
         abort_unless($me->seesGiftings(), 403);
         if ($request->boolean('sample')) {
-            return $this->words() + ['everyone' => $me->isAdmin(), 'sample' => true, 'gift' => 0, 'members' => $this->sample->members(), 'missing' => []];
+            return $this->words() + ['everyone' => $me->may('giftings_all'), 'sample' => true, 'gift' => 0, 'members' => $this->sample->members(), 'missing' => []];
         }
-        $users = User::active()->when(! $me->isAdmin(), fn ($q) => $q->where('department_id', $me->department_id))->orderBy('name')->get(['id', 'name', 'phone', 'department_id', 'position', 'role', 'status', 'calling_open']);
+        $users = User::active()->when(! $me->may('giftings_all'), fn ($q) => $q->where('department_id', $me->department_id))->orderBy('name')->get(['id', 'name', 'phone', 'department_id', 'position', 'role', 'status', 'calling_open']);
         $latest = CallingAssessment::whereIn('user_id', $users->pluck('id'))->orderBy('completed_at')->orderBy('id')->get()->keyBy('user_id');
         [$done, $missing] = $users->partition(fn ($u) => isset($latest[$u->id]));
 
         return $this->words() + [
-            'everyone' => $me->isAdmin(), 'gift' => $this->gift->amount(),
+            'everyone' => $me->may('giftings_all'), 'gift' => $this->gift->amount(),
             // Life experiences can be personal, so only administrators see them.
             'members' => $done->map(fn ($u) => $u->only(['id', 'name', 'phone', 'department_id', 'position']) + ['locked' => ! $latest[$u->id]->is_open && ! $this->gift->opened($u), 'result' => collect($this->row($latest[$u->id]))->except($me->isAdmin() ? [] : ['experiences'])])->values(),
             'missing' => $missing->pluck('name')->values(),
@@ -110,7 +110,7 @@ class CallingController extends Controller
         $me = $request->user();
         $owner = $assessment->user;
         $own = $owner->id === $me->id;
-        abort_unless($own || ($me->seesGiftings() && ($me->isAdmin() || $owner->department_id === $me->department_id)), 404);
+        abort_unless($own || ($me->seesGiftings() && ($me->may('giftings_all') || $owner->department_id === $me->department_id)), 404);
         abort_if($own && ! $assessment->is_open && ! $this->gift->opened($me), 403, __('Give once to open your full result.'));
         $row = $this->row($assessment);
         if (! $own && ! $me->isAdmin()) {
@@ -127,7 +127,7 @@ class CallingController extends Controller
         $names = Department::get()->mapWithKeys(fn ($d) => [$d->id => app()->isLocale('sw') ? $d->name_sw : $d->name_en]);
         $rows = array_map(fn ($m) => $m + ['department' => $names[$m['department_id']] ?? null], $data['members']);
         $sample = $data['sample'] ?? false;
-        $scope = $request->user()->isAdmin() ? 'KDTC' : (string) $names[$request->user()->department_id];
+        $scope = $request->user()->may('giftings_all') ? 'KDTC' : (string) $names[$request->user()->department_id];
         AuditEntry::record('Downloaded giftings report', $scope);
 
         return $this->send(fn ($path) => $document->overview($rows, count($rows) + count($data['missing']), $scope, $path, $sample), 'KDTC-vipawa'.($sample ? '-mfano' : ''));
