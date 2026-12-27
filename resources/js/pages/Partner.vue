@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import AuthLayout from '../layouts/AuthLayout.vue';
+import HelpLine from '../components/HelpLine.vue';
 import { useForm } from '../store';
 import { EQUIPMENT, REGIONS } from '../labels';
 import { t, today } from '../i18n';
@@ -14,6 +15,7 @@ const send = async () => { for (const k of ['founded', 'website', 'contact_email
     <AuthLayout :width="760">
         <div v-if="number" class="card"><div class="card-body"><h1>{{ t('Your application was received', 'Ombi lako limepokelewa') }}</h1><p class="fs-5">{{ t('Application number: ', 'Namba ya ombi: ') }}<b>{{ number }}</b></p><p>{{ t('Keep this number. KDTC will review the application and contact you by phone or email.', 'Tunza namba hii. KDTC italipitia ombi na kuwasiliana nawe kwa simu au barua pepe.') }}</p><RouterLink class="btn btn-primary" to="/">{{ t('Back to the first page', 'Rudi ukurasa wa mwanzo') }}</RouterLink></div></div>
         <template v-else><h1>{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</h1><p>{{ t('A partner church becomes a KDTC centre, where its people take the Purpose Discovery Journey. KDTC reviews every application before partnership begins.', 'Kanisa mshirika linakuwa kituo cha KDTC, ambapo washirika wake wanapitia Safari ya Kugundua Kusudi. KDTC inapitia kila ombi kabla ya ushirika kuanza.') }}</p>
+            <HelpLine topic="partners" class="mb-3" :words="t('Shalom, I have a question about partner churches.', 'Shalom, nina swali kuhusu ushirika wa makanisa.')" />
             <form class="d-grid gap-4" @submit.prevent="send">
                 <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('The church', 'Kanisa') }}</h2><div class="row g-3">
                     <div class="col-sm-6"><FormField name="church" :form="form" :label="t('Name of the church', 'Jina la kanisa')" maxlength="160" required /></div><div class="col-sm-6"><FormField name="denomination" :form="form" :label="t('Denomination or network', 'Dhehebu au mtandao')" maxlength="120" required /></div>

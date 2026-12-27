@@ -1,6 +1,7 @@
 <script setup>
 import AuthLayout from '../layouts/AuthLayout.vue';
 import { act, store, useForm } from '../store';
+import HelpLine from '../components/HelpLine.vue';
 import { ROLES } from '../labels';
 import { t } from '../i18n';
 const form = useForm({ phone: '', password: '' });
@@ -15,6 +16,7 @@ const form = useForm({ phone: '', password: '' });
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
             <button class="btn btn-primary" :disabled="form.sending">{{ t('Log in', 'Ingia') }}</button>
             <p class="mb-0">{{ t('New here?', 'Mgeni hapa?') }} <RouterLink to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink>. {{ t('Forgot your password? Ask the administrator for a temporary one.', 'Umesahau nenosiri? Omba la muda kwa msimamizi.') }}</p>
+            <HelpLine topic="password" :words="t('Shalom, I need help to log in to KDTC.', 'Shalom, naomba msaada wa kuingia kwenye mfumo wa KDTC.')" />
         </form></div></div>
         <template v-if="store.state.demo"><h2 class="h5 mt-4">{{ t('Try the system as', 'Jaribu mfumo kama') }}</h2><div class="row g-2"><div v-for="(label, role) in ROLES" :key="role" class="col-6"><button class="btn btn-outline-primary w-100 py-3" @click="act('POST', 'demo', { role })">{{ label() }}</button></div></div></template>
     </AuthLayout>

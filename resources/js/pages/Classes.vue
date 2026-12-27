@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { act, ask, can, me, store, useForm, usePage } from '../store';
 import { date, t, today, tr, weekday } from '../i18n';
+import HelpLine from '../components/HelpLine.vue';
 import Certificate from '../components/Certificate.vue';
 import MaterialForm from '../components/MaterialForm.vue';
 import MaterialList from '../components/MaterialList.vue';
@@ -54,6 +55,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Classes', 'Madarasa') }}</h1><button v-if="can.classes" class="btn btn-primary" @click="edit()">{{ t('New class', 'Anzisha darasa') }}</button></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
+        <HelpLine topic="classes" :words="t('Shalom, I have a question about the classes.', 'Shalom, nina swali kuhusu madarasa.')" />
 
         <section class="journey"><h2 class="h4 mb-1">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2>
             <p class="mb-2">{{ me.completed_on ? t(`You graduated on ${date(me.completed_on)}.`, `Ulihitimu ${date(me.completed_on)}.`) : t(`Ten weeks, ten classes. Take at least ${page.data.needed} to graduate.`, `Wiki kumi, madarasa kumi. Hudhuria angalau ${page.data.needed} ili uhitimu.`) }}</p>

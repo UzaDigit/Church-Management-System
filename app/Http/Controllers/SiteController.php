@@ -6,14 +6,18 @@ use App\Models\AuditEntry;
 use App\Models\Setting;
 use App\Support\Phone;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** Contacts at the foot of the public page, and the terms and privacy policy. */
 class SiteController extends Controller
 {
-    public const CONTACT = ['address' => 'Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii, Dar es Salaam', 'map' => null, 'hours' => null, 'phone' => null, 'whatsapp' => null, 'email' => null, 'support_name' => null, 'support_phone' => null, 'facebook' => null, 'instagram' => null, 'youtube' => null];
+    public const CONTACT = ['address' => 'Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii, Dar es Salaam', 'map' => null, 'hours' => null, 'phone' => null, 'whatsapp' => null, 'email' => null, 'lines' => [], 'facebook' => null, 'instagram' => null, 'youtube' => null];
 
     /** The day the texts in resources/legal were written. */
     private const DRAFTED = '2026-12-27';
+
+    /** What a support number is for. 'other' has its own words. */
+    public const TOPICS = ['join', 'password', 'giving', 'classes', 'prayer', 'partners', 'other'];
 
     public static function contact(): array { return array_intersect_key(Setting::read('contact', self::CONTACT), self::CONTACT); }
 
@@ -34,8 +38,14 @@ class SiteController extends Controller
     {
         $link = 'nullable|url:http,https|max:300';
         $data = $request->validate(['address' => 'nullable|string|max:300', 'map' => $link, 'hours' => 'nullable|string|max:160', 'phone' => 'nullable|string|max:30', 'whatsapp' => 'nullable|string|max:30', 'email' => 'nullable|email|max:190',
-            'support_name' => 'nullable|string|max:120', 'support_phone' => 'nullable|string|max:30', 'facebook' => $link, 'instagram' => $link, 'youtube' => $link]);
-        foreach (['phone', 'whatsapp', 'support_phone'] as $field) {
+            'lines' => 'present|array|max:15', 'lines.*' => 'array:topic,label,name,phone,call,whatsapp', 'lines.*.topic' => ['required', Rule::in(self::TOPICS)], 'lines.*.label' => 'nullable|required_if:lines.*.topic,other|string|max:80', 'lines.*.name' => 'nullable|string|max:120', 'lines.*.phone' => 'required|string|max:30', 'lines.*.call' => 'required|boolean', 'lines.*.whatsapp' => 'required|boolean',
+            'facebook' => $link, 'instagram' => $link, 'youtube' => $link]);
+        foreach ($data['lines'] as $i => $line) {
+            $data['lines'][$i]['phone'] = Phone::normalize($line['phone']);
+            Phone::valid($data['lines'][$i]['phone']) || $this->refuse("lines.$i.phone", __('Check the phone number.'));
+            $line['call'] || $line['whatsapp'] || $this->refuse("lines.$i.phone", __('Choose calls, WhatsApp or both.'));
+        }
+        foreach (['phone', 'whatsapp'] as $field) {
             if (filled($data[$field] ?? null)) {
                 $data[$field] = Phone::normalize($data[$field]);
                 Phone::valid($data[$field]) || $this->refuse($field, __('Check the phone number.'));

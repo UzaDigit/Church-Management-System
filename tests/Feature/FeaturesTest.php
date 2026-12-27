@@ -486,7 +486,10 @@ class FeaturesTest extends TestCase
         $this->getJson('/api/public/legal/terms')->assertJsonPath('sw', 'Mpya');
         $this->putJson('/api/settings/legal/terms', ['sw' => null, 'en' => null])->assertOk();
         $this->assertStringContainsString('## 1.', $this->getJson('/api/public/legal/terms')->json('en'));
-        $this->putJson('/api/settings/contact', ['phone' => '12', 'map' => 'javascript:alert(1)'])->assertJsonValidationErrors('map');
-        $this->putJson('/api/settings/contact', ['phone' => '0755000333', 'address' => 'Mbeya'])->assertOk()->assertJsonPath('state.public.contact.phone', '+255755000333');
+        $this->putJson('/api/settings/contact', ['phone' => '12', 'lines' => [], 'map' => 'javascript:alert(1)'])->assertJsonValidationErrors('map');
+        $this->putJson('/api/settings/contact', ['lines' => [['topic' => 'giving', 'phone' => '0755000444', 'call' => false, 'whatsapp' => false]]])->assertJsonValidationErrors('lines.0.phone');
+        $this->putJson('/api/settings/contact', ['phone' => '0755000333', 'address' => 'Mbeya', 'lines' => [['topic' => 'giving', 'name' => 'Asha', 'phone' => '0755000444', 'call' => true, 'whatsapp' => false]]])->assertOk()->assertJsonPath('state.public.contact.phone', '+255755000333');
+        auth()->logout();
+        $this->getJson('/api/state')->assertJsonPath('state.public.contact.lines.0.phone', '+255755000444');
     }
 }

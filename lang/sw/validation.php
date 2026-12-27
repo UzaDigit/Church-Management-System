@@ -18,6 +18,7 @@ return [
     'min' => ['numeric' => 'Isipungue :min.', 'string' => 'Iwe na herufi :min au zaidi.', 'array' => 'Isipungue :min.'],
     'required' => 'Jaza :attribute.',
     'distinct' => 'Imerudiwa.',
+    'required_if' => 'Jaza :attribute.',
     'required_with' => 'Jaza lugha zote mbili.',
     'required_unless' => 'Jaza :attribute.',
     'required_without' => 'Jaza :attribute.',

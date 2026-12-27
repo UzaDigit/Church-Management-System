@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { act, can, me, store } from '../store';
 import { t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
+import HelpLine from '../components/HelpLine.vue';
 import InstallApp from '../components/InstallApp.vue';
 import PasswordForm from '../components/PasswordForm.vue';
 const route = useRoute();
@@ -58,7 +59,7 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
         <div class="work">
             <header class="bar sticky-top"><button class="btn btn-sm btn-outline-light d-lg-none" @click="menu = true">{{ t('Menu', 'Menyu') }}</button><b class="flex-grow-1">{{ all.find((i) => i.to === route.name)?.label ?? t('Notices', 'Taarifa') }}</b><RouterLink v-if="ready" :to="{ name: 'notices' }" class="btn btn-sm btn-outline-light">{{ t('Notices', 'Taarifa') }}<i v-if="unread" class="ms-1">{{ unread }}</i></RouterLink><LangSwitch /></header>
             <main class="p-3 p-lg-4">
-                <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p></div></div>
+                <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div>
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
                 <RouterView v-else />
             </main>
