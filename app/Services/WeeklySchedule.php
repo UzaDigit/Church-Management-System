@@ -7,16 +7,16 @@ use App\Models\Department;
 use App\Models\WeeklySession;
 use Illuminate\Support\Facades\Cache;
 
-/** Turns the weekly sessions into dated activities for the next four weeks. */
+/** Turns the weekly sessions into dated activities for the next twelve months, so the calendar is already filled. */
 class WeeklySchedule
 {
     public function ensure(): void
     {
-        if (! Cache::add('weekly-schedule-'.now()->toDateString(), true, now()->endOfDay())) {
+        if (! Cache::add('calendar-schedule-'.now()->toDateString(), true, now()->endOfDay())) {
             return;
         }
 
-        $this->fill(0, 28);
+        $this->fill(0, 371);
     }
 
     public function fill(int $fromDay, int $toDay): void

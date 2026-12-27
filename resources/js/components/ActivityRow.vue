@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, getCurrentInstance, ref } from 'vue';
 import { act, ask, department, store } from '../store';
 import { clock, date, t, tr, weekday } from '../i18n';
 const props = defineProps({ activity: Object });
+const emit = defineEmits(['edit']);
+const editable = !!getCurrentInstance().vnode.props?.onEdit;   // only where the page can open the form
 const a = computed(() => props.activity);
 const open = ref(false);
 const ids = ref([]);
@@ -15,7 +17,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
     <div class="list-row">
         <div>
             <b>{{ tr(a, 'title') }}</b>
-            <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
+            <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.ends_on"> – {{ date(a.ends_on) }}</template><template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
             <div class="small words">{{ tr(a, 'details') }}</div>
             <div v-if="a.upcoming && a.going_count" class="small text-secondary">{{ a.going_count }} {{ t('attending', 'watahudhuria') }}</div>
         </div>
@@ -24,6 +26,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
             <span v-else-if="a.attended" class="badge b-ok align-self-center">{{ t('You attended', 'Ulihudhuria') }}</span>
             <template v-if="a.can_manage">
                 <button v-if="!a.month_only" class="btn btn-sm btn-outline-primary" @click="showAttendance">{{ t('Attendance', 'Mahudhurio') }}</button>
+                <button v-if="editable" class="btn btn-sm btn-outline-primary" @click="emit('edit')">{{ t('Edit', 'Hariri') }}</button>
                 <button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Remove', 'Ondoa') }}</button>
             </template>
         </div>

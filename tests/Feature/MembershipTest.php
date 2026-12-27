@@ -195,12 +195,31 @@ class MembershipTest extends TestCase
         $this->putJson('/api/password', ['current_password' => $password, 'password' => 'brand-new-1'])->assertOk()->assertJsonPath('state.me.must_change_password', false);
     }
 
+    public function test_calendar_is_filled_for_a_year_and_events_can_be_edited(): void
+    {
+        [$admin, $member] = [$this->person('admin'), $this->person()];
+        $list = collect($this->actingAs($admin)->getJson('/api/state')->json('state.activities'));
+        $weekly = $list->where('weekly', true);
+        $this->assertGreaterThan(now()->addMonths(11)->toDateString(), $weekly->max('starts_on'));
+        $month = $list->firstWhere('month_only', true);
+        $row = ['title' => $month['title_sw'], 'details' => $month['details_sw'], 'department_id' => $month['department_id'], 'is_public' => true];
+        $day = now()->addDays(40)->toDateString();
+        $this->putJson("/api/activities/{$month['id']}", $row + ['starts_on' => $day, 'ends_on' => now()->addDays(39)->toDateString()])->assertJsonValidationErrors('ends_on');
+        $this->putJson("/api/activities/{$month['id']}", $row + ['starts_on' => $day, 'ends_on' => now()->addDays(42)->toDateString(), 'month_only' => false, 'start_time' => '09:00'])->assertOk();
+        $saved = \App\Models\Activity::find($month['id']);
+        $this->assertSame([$day, false, $month['title_en']], [$saved->starts_on, $saved->month_only, $saved->title_en]);
+        $w = $weekly->last();
+        $this->putJson("/api/activities/{$w['id']}", ['title' => 'Mpya', 'starts_on' => $day, 'department_id' => $w['department_id']])->assertOk();
+        $this->assertSame([$w['starts_on'], 'Mpya'], [\App\Models\Activity::find($w['id'])->starts_on, \App\Models\Activity::find($w['id'])->title_sw]);
+        $this->actingAs($member)->putJson("/api/activities/{$month['id']}", $row + ['starts_on' => $day])->assertForbidden();
+    }
+
     public function test_activities_attendance_and_weekly_schedule(): void
     {
         $leader = $this->person('leader', ['department_id' => Department::whereNull('kind')->value('id')]);
         $list = $this->actingAs($leader)->getJson('/api/state')->json('state.activities');
         $weekly = collect($list)->where('month_only', false);
-        $this->assertCount(8, $weekly);
+        $this->assertCount(106, $weekly);
         $id = $weekly->first()['id'];
         $this->postJson("/api/activities/{$id}/going", ['going' => true])->assertOk();
         $this->postJson("/api/activities/{$id}/attendance", ['ids' => [$leader->id]])->assertForbidden();
@@ -210,7 +229,7 @@ class MembershipTest extends TestCase
         $this->actingAs($admin)->deleteJson("/api/activities/{$id}")->assertOk();
         cache()->flush();
         $after = collect($this->getJson('/api/state')->json('state.activities'))->where('month_only', false);
-        $this->assertCount(7, $after);
+        $this->assertCount(105, $after);
         $session = \App\Models\WeeklySession::where('weekday', 4)->first();
         $this->putJson("/api/weekly/{$session->id}", ['start_time' => '20:00'])->assertOk()->assertJsonPath('state.public.weekly.1.start_time', '20:00');
     }

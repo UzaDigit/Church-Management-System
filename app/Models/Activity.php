@@ -21,6 +21,7 @@ class Activity extends Model
     {
         return $query->where('cancelled', false)->where(fn ($q) => $q
             ->where('starts_on', '>=', now()->toDateString())
+            ->orWhere('ends_on', '>=', now()->toDateString())
             ->orWhere(fn ($q) => $q->where('month_only', true)->where('starts_on', '>=', now()->startOfMonth()->toDateString())));
     }
 }

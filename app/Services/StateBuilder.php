@@ -136,21 +136,21 @@ class StateBuilder
 
     private function activityBase(Activity $a): array
     {
-        return $a->only(['id', 'title_sw', 'title_en', 'details_sw', 'details_en', 'starts_on', 'month_only', 'start_time', 'department_id']);
+        return $a->only(['id', 'title_sw', 'title_en', 'details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time', 'department_id']);
     }
 
     private function activities(User $user)
     {
         return Activity::with('people:id')->where('cancelled', false)
-            ->where('starts_on', '>=', now()->subDays(60)->toDateString())->orderBy('starts_on')->get()
+            ->where('starts_on', '>=', now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString())->orderBy('starts_on')->orderBy('start_time')->get()
             ->map(function (Activity $a) use ($user) {
                 $going = $a->people->where('pivot.going', true)->pluck('id');
                 $attended = $a->people->where('pivot.attended', true)->pluck('id');
                 $manage = $user->managesActivitiesOf($a->department_id);
-                $upcoming = $a->month_only ? substr($a->starts_on, 0, 7) >= now()->format('Y-m') : $a->starts_on >= now()->toDateString();
+                $upcoming = $a->month_only ? substr($a->starts_on, 0, 7) >= now()->format('Y-m') : ($a->ends_on ?? $a->starts_on) >= now()->toDateString();
 
                 return $this->activityBase($a) + [
-                    'upcoming' => $upcoming, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id),
+                    'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id),
                     'going_count' => $going->count(), 'can_manage' => $manage,
                 ] + ($manage ? ['going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });

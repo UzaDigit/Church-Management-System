@@ -13,7 +13,7 @@ watch(() => route.fullPath, () => { menu.value = false; });
 const ready = computed(() => me.value?.status === 'active' && !me.value.must_change_password);
 const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
-    { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Activities', 'Shughuli') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
+    { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Events calendar', 'Kalenda ya matukio'), short: t('Calendar', 'Kalenda') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
     { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.admin ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa') }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
     (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [

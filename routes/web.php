@@ -44,6 +44,7 @@ Route::prefix('api')->group(function () {
         Route::post('activities/{activity}/going', [ActivityController::class, 'going']);
         Route::post('activities/{activity}/attendance', [ActivityController::class, 'attendance']);
         Route::post('activities', [ActivityController::class, 'store']);
+        Route::put('activities/{activity}', [ActivityController::class, 'update']);
         Route::delete('activities/{activity}', [ActivityController::class, 'destroy']);
 
         Route::post('testimonies', [TestimonyController::class, 'store']);

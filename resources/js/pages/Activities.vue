@@ -1,25 +1,47 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { can, department, me, store, useForm } from '../store';
-import { t, today, tr } from '../i18n';
+import { date, t, today, tr } from '../i18n';
 import ActivityRow from '../components/ActivityRow.vue';
-const past = ref(false);
-const open = ref(false);
-const rows = computed(() => { const list = store.state.activities.filter((a) => a.upcoming !== past.value); return past.value ? list.reverse() : list; });
-const blank = () => ({ title: '', details: '', starts_on: today(), start_time: '16:30', department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
+import EventCalendar from '../components/EventCalendar.vue';
+const saved = (() => { try { return localStorage.getItem('kdtc-events'); } catch { return null; } })();
+const view = ref(saved === 'list' ? 'list' : 'calendar');
+watch(view, (v) => { try { localStorage.setItem('kdtc-events', v); } catch { /* private mode */ } });
+const special = ref(false); const past = ref(false); const shown = ref(3); const open = ref(false); const editing = ref(null);
+watch([past, special], () => { shown.value = 3; });
+const rows = computed(() => store.state.activities.filter((a) => !special.value || !a.weekly));
+const months = computed(() => { const list = rows.value.filter((a) => a.upcoming !== past.value); if (past.value) list.reverse(); return Object.entries(list.reduce((o, a) => { (o[a.starts_on.slice(0, 7)] ??= []).push(a); return o; }, {})); });
+const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
 const form = useForm(blank());
 const depts = computed(() => (can.value.admin || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
-const send = async () => { if (await form.send('POST', 'activities')) open.value = false; };
+const add = (day) => { editing.value = null; form.reset(blank(day)); open.value = true; };
+const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, department_id: a.department_id, is_public: a.is_public }); open.value = true; };
+const send = async () => {
+    for (const k of ['ends_on', 'start_time']) form.data[k] ||= null;
+    if (await form.send(editing.value ? 'PUT' : 'POST', editing.value ? `activities/${editing.value.id}` : 'activities')) open.value = false;
+};
 </script>
 
 <template>
     <div class="d-grid gap-3">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Activities', 'Shughuli') }}</h1><button v-if="can.activities" class="btn btn-primary" @click="form.reset(blank()); open = true">{{ t('Add activity', 'Ongeza shughuli') }}</button></div>
-        <ul class="nav nav-pills gap-2"><li v-for="p in [false, true]" :key="p"><button class="btn btn-sm" :class="past === p ? 'btn-dark' : 'btn-outline-primary'" @click="past = p">{{ p ? t('Past', 'Yaliyopita') : t('Coming up', 'Yanayokuja') }}</button></li></ul>
-        <div class="card"><div class="card-body"><ActivityRow v-for="a in rows" :key="a.id" :activity="a" /><p v-if="!rows.length" class="text-secondary mb-0">{{ t('Nothing here yet.', 'Bado hakuna kitu hapa.') }}</p></div></div>
-        <AppModal v-if="open" :title="t('Add activity', 'Ongeza shughuli')" @close="open = false"><form class="d-grid gap-3" @submit.prevent="send">
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Events calendar', 'Kalenda ya matukio') }}</h1><button v-if="can.activities" class="btn btn-primary" @click="add()">{{ t('Add event', 'Ongeza tukio') }}</button></div>
+        <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in [['calendar', t('Calendar', 'Kalenda')], ['list', t('List', 'Orodha')]]" :key="k" class="btn" :class="view === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="view === k" @click="view = k">{{ l }}</button>
+            <div class="form-check align-self-center ms-1"><input id="only-special" v-model="special" type="checkbox" class="form-check-input"><label for="only-special" class="form-check-label">{{ t('Special events only', 'Matukio maalum tu') }}</label></div></div>
+
+        <EventCalendar v-if="view === 'calendar'" :rows="rows" :can-add="can.activities" @add="add" @edit="edit" />
+        <template v-else>
+            <ul class="nav nav-pills gap-2"><li v-for="p in [false, true]" :key="p"><button class="btn btn-sm" :class="past === p ? 'btn-dark' : 'btn-outline-primary'" @click="past = p">{{ p ? t('Past', 'Yaliyopita') : t('Coming up', 'Yanayokuja') }}</button></li></ul>
+            <div v-for="[m, list] in months.slice(0, shown)" :key="m" class="card"><div class="card-body"><h2 class="card-title mb-3">{{ date(m + '-01', true) }}</h2><ActivityRow v-for="a in list" :key="a.id" :activity="a" @edit="edit(a)" /></div></div>
+            <button v-if="months.length > shown" class="btn btn-outline-primary" @click="shown += 3">{{ t('Show more months', 'Onyesha miezi zaidi') }}</button>
+            <p v-if="!months.length" class="text-secondary mb-0">{{ t('Nothing here yet.', 'Bado hakuna kitu hapa.') }}</p>
+        </template>
+
+        <AppModal v-if="open" :title="editing ? t('Edit event', 'Hariri tukio') : t('Add event', 'Ongeza tukio')" @close="open = false"><form class="d-grid gap-3" @submit.prevent="send">
             <FormField name="title" :form="form" :label="t('Name', 'Jina')" required /><FormField name="details" type="textarea" :form="form" :label="t('Details', 'Maelezo')" />
-            <div class="row g-3"><div class="col-6"><FormField name="starts_on" type="date" :form="form" :label="t('Date', 'Tarehe')" required /></div><div class="col-6"><FormField name="start_time" type="time" :form="form" :label="t('Time', 'Muda')" /></div></div>
+            <p v-if="editing?.weekly" class="small text-secondary mb-0">{{ t('This is a weekly session on ', 'Hiki ni kipindi cha kila wiki, tarehe ') + date(editing.starts_on) }}. {{ t('To move it, remove it and add an event on the new day.', 'Kukihamisha, kiondoe kisha ongeza tukio siku mpya.') }}</p>
+            <template v-else><div class="row g-3"><div class="col-6"><FormField name="starts_on" type="date" :form="form" :label="t('Date', 'Tarehe')" required /></div><div v-if="!form.data.month_only" class="col-6"><FormField name="ends_on" type="date" :form="form" :label="t('Last day (if longer)', 'Siku ya mwisho (zikizidi moja)')" :min="form.data.starts_on" /></div></div>
+                <FormField name="month_only" type="checkbox" :form="form" :label="t('Only the month is known so far', 'Mwezi tu ndio unajulikana kwa sasa')" /></template>
+            <FormField v-if="!form.data.month_only" name="start_time" type="time" :form="form" :label="t('Time', 'Muda')" />
             <FormField name="department_id" :form="form" :label="t('Department', 'Idara')" :options="depts.map((d) => ({ value: d.id, label: tr(d) }))" required />
             <FormField name="is_public" type="checkbox" :form="form" :label="t('Show on the public page', 'Onyesha kwenye ukurasa wa umma')" />
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button>

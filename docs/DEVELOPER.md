@@ -62,6 +62,7 @@ Hiding a button in Vue is never the protection: the server checks each request.
 - "Prayer team only" requests reach administrators and the Prayer department's leader and assistants.
 - Deleting an account removes the person; amounts stay in the accounts without the name.
 
+- The calendar is filled from the weekly sessions twelve months ahead, topped up once a day. A removed session stays removed; other events can be moved, last several days, or have only a month.
 - Library files are private. The browser uploads straight to the storage with a signed address, and only signed-in active members are sent to a file, for four hours at a time. `php artisan kdtc:storage-check` tests the storage.
 
 Run them with `php artisan test`. They use an in-memory SQLite database.
