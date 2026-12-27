@@ -576,4 +576,42 @@ class FeaturesTest extends TestCase
         $this->actingAs($admin)->putJson("/api/members/{$asha->id}/details", ['saved' => 'no'])->assertOk();
         $this->assertSame('yes', $asha->details()->first()->saved);
     }
+
+    public function test_administrator_changes_the_questions_and_the_public_words(): void
+    {
+        $admin = $this->person('admin');
+        $asha = $this->person();
+        $about = ['gender' => 'female', 'age_group' => '25-34', 'marital' => 'single', 'education' => 'degree', 'work' => 'casual'];
+        $this->actingAs($asha)->putJson('/api/about', $about)->assertOk();
+        $this->putJson('/api/settings/about', [])->assertForbidden();
+        $this->putJson('/api/settings/front', [])->assertForbidden();
+        $all = collect($this->getJson('/api/state')->json('state.public.about'))->map(fn ($q) => ['sw' => $q['sw'], 'en' => $q['en'], 'ask' => ($q['need'] ?? false) ? 'need' : 'free'] + (isset($q['options']) ? ['options' => collect($q['options'])->map(fn ($o, $k) => ['key' => $k, 'sw' => $o[0], 'en' => $o[1]])->values()->all()] : []))->all();
+        $all['work']['sw'] = 'Unafanya kazi gani?';
+        $all['work']['options'][4]['off'] = true;   // casual, which Asha gave
+        $all['work']['options'][] = ['sw' => 'Udereva', 'en' => 'Driving'];
+        $all['marital']['ask'] = 'off';
+        $all['district']['ask'] = 'need';
+        $all['contact_name']['ask'] = 'off';        // always asked of someone under 18
+        $this->actingAs($admin)->putJson('/api/settings/about', ['questions' => $all])->assertOk();
+        $now = $this->getJson('/api/state')->json('state.public.about');
+        $new = array_key_last($now['work']['options']);
+        $this->assertSame(['Unafanya kazi gani?', ['casual'], ['Udereva', 'Driving'], true, false], [$now['work']['sw'], $now['work']['hide'], $now['work']['options'][$new], $now['marital']['off'], $now['contact_name']['off'] ?? false]);
+        $this->actingAs($asha)->putJson('/api/about', $about)->assertJsonValidationErrors('district')->assertJsonMissingValidationErrors(['marital', 'work']);
+        $this->putJson('/api/about', ['district' => 'Sinza', 'work' => $new] + $about)->assertOk()->assertJsonPath('state.me.about.work', $new)->assertJsonPath('state.me.about.marital', 'single');
+        $this->assertStringContainsString('Udereva', $this->actingAs($admin)->get('/export/members.csv')->streamedContent());
+        foreach ($all['gender']['options'] as &$o) {
+            $o['off'] = true;
+        }
+        unset($o);
+        $this->putJson('/api/settings/about', ['questions' => $all])->assertJsonValidationErrors('questions.gender.options');
+        $this->putJson('/api/settings/about', ['restore' => true])->assertOk()->assertJsonPath('state.public.about.work.sw', 'Aina ya kazi');
+
+        $front = config('front');
+        $front['title']['sw'] = 'Karibu KDTC';
+        $front['services']['growth']['off'] = true;
+        $this->putJson('/api/settings/front', $front)->assertOk()->assertJsonPath('state.public.front.title.sw', 'Karibu KDTC')->assertJsonPath('state.public.front.services.growth.off', true);
+        $this->putJson('/api/settings/front', ['restore' => true])->assertOk()->assertJsonPath('state.public.front.title.sw', config('front.title.sw'));
+        $this->putJson('/api/settings/legal/prayer', ['sw' => 'Sala mpya', 'en' => 'New prayer'])->assertOk();
+        $this->getJson('/api/public/legal/prayer')->assertJsonPath('sw', 'Sala mpya');
+    }
 }

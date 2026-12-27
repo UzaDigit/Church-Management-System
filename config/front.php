@@ -1,0 +1,20 @@
+<?php
+
+/** Words of the public page that the administrator may change (Website and policies). */
+return [
+    'title' => ['sw' => 'Uanafunzi unaobadilisha maisha', 'en' => 'Discipleship that transforms lives'],
+    'intro' => ['sw' => 'Kingdom Discipleship Training Centre inashirikiana na makanisa kuwaimarisha Wakristo, kupitia uanafunzi wa kila wiki na Safari ya Kugundua Kusudi. Baadhi ya programu zinaendeshwa kwenye makanisa washirika, na nyingine kwenye kituo chetu kilichopo Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii.',
+        'en' => 'Kingdom Discipleship Training Centre walks with churches to strengthen Christians, through weekly discipleship and the Purpose Discovery Journey. Some programmes run in partner churches, and others at our centre at Bamaga-Sinza, opposite the Institute of Social Work.'],
+    // The place each one opens is in PublicServices.vue.
+    'services' => [
+        'journey' => ['name' => ['sw' => 'Safari ya Kugundua Kusudi', 'en' => 'Purpose Discovery Journey'], 'text' => ['sw' => 'Madarasa ya wiki kumi, unahitimu na kupata cheti.', 'en' => 'Ten weeks of classes that end with a certificate.']],
+        'weekly' => ['name' => ['sw' => 'Uanafunzi wa kila wiki', 'en' => 'Weekly discipleship'], 'text' => ['sw' => 'Tunajifunza Neno pamoja kila wiki.', 'en' => 'Learn the Word together every week.']],
+        'special' => ['name' => ['sw' => 'Programu maalum', 'en' => 'Special programmes'], 'text' => ['sw' => 'Makusanyiko na mafundisho ya mwaka mzima.', 'en' => 'Gatherings and teachings through the year.']],
+        'bible' => ['name' => ['sw' => 'Kusoma Biblia nzima', 'en' => 'Read the whole Bible'], 'text' => ['sw' => 'Kalenda ya kila siku inayokufikisha mwisho.', 'en' => 'A daily calendar that takes you to the end.']],
+        'calling' => ['name' => ['sw' => 'Ugunduzi wa Wito', 'en' => 'Calling Discovery'], 'text' => ['sw' => 'Maswali yanayokusaidia kuona namna Mungu alivyokuumba kutumika.', 'en' => 'Questions that help you see how God has made you to serve.']],
+        'growth' => ['name' => ['sw' => 'Kupima ukuaji wa kiroho', 'en' => 'Spiritual growth check'], 'text' => ['sw' => 'Ona ulipo na hatua yako inayofuata.', 'en' => 'See where you stand and what your next step is.']],
+        'library' => ['name' => ['sw' => 'Maktaba', 'en' => 'Library'], 'text' => ['sw' => 'Mafundisho kwa video, sauti na hati.', 'en' => 'Teaching in video, audio and documents.']],
+        'prayer' => ['name' => ['sw' => 'Maombi', 'en' => 'Prayer'], 'text' => ['sw' => 'Tuma ombi lako, tuombe pamoja nawe.', 'en' => 'Send a request, and we pray with you.']],
+        'partners' => ['name' => ['sw' => 'Ushirika wa makanisa', 'en' => 'Partner churches'], 'text' => ['sw' => 'Leta programu kwenye kanisa lako.', 'en' => 'Bring the programmes to your own church.']],
+    ],
+];

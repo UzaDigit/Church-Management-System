@@ -22,6 +22,7 @@ use App\Models\Project;
 use App\Models\Testimony;
 use App\Models\User;
 use App\Models\WeeklySession;
+use App\Support\About;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -121,7 +122,8 @@ class StateBuilder
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
             'contact' => SiteController::contact(),
-            'about' => config('about'),
+            'about' => About::questions(),
+            'front' => SiteController::front(),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),
             'centres' => Centre::where('is_open', true)->orderBy('name')->get(['id', 'name', 'church', 'region']),
         ];

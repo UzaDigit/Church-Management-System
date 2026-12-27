@@ -22,8 +22,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     </div></header>
 
     <section class="hero"><div class="container-xl hero-in"><div class="hero-text">
-        <h1>{{ t('Discipleship that transforms lives', 'Uanafunzi unaobadilisha maisha') }}</h1>
-        <p>{{ t('Kingdom Discipleship Training Centre walks with churches to strengthen Christians, through weekly discipleship and the Purpose Discovery Journey. Some programmes run in partner churches, and others at our centre at Bamaga-Sinza, opposite the Institute of Social Work.', 'Kingdom Discipleship Training Centre inashirikiana na makanisa kuwaimarisha Wakristo, kupitia uanafunzi wa kila wiki na Safari ya Kugundua Kusudi. Baadhi ya programu zinaendeshwa kwenye makanisa washirika, na nyingine kwenye kituo chetu kilichopo Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii.') }}</p>
+        <h1>{{ t(page.front.title.en, page.front.title.sw) }}</h1>
+        <p>{{ t(page.front.intro.en, page.front.intro.sw) }}</p>
         <div class="d-flex flex-wrap gap-2">
             <RouterLink class="btn btn-gold" to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink>
             <InstallApp v-slot="{ install }"><button class="btn btn-outline-light" @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>

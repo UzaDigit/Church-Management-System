@@ -211,6 +211,8 @@ Route::prefix('api')->group(function () {
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::get('settings/site', [SiteController::class, 'show']);
+            Route::put('settings/front', [SiteController::class, 'saveFront']);
+            Route::put('settings/about', [SiteController::class, 'saveAbout']);
             Route::put('settings/contact', [SiteController::class, 'saveContact']);
             Route::put('settings/legal/{name}', [SiteController::class, 'saveLegal'])->whereIn('name', SiteController::TEXTS);
             Route::get('partners', [PartnerController::class, 'index']);

@@ -7,16 +7,10 @@ const page = computed(() => store.state.public);
 const active = computed(() => me.value?.status === 'active');
 const app = (path) => (active.value ? `/app/${path}` : '/register');
 const go = computed(() => (active.value ? t('Open', 'Fungua') : t('Join to begin', 'Jiunge uanze')));
-const services = computed(() => [
-    { name: t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi'), text: t('Ten weeks of classes that end with a certificate.', 'Madarasa ya wiki kumi, unahitimu na kupata cheti.'), where: t('Our centre and partner churches', 'Kituo chetu na makanisa washirika'), to: '/#classes', act: t('See the classes', 'Tazama madarasa') },
-    { name: t('Weekly discipleship', 'Uanafunzi wa kila wiki'), text: t('Learn the Word together every week.', 'Tunajifunza Neno pamoja kila wiki.'), to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') },
-    page.value.programmes.length && { name: t('Special programmes', 'Programu maalum'), text: t('Gatherings and teachings through the year.', 'Makusanyiko na mafundisho ya mwaka mzima.'), to: '/#special', act: t('See the programmes', 'Tazama programu') },
-    { name: t('Calling Discovery', 'Ugunduzi wa Wito'), text: t('Questions that help you see how God has made you to serve.', 'Maswali yanayokusaidia kuona namna Mungu alivyokuumba kutumika.'), where: t('In the app', 'Ndani ya app'), to: app('calling'), act: go.value },
-    { name: t('Spiritual growth check', 'Kupima ukuaji wa kiroho'), text: t('See where you stand and what your next step is.', 'Ona ulipo na hatua yako inayofuata.'), where: t('In the app', 'Ndani ya app'), to: app('growth'), act: go.value },
-    { name: t('Library', 'Maktaba'), text: t('Teaching in video, audio and documents.', 'Mafundisho kwa video, sauti na hati.'), where: t('In the app', 'Ndani ya app'), to: '/#library', act: t('See the teachings', 'Tazama mafundisho') },
-    { name: t('Prayer', 'Maombi'), text: t('Send a request, and we pray with you.', 'Tuma ombi lako, tuombe pamoja nawe.'), where: t('In the app', 'Ndani ya app'), to: app('prayer'), act: go.value },
-    { name: t('Partner churches', 'Ushirika wa makanisa'), text: t('Bring the programmes to your own church.', 'Leta programu kwenye kanisa lako.'), to: '/partner', act: t('Send an application', 'Tuma ombi la ushirika') },
-].filter(Boolean));
+const centres = computed(() => t('Our centre and partner churches', 'Kituo chetu na makanisa washirika')); const inside = computed(() => t('In the app', 'Ndani ya app'));
+// The words are config/front.php, or the administrator's own.
+const PLACES = computed(() => ({ journey: { where: centres.value, to: '/#classes', act: t('See the classes', 'Tazama madarasa') }, weekly: { to: '/#programmes', act: t('See days and times', 'Tazama siku na muda') }, special: { to: '/#special', act: t('See the programmes', 'Tazama programu'), off: !page.value.programmes.length }, bible: { where: inside.value, to: app('bible'), act: go.value }, calling: { where: inside.value, to: app('calling'), act: go.value }, growth: { where: inside.value, to: app('growth'), act: go.value }, library: { where: inside.value, to: '/#library', act: t('See the teachings', 'Tazama mafundisho') }, prayer: { where: inside.value, to: app('prayer'), act: go.value }, partners: { to: '/partner', act: t('Send an application', 'Tuma ombi la ushirika') } }));
+const services = computed(() => Object.entries(page.value.front.services).filter(([k, s]) => !s.off && !PLACES.value[k].off).map(([k, s]) => ({ ...PLACES.value[k], name: t(s.name.en, s.name.sw), text: t(s.text.en, s.text.sw) })));
 </script>
 
 <template>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\About;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
@@ -22,8 +23,8 @@ class MemberDetail extends Model
     public static function rules(bool $need): array
     {
         $rules = [];
-        foreach (config('about') as $key => $q) {
-            if ($q['apart'] ?? false) {
+        foreach (About::questions() as $key => $q) {
+            if (($q['apart'] ?? false) || ($q['off'] ?? false)) {
                 continue;
             }
             $first = $need && ($q['need'] ?? false) ? 'required' : 'nullable';
@@ -33,7 +34,7 @@ class MemberDetail extends Model
             } elseif (isset($q['options'])) {
                 $rules[$key] = [$first, Rule::in(array_keys($q['options']))];
             } else {
-                $rules[$key] = isset($q['number']) ? "nullable|integer|min:0|max:{$q['number']}" : "nullable|string|max:{$q['max']}";
+                $rules[$key] = isset($q['number']) ? "$first|integer|min:0|max:{$q['number']}" : "$first|string|max:{$q['max']}";
             }
         }
 
@@ -57,7 +58,7 @@ class MemberDetail extends Model
     /** One answer in words, for files. */
     public function words(string $key, int $lang = 0): string
     {
-        $options = config("about.$key.options");
+        $options = About::questions()[$key]['options'] ?? null;
 
         return $options ? collect((array) $this->$key)->map(fn ($v) => $options[$v][$lang] ?? $v)->implode('; ') : (string) $this->$key;
     }
