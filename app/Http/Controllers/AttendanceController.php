@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Activity;
+use App\Models\ClassWeek;
+use App\Models\Lesson;
+use App\Models\StudyClass;
+use App\Models\User;
+use App\Services\ClassProgress;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The office operator's list. Members put their own names on it: by saying they will attend an event, or by enrolling in a class.
+ * The operator only ticks who really came. Each tick is saved by itself, so two people can work on the same list.
+ */
+class AttendanceController extends Controller
+{
+    public function index(Request $request)
+    {
+        abort_unless($request->user()->takesAttendance(), 403);
+        $day = $request->validate(['date' => 'nullable|date_format:Y-m-d'])['date'] ?? now()->toDateString();
+        $lessons = Lesson::get()->keyBy('week');
+        $person = fn (User $u, array $more) => $u->only(['id', 'name', 'phone', 'department_id']) + $more;
+
+        $events = Activity::with('people:id,name,phone,department_id')->where('cancelled', false)->where('month_only', false)->where('starts_on', '<=', $day)
+            ->where(fn ($q) => $q->where('starts_on', $day)->orWhere('ends_on', '>=', $day))->orderBy('start_time')->get()
+            ->map(fn (Activity $a) => ['type' => 'event', 'id' => $a->id, 'title_sw' => $a->title_sw, 'title_en' => $a->title_en, 'time' => $a->start_time, 'can_tick' => $a->starts_on <= now()->toDateString(),
+                'people' => $a->people->filter(fn ($u) => $u->pivot->going || $u->pivot->attended)->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => (bool) $u->pivot->going, 'came' => (bool) $u->pivot->attended]))]);
+
+        $weeks = ClassWeek::with(['studyClass.students:id,name,phone,department_id', 'claims:id'])->where('held_on', $day)->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->orWhereIn('id', DB::table('lesson_progress')->select('study_class_id')))->get();
+        $took = DB::table('lesson_progress')->whereIn('user_id', $weeks->flatMap(fn ($w) => $w->studyClass->students->pluck('id'))->unique())->get(['user_id', 'week'])->mapWithKeys(fn ($r) => ["$r->user_id-$r->week" => true]);
+        $classes = $weeks->map(fn (ClassWeek $w) => ['type' => 'class', 'id' => $w->id, 'title_sw' => 'Wiki ya '.$w->week.': '.($w->title ?? $lessons[$w->week]?->title_sw), 'title_en' => 'Week '.$w->week.': '.($w->title ?? $lessons[$w->week]?->title_en),
+            'class' => $w->studyClass->name, 'time' => null, 'can_tick' => $w->mayBeMarked(),
+            'people' => $w->studyClass->students->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => true, 'came' => isset($took["$u->id-$w->week"]), 'says' => $w->claims->contains('id', $u->id)]))]);
+
+        return ['date' => $day, 'today' => now()->toDateString(), 'lists' => [...$classes, ...$events], 'waiting' => $this->waiting($lessons)];
+    }
+
+    /** Days on which a student said they took a class and nobody has ticked them yet. */
+    private function waiting($lessons)
+    {
+        return self::unticked()->join('class_weeks', 'class_weeks.id', '=', 'class_claims.class_week_id')->groupBy('class_weeks.held_on', 'class_weeks.week', 'class_weeks.title')
+            ->selectRaw('class_weeks.held_on as day, class_weeks.week, class_weeks.title, count(*) as total')->orderBy('class_weeks.held_on')->limit(30)->get()
+            ->map(fn ($r) => ['date' => $r->day, 'week' => $r->week, 'title_sw' => $r->title ?? $lessons[$r->week]?->title_sw, 'title_en' => $r->title ?? $lessons[$r->week]?->title_en, 'count' => (int) $r->total]);
+    }
+
+    public static function unticked()
+    {
+        return DB::table('class_claims')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('lesson_progress')->join('class_weeks as cw', 'cw.week', '=', 'lesson_progress.week')->whereColumn('cw.id', 'class_claims.class_week_id')->whereColumn('lesson_progress.user_id', 'class_claims.user_id'));
+    }
+
+    /** One tick, or one tick taken away. Someone who came without putting their name down is added. */
+    public function tick(Request $request, ClassProgress $progress)
+    {
+        abort_unless($request->user()->takesAttendance(), 403);
+        $data = $request->validate(['type' => 'required|in:event,class', 'id' => 'required|integer', 'user_id' => 'required|integer', 'came' => 'required|boolean']);
+        $member = User::active()->findOrFail($data['user_id']);
+
+        if ($data['type'] === 'event') {
+            $event = Activity::where('cancelled', false)->where('month_only', false)->findOrFail($data['id']);
+            abort_if($event->starts_on > now()->toDateString(), 409, __('The day has not come yet.'));
+            $event->people()->syncWithoutDetaching([$member->id => ['attended' => $data['came']]]);
+        } else {
+            $week = ClassWeek::with('studyClass')->findOrFail($data['id']);
+            abort_unless($week->mayBeMarked(), 409, __('The day has not come yet.'));
+            if ($data['came']) {
+                $week->studyClass->students()->syncWithoutDetaching([$member->id]);
+            }
+            $progress->mark($week->studyClass, $week->week, $member, $data['came']);
+        }
+
+        return ['saved' => true];
+    }
+}

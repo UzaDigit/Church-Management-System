@@ -280,4 +280,51 @@ class FeaturesTest extends TestCase
         $this->actingAs($u->fresh())->getJson('/api/state')->assertJsonPath('state.notices.0.read', false);
         $this->postJson('/api/notices/read')->assertOk()->assertJsonPath('state.notices.0.read', true);
     }
+
+    public function test_the_office_operator_only_ticks_who_came(): void
+    {
+        $category = \App\Models\Leadership::where('name_sw', 'Operator wa ofisi')->first();
+        $operator = $this->person('leader', ['name' => 'Operator', 'leadership_id' => $category->id]);
+        [$asha, $juma, $neema] = [$this->person('member', ['name' => 'Asha']), $this->person('member', ['name' => 'Juma']), $this->person('member', ['name' => 'Neema'])];
+        $today = now()->toDateString();
+        $event = Activity::create(['title_sw' => 'Semina', 'title_en' => 'Seminar', 'starts_on' => $today, 'start_time' => '09:00']);
+        $later = Activity::create(['title_sw' => 'Kesho', 'title_en' => 'Later', 'starts_on' => now()->addDays(3)->toDateString()]);
+        $class = \App\Models\StudyClass::create(['name' => 'D1', 'starts_on' => $today]);
+
+        // members put themselves on the lists
+        $this->actingAs($asha)->postJson("/api/activities/{$event->id}/going", ['going' => true])->assertOk();
+        $this->postJson("/api/activities/{$later->id}/going", ['going' => true])->assertOk();
+        $this->postJson("/api/classes/{$class->id}/enrol", ['in' => true])->assertOk();
+        $this->getJson('/api/attendance')->assertForbidden();
+        $tick = fn ($type, $id, $who, $came = true) => $this->postJson('/api/attendance', ['type' => $type, 'id' => $id, 'user_id' => $who->id, 'came' => $came]);
+        $tick('event', $event->id, $asha)->assertForbidden();
+
+        $this->actingAs($operator)->getJson('/api/state')->assertJsonPath('state.me.can.attendance', true)->assertJsonPath('state.me.can.classes', false)->assertJsonPath('state.me.can.activities', false)->assertJsonPath('state.me.can.seeFinance', false);
+        $lists = collect($this->getJson('/api/attendance')->assertOk()->json('lists'));
+        $this->assertSame(['Asha'], array_column($lists->firstWhere('title_sw', 'Semina')['people'], 'name'));
+        $list = $lists->firstWhere('type', 'class');
+        $this->assertSame([['Asha'], [false], true], [array_column($list['people'], 'name'), array_column($list['people'], 'came'), $list['can_tick']]);
+
+        $tick('event', $event->id, $asha)->assertOk();
+        $tick('event', $event->id, $juma)->assertOk();     // came without putting their name down
+        $tick('class', $list['id'], $asha)->assertOk();    // its day has come, though the coordinator has not opened it
+        $tick('class', $list['id'], $neema)->assertOk();
+        $tick('event', $later->id, $asha)->assertStatus(409);
+        $next = $class->weeks()->where('week', 2)->value('id');
+        $tick('class', $next, $asha)->assertStatus(409);
+        $this->assertSame([1, 1], [$asha->fresh()->weeks_completed, $neema->fresh()->weeks_completed]);
+        $this->assertSame(2, $class->students()->count());
+        $people = collect($this->getJson('/api/attendance')->json('lists'))->firstWhere('title_sw', 'Semina')['people'];
+        $this->assertSame([['Asha', true, true], ['Juma', false, true]], array_map(fn ($p) => [$p['name'], $p['listed'], $p['came']], $people));
+        $tick('class', $list['id'], $asha, false)->assertOk();
+        $this->assertSame(0, $asha->fresh()->weeks_completed);
+
+        // a claim waits for the operator until it is ticked
+        $class->weeks()->where('week', 1)->first()->update(['activated_at' => now()]);
+        $this->actingAs($asha)->postJson("/api/classes/{$class->id}/weeks/1/done", ['done' => true])->assertOk();
+        $this->actingAs($operator)->getJson('/api/attendance')->assertJsonPath('waiting.0.count', 1);
+        $tick('class', $list['id'], $asha)->assertOk();
+        $this->getJson('/api/attendance')->assertJsonCount(0, 'waiting');
+        $this->getJson('/api/state')->assertJsonPath('state.counts.attendance', 0);
+    }
 }

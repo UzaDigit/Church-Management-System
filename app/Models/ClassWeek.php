@@ -21,6 +21,9 @@ class ClassWeek extends Model
 
     public function isActive(): bool { return $this->activated_at !== null; }
 
+    /** From its day on, or earlier when the coordinator has opened it. */
+    public function mayBeMarked(): bool { return $this->isActive() || $this->held_on <= now()->toDateString(); }
+
     public function taughtBy(User $user): bool
     {
         return $user->managesClasses() || ($user->isActive() && in_array($user->id, [$this->teacher_id, $this->studyClass->teacher_id], true));

@@ -9,6 +9,7 @@ use App\Models\Notice;
 use App\Models\Resource;
 use App\Models\StudyClass;
 use App\Models\User;
+use App\Services\ClassProgress;
 use App\Services\FileStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -21,6 +22,8 @@ use Illuminate\Validation\Rule;
  */
 class ClassController extends Controller
 {
+    public function __construct(private ClassProgress $progress) {}
+
     public function index(Request $request)
     {
         $me = $request->user();
@@ -100,7 +103,7 @@ class ClassController extends Controller
             abort_unless($class->is_open && $class->enrolling, 409, __('This class is not taking new students.'));
             $class->students()->syncWithoutDetaching([$me->id]);
 
-            return $this->done(__('You have joined the class'));
+            return $this->done(__('You have joined the class. Your name is on the attendance list.'));
         }
         $class->students()->detach($me->id);
 
@@ -175,21 +178,11 @@ class ClassController extends Controller
         $data = $request->validate(['week' => 'required|integer|min:1|max:10', 'ids' => 'present|array', 'ids.*' => 'integer']);
         $row = $class->weeks()->where('week', $data['week'])->firstOrFail();
         abort_unless($row->taughtBy($request->user()), 403);
-        abort_unless($row->isActive(), 409, __('Open this week first.'));
+        abort_unless($row->mayBeMarked(), 409, __('Open this week first.'));
 
-        DB::transaction(function () use ($class, $data) {
-            foreach ($class->students as $student) {
-                $before = DB::table('lesson_progress')->where('user_id', $student->id)->count();
-                $key = ['user_id' => $student->id, 'week' => $data['week']];
-                in_array($student->id, $data['ids'])
-                    ? DB::table('lesson_progress')->insertOrIgnore($key + ['study_class_id' => $class->id, 'created_at' => now(), 'updated_at' => now()])
-                    : DB::table('lesson_progress')->where($key)->delete();
-                $was = $student->weeks_completed;
-                $count = DB::table('lesson_progress')->where('user_id', $student->id)->count();
-                // Weeks an administrator entered by hand before the class are kept.
-                $this->progress($student, $was > $before ? max($was, $count) : $count);
-            }
-        });
+        foreach ($class->students as $student) {
+            $this->progress->mark($class, $row->week, $student, in_array($student->id, $data['ids']));
+        }
 
         return $this->done(__('Saved'));
     }
@@ -214,15 +207,6 @@ class ClassController extends Controller
     /** When the last week opens or the class ends, those with enough classes graduate. */
     private function graduate(StudyClass $class): void
     {
-        $class->students()->get()->each(fn ($s) => $this->progress($s, $s->weeks_completed));
-    }
-
-    private function progress(User $student, int $weeks): void
-    {
-        $was = $student->completed_on;
-        $student->setWeeks($weeks);
-        if (! $was && $student->completed_on) {
-            Notice::send($student->id, 'Congratulations, you have graduated. Your certificate is ready.', 'Hongera, umehitimu. Cheti chako kiko tayari.', 'classes');
-        }
+        $class->students()->get()->each(fn ($s) => $this->progress->update($s, $s->weeks_completed));
     }
 }

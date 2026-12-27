@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
@@ -63,6 +64,8 @@ Route::prefix('api')->group(function () {
         Route::delete('photo', [PhotoController::class, 'destroy']);
         Route::post('notices/read', [SetupController::class, 'readNotices']);
 
+        Route::get('attendance', [AttendanceController::class, 'index']);
+        Route::post('attendance', [AttendanceController::class, 'tick']);
         Route::get('classes', [ClassController::class, 'index']);
         Route::post('classes', [ClassController::class, 'save']);
         Route::put('classes/{class}', [ClassController::class, 'save']);

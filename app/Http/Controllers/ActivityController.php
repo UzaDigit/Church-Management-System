@@ -66,7 +66,7 @@ class ActivityController extends Controller
         $going = $request->validate(['going' => 'required|boolean'])['going'];
         $activity->people()->syncWithoutDetaching([$request->user()->id => ['going' => $going]]);
 
-        return $this->done();
+        return $this->done($going ? __('Your name is on the attendance list') : __('Your name was taken off the list'));
     }
 
     public function attendance(Request $request, Activity $activity)

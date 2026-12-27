@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\AttendanceController;
 use App\Models\Activity;
 use App\Models\Announcement;
 use App\Models\AuditEntry;
@@ -43,7 +44,7 @@ class StateBuilder
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
-            'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
+            'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
         ], 'must_change_password' => $user->must_change_password];
 
@@ -69,6 +70,7 @@ class StateBuilder
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
                 // for the coordinator: weeks whose day has come and are still closed
                 'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
+                'attendance' => $user->takesAttendance() ? AttendanceController::unticked()->count() : 0,
                 'care' => FollowUp::where('assigned_to', $user->id)->whereNull('done_on')->count(),
             ],
         ];

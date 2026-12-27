@@ -92,6 +92,9 @@ class User extends Authenticatable
 
     public function managesClasses(): bool { return $this->may('classes') || ($this->may('department') && $this->guides('programmes')); }
 
+    /** The office operator, and those who manage all events or all classes. */
+    public function takesAttendance(): bool { return $this->may('attendance') || $this->may('activities_all') || $this->managesClasses(); }
+
     public function teachesAny(): bool { return $this->managesClasses() || ($this->isActive() && (StudyClass::where('teacher_id', $this->id)->exists() || ClassWeek::where('teacher_id', $this->id)->exists())); }
 
     public function managesCare(): bool { return $this->may('care') || $this->guides('welfare'); }

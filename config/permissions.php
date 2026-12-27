@@ -18,6 +18,7 @@ return [
         'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry', 'items' => [
             'activities' => ['sw' => 'Matukio na mahudhurio ya idara yake', 'en' => 'Events and attendance of their own department'],
             'activities_all' => ['sw' => 'Matukio na mahudhurio yote kwenye kalenda', 'en' => 'All events and attendance on the calendar'],
+            'attendance' => ['sw' => 'Operator: kuthibitisha waliokuja kwenye matukio na madarasa yote', 'en' => 'Operator: tick who came to every event and class'],
             'classes' => ['sw' => 'Madarasa yote ya uanafunzi', 'en' => 'All discipleship classes'],
             'library' => ['sw' => 'Kuongeza vitu kwenye Maktaba', 'en' => 'Add to the Library'],
             'giftings' => ['sw' => 'Kuona vipawa vya wanachama wa idara yake', 'en' => 'See the giftings of their own department'],

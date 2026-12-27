@@ -17,6 +17,7 @@ const mine = computed(() => [
     (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
+    can.value.attendance && { to: 'attendance', label: t('Attendance', 'Mahudhurio'), n: store.state.counts?.attendance },
     can.value.members && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
     can.value.admin && { to: 'leadership', label: t('Leadership and permissions', 'Uongozi na ruhusa') },
     can.value.admin && { to: 'growth-analysis', label: t('Growth analysis', 'Uchambuzi wa ukuaji') },
@@ -33,7 +34,7 @@ const lead = computed(() => [
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
-const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', 'activities', 'departments', 'expenses'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean));
+const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', can.value.attendance && 'attendance', 'activities', 'departments', 'expenses', 'classes'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean).slice(0, 4));
 </script>
 
 <template>

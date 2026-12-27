@@ -100,12 +100,15 @@
     "Appointed": "Ameteua",
     "Ended leadership of": "Ameondoa uongozi wa",
     "This class is not taking new students.": "Darasa hili halipokei wanafunzi wapya.",
-    "You have joined the class": "Umejiandikisha kwenye darasa",
     "You have left the class": "Umejiondoa kwenye darasa",
     "Opened class week": "Amefungua wiki ya darasa",
     "Closed class week": "Amefunga wiki ya darasa",
     "Week :n is open to the students": "Wiki ya :n imefunguliwa kwa wanafunzi",
     "Week :n is closed again": "Wiki ya :n imefungwa tena",
     "Open this week first.": "Fungua wiki hii kwanza.",
-    "Added to a class": "Ameongeza kwenye darasa"
+    "Added to a class": "Ameongeza kwenye darasa",
+    "You have joined the class. Your name is on the attendance list.": "Umejiandikisha. Jina lako liko kwenye orodha ya mahudhurio.",
+    "Your name is on the attendance list": "Jina lako liko kwenye orodha ya mahudhurio",
+    "Your name was taken off the list": "Jina lako limeondolewa kwenye orodha",
+    "The day has not come yet.": "Siku yake bado haijafika."
 }

@@ -8,7 +8,9 @@ const editable = !!getCurrentInstance().vnode.props?.onEdit;   // only where the
 const a = computed(() => props.activity);
 const open = ref(false);
 const ids = ref([]);
-const showAttendance = () => { ids.value = [...a.value.attended_ids]; open.value = true; };
+const everyone = ref(false);
+const listed = computed(() => store.state.people.filter((p) => everyone.value || a.value.going_ids.includes(p.id) || a.value.attended_ids.includes(p.id)));
+const showAttendance = () => { everyone.value = false; ids.value = [...a.value.attended_ids]; open.value = true; };
 const saveAttendance = async () => { if (await act('POST', `activities/${a.value.id}/attendance`, { ids: ids.value })) open.value = false; };
 const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe shughuli hii?'))) act('DELETE', `activities/${a.value.id}`); };
 </script>
@@ -33,10 +35,11 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
         <AppModal v-if="open" :title="t('Attendance', 'Mahudhurio') + ': ' + tr(a, 'title')" @close="open = false">
             <form @submit.prevent="saveAttendance">
                 <p class="text-secondary">{{ date(a.starts_on) }} · {{ ids.length }} {{ t('marked', 'wamewekwa alama') }}</p>
-                <div v-for="p in store.state.people" :key="p.id" class="form-check py-1">
+                <p v-if="!listed.length" class="mb-2">{{ t('Nobody has put their name down.', 'Hakuna aliyejiandikisha.') }}</p><div v-for="p in listed" :key="p.id" class="form-check py-1">
                     <input :id="'p' + p.id" v-model="ids" type="checkbox" class="form-check-input" :value="p.id">
                     <label :for="'p' + p.id" class="form-check-label">{{ p.name }} <span v-if="a.going_ids.includes(p.id)" class="badge b-plain">{{ t('said yes', 'alithibitisha') }}</span></label>
                 </div>
+                <button v-if="!everyone" type="button" class="btn btn-link p-0 d-block mt-2" @click="everyone = true">{{ t('Someone else came: show all members', 'Kuna mwingine alikuja: onyesha wanachama wote') }}</button>
                 <button class="btn btn-primary mt-3" :disabled="store.busy">{{ t('Save', 'Hifadhi') }}</button>
             </form>
         </AppModal>

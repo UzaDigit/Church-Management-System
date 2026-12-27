@@ -201,8 +201,8 @@ class MembershipTest extends TestCase
         $this->actingAs($asha)->getJson('/api/leadership')->assertForbidden();
         $this->actingAs($admin)->postJson('/api/leadership', ['name_sw' => 'Katibu', 'permissions' => ['members', 'fly']])->assertStatus(422);
         $this->postJson('/api/leadership', ['name_sw' => 'Katibu', 'permissions' => ['members', 'testimonies', 'announce', 'activities_all', 'expenses_approve']])->assertOk();
-        $list = $this->getJson('/api/leadership')->assertJsonCount(4, 'categories')->json('categories');
-        $id = $list[3]['id'];
+        $list = $this->getJson('/api/leadership')->assertJsonCount(5, 'categories')->json('categories');
+        $id = $list[4]['id'];
         $this->putJson("/api/leadership/{$list[0]['id']}", ['name_sw' => 'X', 'permissions' => []])->assertForbidden();   // administrator
         $this->deleteJson("/api/leadership/{$list[1]['id']}")->assertForbidden();                                          // built in
 

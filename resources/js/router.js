@@ -21,6 +21,7 @@ const router = createRouter({
                 page('my-contributions', 'my-contributions', () => import('./pages/MyContributions.vue')),
                 page('testimonies', 'testimonies', () => import('./pages/Testimonies.vue')),
                 page('prayer', 'prayer', () => import('./pages/Prayer.vue')),
+                page('attendance', 'attendance', () => import('./pages/Attendance.vue'), 'attendance'),
                 page('classes', 'classes', () => import('./pages/Classes.vue')),
                 page('calling', 'calling', () => import('./pages/Calling.vue')),
                 page('giftings', 'giftings', () => import('./pages/Giftings.vue'), 'giftings'),
