@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { act, clockNow, me, store, usePage } from '../store';
-import { clock, date, dayName, t, today, tr } from '../i18n';
+import { clock, date, dayName, named, t, today, tr } from '../i18n';
 import { columns } from '../fit';
 import Icon from './Icon.vue';
 import LegalText from './LegalText.vue';
@@ -46,7 +46,7 @@ const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page
 
         <ProgrammeEditor v-if="editing" :programme="editing" @close="editing = null" @saved="saved" />
         <AppModal v-if="open" wide :title="tr(open, 'title')" @close="open = null"><div class="read" :class="{ pic: open.picture }"><div class="aside"><img v-if="open.picture" :src="open.picture" alt="" class="w-100 rounded mb-3"><p class="fw-bold mb-2">{{ when(open) }}</p><MeetingLink v-if="active && open.meeting" :meeting="open.meeting" big class="mb-3" @due="page.reload" /><p v-if="tr(open, 'details')" class="mb-3">{{ tr(open, 'details') }}</p></div><div><LegalText :text="tr(open, 'about')" />
-            <div v-if="open.class" class="klass"><div>{{ t('Class of this programme', 'Darasa la programu hii') }}<b class="d-block fs-5">{{ open.class.name }}</b><span class="small">{{ (open.class.starts_on > today() ? t('Starts ', 'Linaanza ') : t('Started ', 'Lilianza ')) + date(open.class.starts_on) }}</span></div><button type="button" class="btn btn-gold" @click="toClass(open.class.id)">{{ open.class.enrolling ? t('Go to the class and join', 'Nenda kwenye darasa ujiunge') : t('See the class', 'Tazama darasa') }}</button></div>
+            <div v-if="open.class" class="klass"><div>{{ t('Class of this programme', 'Darasa la programu hii') }}<b class="d-block fs-5">{{ named(open.class) }}</b><span class="small">{{ (open.class.starts_on > today() ? t('Starts ', 'Linaanza ') : t('Started ', 'Lilianza ')) + date(open.class.starts_on) }}</span></div><button type="button" class="btn btn-gold" @click="toClass(open.class.id)">{{ open.class.enrolling ? t('Go to the class and join', 'Nenda kwenye darasa ujiunge') : t('See the class', 'Tazama darasa') }}</button></div>
             <div v-if="open.coordinator" class="coord"><div>{{ t('Coordinator', 'Mratibu') }}<b class="d-block fs-5">{{ open.coordinator }}</b></div><div v-if="open.coordinator_phone" class="d-flex gap-2"><a class="btn btn-primary btn-sm" :href="`tel:${open.coordinator_phone}`"><Icon name="phone" /> {{ t('Call', 'Piga simu') }}</a><a class="btn btn-primary btn-sm wa" :href="wa(open)" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a></div></div>
             <button v-if="open.sign" type="button" class="btn w-100 mt-3" :class="open.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(open)">{{ open.going ? t('Take my name off', 'Ondoa jina langu') : open.weekday === undefined ? t('Sign up for this programme', 'Jisajili kwenye programu hii') : t('Sign up for ', 'Jisajili kwa ') + date(open.next_on) }}</button></div></div></AppModal>
 

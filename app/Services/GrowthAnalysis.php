@@ -85,7 +85,7 @@ class GrowthAnalysis
                 'attention' => $rows->where('attention', true)->count(), 'lowest' => array_column(array_slice($areas, 0, 2), 'key')];
         };
         $departments = Department::orderBy('id')->get()->map(fn ($d) => $group('department', $d->only(['name_sw', 'name_en']), $users->where('department_id', $d->id)->pluck('id')));
-        $classes = StudyClass::with('students:id')->latest('id')->limit(30)->get()->map(fn ($c) => $group('class', ['name_sw' => $c->name, 'name_en' => $c->name], $users->whereIn('id', $c->students->pluck('id'))->pluck('id')));
+        $classes = StudyClass::with('students:id')->latest('id')->limit(30)->get()->map(fn ($c) => $group('class', ['name_sw' => $c->name, 'name_en' => $c->english()], $users->whereIn('id', $c->students->pluck('id'))->pluck('id')));
 
         return $departments->concat($classes)->where('members', '>', 0)->sortBy(fn ($g) => $g['average'] ?? 9)->values()->all();
     }

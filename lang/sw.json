@@ -202,5 +202,6 @@
     "Write how many lessons this class has.": "Andika darasa hili lina masomo mangapi.",
     "Some of the last lessons were already held or have notes. They cannot be taken away.": "Baadhi ya masomo ya mwisho tayari yamefanyika au yana maelezo. Hayawezi kuondolewa.",
     "Started a class": "Ameanzisha darasa",
-    "Set the day and the time of this programme in the calendar first, then add the link.": "Weka kwanza siku na saa ya programu hii kwenye kalenda, kisha uongeze link."
+    "Set the day and the time of this programme in the calendar first, then add the link.": "Weka kwanza siku na saa ya programu hii kwenye kalenda, kisha uongeze link.",
+    "Write between :min and :max words. You have :n.": "Andika kati ya maneno :min na :max. Una maneno :n."
 }

@@ -86,7 +86,7 @@ class OrganisationReport
 
         return StudyClass::with(['teacher:id,name', 'centre:id,name'])->withCount(['students', 'students as completed' => fn ($q) => $q->whereNotNull('completed_on'), 'weeks as held' => fn ($q) => $q->where('held_on', '<=', $until)->where(fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at'))])
             ->where('starts_on', '<=', $to)->where(fn ($q) => $q->where('is_open', true)->orWhere('starts_on', '>=', $from)->orWhereHas('weeks', fn ($q) => $q->whereBetween('held_on', [$from, $to])))->orderBy('starts_on')->get()
-            ->map(fn ($c) => ['name' => $c->name, 'teacher' => $c->teacher?->name, 'centre' => $c->centre?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'held' => $c->held, 'average' => $c->held ? (int) round(($came[$c->id] ?? 0) / $c->held) : 0, 'lessons' => $c->lessons, 'completed' => $c->isJourney() ? $c->completed : null, 'is_open' => $c->is_open]);
+            ->map(fn ($c) => ['name' => $c->name, 'name_en' => $c->name_en, 'teacher' => $c->teacher?->name, 'centre' => $c->centre?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'held' => $c->held, 'average' => $c->held ? (int) round(($came[$c->id] ?? 0) / $c->held) : 0, 'lessons' => $c->lessons, 'completed' => $c->isJourney() ? $c->completed : null, 'is_open' => $c->is_open]);
     }
 
     private function bible(string $from, string $to): array

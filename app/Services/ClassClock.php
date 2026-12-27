@@ -49,9 +49,9 @@ class ClassClock
         $class = $week->studyClass;
         $words = $week->words(Lesson::where('week', $week->week)->get()->keyBy('week'));
         [$en, $sw] = $class->part($week->week);
-        $about = fn ($part, $title) => $part === $title ? $class->name : $title;
+        $about = fn ($part, $title, $name) => $part === $title ? $name : $title;
         $live = $week->start_time ?? $class->start_time ? $week->phase() === 'live' : false;
-        Notice::send($class->students()->pluck('users.id'), ($live ? 'The class is on now, '.lcfirst($en).': ' : "$en is open: ").$about($en, $words['title_en']), ($live ? 'Darasa linaendelea sasa, '.lcfirst($sw).': ' : $sw.($class->isJourney() ? ' imefunguliwa: ' : ' limefunguliwa: ')).$about($sw, $words['title_sw']), 'classes', 'class_week', $by === null);
+        Notice::send($class->students()->pluck('users.id'), ($live ? 'The class is on now, '.lcfirst($en).': ' : "$en is open: ").$about($en, $words['title_en'], $class->english()), ($live ? 'Darasa linaendelea sasa, '.lcfirst($sw).': ' : $sw.($class->isJourney() ? ' imefunguliwa: ' : ' limefunguliwa: ')).$about($sw, $words['title_sw'], $class->name), 'classes', 'class_week', $by === null);
         if ($week->week === StudyClass::WEEKS) {
             $this->graduate($class);
         }

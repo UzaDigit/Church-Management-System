@@ -125,6 +125,7 @@ class StateBuilder
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
             'contact' => SiteController::contact(),
+            'testimony_words' => config('kdtc.testimony_words'),
             'about' => About::questions(),
             'front' => SiteController::front(),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),

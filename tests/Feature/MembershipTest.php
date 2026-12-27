@@ -139,10 +139,12 @@ class MembershipTest extends TestCase
     {
         $member = $this->person('member', ['name' => 'Eng. Juma Hamisi']);
         $admin = $this->person('admin');
-        $form = ['title' => 'Healed', 'body' => 'God is good', 'category' => 'healing', 'name_display' => 'first', 'public_consent' => true];
+        $form = ['title' => 'Healed', 'body' => str_repeat('Mungu ni mwema sana. ', 10), 'category' => 'healing', 'name_display' => 'first', 'public_consent' => true];
         $public = fn () => $this->getJson('/api/state')->json('state.public.testimonies');
         $this->actingAs($member)->postJson('/api/testimonies', $form + ['status' => 'approved', 'on_public_page' => true])->assertOk();
         $this->assertSame([], $public());
+        $this->postJson('/api/testimonies', ['body' => 'Asante Yesu'] + $form)->assertJsonValidationErrors('body');
+        $this->postJson('/api/testimonies', ['body' => str_repeat('neno ', 121)] + $form)->assertJsonValidationErrors('body');
         $x = Testimony::first();
         $this->actingAs($member)->postJson("/api/testimonies/{$x->id}/approve")->assertForbidden();
         $this->actingAs($admin)->postJson("/api/testimonies/{$x->id}/approve")->assertOk();

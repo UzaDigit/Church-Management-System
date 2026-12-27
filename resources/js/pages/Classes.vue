@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { act, ask, can, clockNow, me, phase, store, useForm, usePage } from '../store';
 import ClassForm from '../components/ClassForm.vue';
 import MeetingLink from '../components/MeetingLink.vue';
-import { clock, date, t, today, tr, weekday } from '../i18n';
+import { clock, date, named, t, today, tr, weekday } from '../i18n';
 import HelpLine from '../components/HelpLine.vue';
 import Certificate from '../components/Certificate.vue';
 import MaterialForm from '../components/MaterialForm.vue';
@@ -26,11 +26,11 @@ const mine = computed(() => page.data.my_weeks.length);
 const starting = computed(() => page.data.classes.some((c) => c.is_open && c.weeks.some((w) => !w.active && !w.ended && phase(w) !== 'soon')));
 let asked = 0; watch([starting, clockNow], () => { if (starting.value && Date.now() - asked > 15000) { asked = Date.now(); page.reload(); } });
 const state = (c) => (!c.is_open ? 'over' : c.weeks.some((w) => !w.ended && phase(w) === 'live') ? 'live' : phase(c.weeks[0]) === 'soon' ? 'soon' : 'on');
-const finish = async (c) => { if (await ask(c.is_open ? (c.kind !== 'journey' ? t(`End ${c.name} now, before its last lesson?`, `Umalize ${c.name} sasa, kabla ya somo la mwisho?`) : t(`End ${c.name} now, before its last week? Those with ${page.data.needed} classes or more graduate.`, `Umalize ${c.name} sasa, kabla ya wiki ya mwisho? Wenye madarasa ${page.data.needed} au zaidi wanahitimu.`)) : t(`Open ${c.name} again?`, `Ulifungue tena ${c.name}?`)) && await act('PUT', `classes/${c.id}`, { ...Object.fromEntries(['name', 'centre_id', 'teacher_id', 'starts_on', 'enrolling', 'meeting_url', 'start_time', 'about'].map((k) => [k, c[k]])), is_open: !c.is_open })) { editing.value = false; page.reload(); } };
+const finish = async (c) => { if (await ask(c.is_open ? (c.kind !== 'journey' ? t(`End ${named(c)} now, before its last lesson?`, `Umalize ${named(c)} sasa, kabla ya somo la mwisho?`) : t(`End ${named(c)} now, before its last week? Those with ${page.data.needed} classes or more graduate.`, `Umalize ${named(c)} sasa, kabla ya wiki ya mwisho? Wenye madarasa ${page.data.needed} au zaidi wanahitimu.`)) : t(`Open ${named(c)} again?`, `Ulifungue tena ${named(c)}?`)) && await act('PUT', `classes/${c.id}`, { ...Object.fromEntries(['name', 'centre_id', 'teacher_id', 'starts_on', 'enrolling', 'meeting_url', 'start_time', 'about'].map((k) => [k, c[k]])), is_open: !c.is_open })) { editing.value = false; page.reload(); } };
 const after = async (promise) => { if (await promise) page.reload(); };
 // ---- members
 const enrol = (c) => after(act('POST', `classes/${c.id}/enrol`, { in: true }));
-const leave = async (c) => { if (await ask(t(`Leave the class ${c.name}?`, `Ujiondoe kwenye darasa ${c.name}?`))) after(act('POST', `classes/${c.id}/enrol`, { in: false })); };
+const leave = async (c) => { if (await ask(t(`Leave the class ${named(c)}?`, `Ujiondoe kwenye darasa ${named(c)}?`))) after(act('POST', `classes/${c.id}/enrol`, { in: false })); };
 const claim = (c, w) => after(act('POST', `classes/${c.id}/weeks/${w.week}/done`, { done: !w.claimed }));
 // ---- class
 const editing = ref(false);
@@ -72,9 +72,9 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
         <p v-if="page.ready && !page.data.classes.length" class="mb-0">{{ t('No class is open now. You will see it here when the coordinator opens one.', 'Hakuna darasa lililofunguliwa kwa sasa. Utaliona hapa mratibu akilifungua.') }}</p>
 
         <div v-for="c in page.data.classes" :key="c.id" class="card"><div class="card-body">
-            <h2 class="card-title mb-1">{{ c.name }} <span class="badge" :class="{ over: 'b-plain', live: 'b-no', soon: 'b-wait', on: 'b-ok' }[state(c)]">{{ { over: t('Finished', 'Limemalizika'), live: t('On now', 'Linaendelea sasa'), soon: t('Begins ', 'Litaanza ') + date(c.starts_on), on: t('Running', 'Linaendelea') }[state(c)] }}</span> <span v-if="c.enrolled" class="badge b-ok">{{ t('You are enrolled', 'Umejiandikisha') }}</span></h2>
+            <h2 class="card-title mb-1">{{ named(c) }} <span class="badge" :class="{ over: 'b-plain', live: 'b-no', soon: 'b-wait', on: 'b-ok' }[state(c)]">{{ { over: t('Finished', 'Limemalizika'), live: t('On now', 'Linaendelea sasa'), soon: t('Begins ', 'Litaanza ') + date(c.starts_on), on: t('Running', 'Linaendelea') }[state(c)] }}</span> <span v-if="c.enrolled" class="badge b-ok">{{ t('You are enrolled', 'Umejiandikisha') }}</span></h2>
             <div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div>
-            <p v-if="c.about" class="words mt-2 mb-0">{{ c.about }}</p>
+            <p v-if="named(c, 'about')" class="words mt-2 mb-0">{{ named(c, 'about') }}</p>
             <div v-if="c.enrolled && c.kind !== 'journey'" class="mt-2"><b>{{ t(`You took ${c.my_weeks.length} of ${c.weeks.length} lessons`, `Umehudhuria masomo ${c.my_weeks.length} kati ya ${c.weeks.length}`) }}</b></div>
             <div class="d-flex flex-wrap gap-2 my-3">
                 <button v-if="c.is_open && !c.enrolled && c.enrolling" class="btn btn-primary" :disabled="store.busy" @click="enrol(c)">{{ t('Enrol in this class', 'Jiandikishe kwenye darasa hili') }}</button><span v-else-if="c.is_open && !c.enrolled && !can.classes" class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span>
@@ -105,7 +105,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
 
         <ClassForm v-if="editing" :item="editing === true ? null : editing" :people="people" @close="editing = false" @saved="editing = false; page.reload()" @finish="finish(editing)" />
 
-        <AppModal v-if="picking" :title="t('Students of ', 'Wanafunzi wa ') + picking.name" @close="picking = null"><form @submit.prevent="savePick"><label class="form-label" for="sq">{{ t('Search', 'Tafuta') }}</label><input id="sq" v-model="q" type="search" class="form-control mb-2"><div v-for="p in found" :key="p.id" class="form-check py-1"><input :id="'s' + p.id" v-model="pick.data.ids" type="checkbox" class="form-check-input" :value="p.id"><label :for="'s' + p.id" class="form-check-label">{{ p.name }}</label></div><p v-if="pick.problem" class="text-danger">{{ pick.problem }}</p><button class="btn btn-primary mt-3" :disabled="pick.sending">{{ t('Save', 'Hifadhi') }} ({{ pick.data.ids.length }})</button></form></AppModal>
+        <AppModal v-if="picking" :title="t('Students of ', 'Wanafunzi wa ') + named(picking)" @close="picking = null"><form @submit.prevent="savePick"><label class="form-label" for="sq">{{ t('Search', 'Tafuta') }}</label><input id="sq" v-model="q" type="search" class="form-control mb-2"><div v-for="p in found" :key="p.id" class="form-check py-1"><input :id="'s' + p.id" v-model="pick.data.ids" type="checkbox" class="form-check-input" :value="p.id"><label :for="'s' + p.id" class="form-check-label">{{ p.name }}</label></div><p v-if="pick.problem" class="text-danger">{{ pick.problem }}</p><button class="btn btn-primary mt-3" :disabled="pick.sending">{{ t('Save', 'Hifadhi') }} ({{ pick.data.ids.length }})</button></form></AppModal>
 
         <AppModal v-if="planning" :title="part(planning.c, planning.w)" @close="planning = null"><form class="d-grid gap-3" @submit.prevent="savePlan">
             <template v-if="can.classes"><FormField name="title" :form="plan" :label="t('Topic', 'Mada')" maxlength="160" :required="planning.c.kind === 'journey'" /><FormField name="verse" :form="plan" :label="t('Scripture', 'Andiko')" maxlength="120" /><FormField name="held_on" type="date" :form="plan" :label="t('Day', 'Siku')" required /><FormField name="teacher_id" :form="plan" :label="t('Who will teach', 'Atakayefundisha')" :empty="planning.c.teacher ? t('Main teacher: ', 'Mwalimu mkuu: ') + planning.c.teacher : t('Not chosen', 'Hajachaguliwa')" :options="people.map((p) => ({ value: p.id, label: p.name }))" /></template>

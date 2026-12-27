@@ -15,6 +15,9 @@ export const t = (en, sw) => (locale.lang === 'sw' ? sw : en);
 /** Reads name_sw / name_en style fields. */
 export const tr = (row, field = 'name') => (row ? row[`${field}_${locale.lang}`] ?? row[`${field}_sw`] ?? '' : '');
 
+/** A class: its name in English, or the usual one when it has none. */
+export const named = (c, field = 'name') => t(c?.[`${field}_en`] || c?.[field], c?.[field]) ?? '';
+
 const MONTHS = {
     sw: ['Januari', 'Februari', 'Machi', 'Aprili', 'Mei', 'Juni', 'Julai', 'Agosti', 'Septemba', 'Oktoba', 'Novemba', 'Desemba'],
     en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],

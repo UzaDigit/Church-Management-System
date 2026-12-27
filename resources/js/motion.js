@@ -3,8 +3,8 @@
  * The looks are in resources/css/motion.css. Nothing is hidden unless this file runs, and never for people who asked for less motion.
  */
 const PLAY = {
-    line: '#app section h2', fade: '#who .words, #classes .lead, #library .lead, .numbers .head p', curtain: '#leaders .head > :first-child, .team ul',
-    draw: '#services ul, #serve .depts', lamps: '#classes .weeks', rise: '#library .stage, #library .singles ul, #programmes .cards, #special .cards, #testimonies .tes, #partner .who, #partner .steps, .numbers dl', meet: '#partner .ways', fill: '#campaign .meter',
+    line: '#app section h2', fade: '#who .words, #classes .lead, #library .lead, .numbers .head p', curtain: '#who .art, #leaders .head > :first-child, .team ul',
+    draw: '#services ul, #serve .depts', lamps: '#classes .weeks', rise: '#who .pillars, #library .stage, #library .singles ul, #programmes .cards, #special .cards, #testimonies .tes, #partner .who, #partner .steps, .numbers dl', meet: '#partner .ways', fill: '#campaign .meter',
 };
 export function startMotion() {
     const page = document.documentElement;

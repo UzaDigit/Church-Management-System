@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import '../../css/motion.css';
 import { startMotion } from '../motion';
-import { me, store } from '../store';
+import { me, store, usePage } from '../store';
+import Icon from '../components/Icon.vue';
 import { money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import ThemeSwitch from '../components/ThemeSwitch.vue';
@@ -20,6 +21,8 @@ import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
 const percent = computed(() => Math.min(100, (page.value.campaign.raised / page.value.campaign.goal) * 100));
 let stop; onMounted(() => { stop = startMotion(); }); onBeforeUnmount(() => stop?.());
+// The three ways of working, from the About page.
+const info = usePage('public/info', {}); const pillars = computed(() => (info.data.info?.approach ?? []).slice(0, 3));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 </script>
 
@@ -38,7 +41,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
     </div></div><TentScene class="hero-art" /></section>
 
-    <section id="who" class="band who"><div class="container-xl split"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><div><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></div></section>
+    <section id="who" class="band who"><div class="container-xl"><div class="intro"><img class="art" src="/art/journey.svg" alt="" width="1000" height="760"><div><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></div>
+        <ul v-if="pillars.length" class="pillars"><li v-for="(x, i) in pillars" :key="i"><Icon :name="x.icon" :size="30" /><div><h3>{{ t(x.name.en, x.name.sw) }}</h3><p>{{ t(x.text.en, x.text.sw) }}</p></div></li></ul></div></section>
     <PublicLeaders />
     <PublicServices />
     <PublicNumbers />
@@ -72,4 +76,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 .depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 0 1.6rem; } .dept { border-top: 1px solid var(--bs-border-color); padding: .7rem 0; font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
 /* On a computer the heading stands beside its content, so neither leaves an empty half. */
 @media (min-width: 992px) { .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 3.5rem; align-items: start; } .split > h2 { margin: 0; } .split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } .even h2 { margin-bottom: .4rem; } .depts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hero-text { padding-top: clamp(28px, 4.6vw, 70px); } .hero { min-height: 560px; } }
+.who h2 { margin-bottom: .9rem; } .intro { display: grid; gap: 1.4rem; } .art { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 60%; border-radius: 1rem; } .who .words { margin-bottom: 1.2rem; }
+.pillars { list-style: none; margin: 1.6rem 0 0; padding: 0; display: grid; gap: 1.1rem; } .pillars li { display: flex; gap: .9rem; } .pillars .icon { flex: none; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--k-gold); color: var(--k-ink); } .pillars h3 { font-size: 1.25rem; margin: 0 0 .2rem; line-height: 1.15; } .pillars p { margin: 0; line-height: 1.4; }
+@media (min-width: 768px) { .pillars { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin-top: 2rem; } } @media (min-width: 992px) { .intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3.2rem; align-items: center; } }
 </style>

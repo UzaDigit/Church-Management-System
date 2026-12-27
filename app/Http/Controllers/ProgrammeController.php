@@ -30,7 +30,7 @@ class ProgrammeController extends Controller
         return [
             'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + self::online($w, $next[$w->id] ?? null, $user, $going) + ['sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
             'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
-                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + self::online($a, $a, $user, $going) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
+                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + self::online($a, $a, $user, $going) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'name_en', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
         ];
     }
 

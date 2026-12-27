@@ -102,6 +102,12 @@ class TestimonyController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate(['title' => 'required|string|max:100', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(config('kdtc.testimony_categories'))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean', 'show_photo' => 'boolean']);
+        ['min' => $min, 'max' => $max] = config('kdtc.testimony_words');
+        $words = count(preg_split('/\s+/u', (string) $request->input('body'), -1, PREG_SPLIT_NO_EMPTY));
+        if ($words > 0 && ($words < $min || $words > $max)) {
+            $this->refuse('body', __('Write between :min and :max words. You have :n.', ['min' => $min, 'max' => $max, 'n' => $words]));
+        }
+
+        return $request->validate(['title' => 'required|string|max:60', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(config('kdtc.testimony_categories'))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean', 'show_photo' => 'boolean']);
     }
 }

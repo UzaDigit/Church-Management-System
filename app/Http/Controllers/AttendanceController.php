@@ -34,7 +34,7 @@ class AttendanceController extends Controller
         $weeks = ClassWeek::with(['studyClass.students:id,name,phone,department_id', 'claims:id'])->where('held_on', $day)->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->orWhereIn('id', ClassProgress::marks()->select('study_class_id')))->get();
         $took = $weeks->mapWithKeys(fn ($w) => [$w->id => ClassProgress::taken($w->studyClass, $w->studyClass->students->pluck('id'))]);
         $classes = $weeks->map(fn (ClassWeek $w) => ['type' => 'class', 'id' => $w->id] + $this->heading($w, $lessons) + [
-            'class' => $w->studyClass->name, 'time' => $w->start_time ?? $w->studyClass->start_time, 'can_tick' => $w->mayBeMarked(),
+            'class' => $w->studyClass->name, 'class_en' => $w->studyClass->english(), 'time' => $w->start_time ?? $w->studyClass->start_time, 'can_tick' => $w->mayBeMarked(),
             'people' => $w->studyClass->students->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => true, 'came' => in_array($w->week, $took[$w->id][$u->id] ?? []), 'says' => $w->claims->contains('id', $u->id)]))]);
 
         return ['date' => $day, 'today' => now()->toDateString(), 'lists' => [...$classes, ...$events], 'waiting' => $this->waiting($lessons)];
@@ -57,7 +57,7 @@ class AttendanceController extends Controller
             ->selectRaw('class_weeks.id, class_weeks.held_on as day, count(*) as total')->orderBy('class_weeks.held_on')->limit(30)->get();
         $weeks = ClassWeek::with('studyClass')->findMany($rows->pluck('id'))->keyBy('id');
 
-        return $rows->map(fn ($r) => ['date' => $r->day, 'week' => $weeks[$r->id]->week, 'count' => (int) $r->total, 'class' => $weeks[$r->id]->studyClass->name] + $this->heading($weeks[$r->id], $lessons));
+        return $rows->map(fn ($r) => ['date' => $r->day, 'week' => $weeks[$r->id]->week, 'count' => (int) $r->total, 'class' => $weeks[$r->id]->studyClass->name, 'class_en' => $weeks[$r->id]->studyClass->english()] + $this->heading($weeks[$r->id], $lessons));
     }
 
     public static function unticked()

@@ -47,6 +47,9 @@ class StudyClass extends Model
         }
     }
 
+    /** Its name for an English reader. */
+    public function english(): string { return $this->name_en ?: (string) $this->name; }
+
     /** "Week 3" in the journey, "Lesson 3" in any other class: [English, Swahili]. */
     public function part(int $n): array { return $this->isJourney() ? ["Week $n", "Wiki ya $n"] : ["Lesson $n", "Somo la $n"]; }
 

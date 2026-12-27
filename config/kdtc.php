@@ -38,5 +38,6 @@ return [
 
     'payment_methods' => ['M-Pesa', 'Airtel Money', 'Mixx by Yas', 'HaloPesa', 'Bank', 'Cash'],
     'meeting_hours' => 3,   // how long the button of an online meeting stays after its time
+    'testimony_words' => ['min' => 30, 'max' => 120],   // so that testimonies look alike
     'testimony_categories' => ['purpose', 'growth', 'family', 'healing', 'provision', 'salvation'],
 ];

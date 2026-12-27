@@ -43,7 +43,7 @@ class FeaturesTest extends TestCase
     {
         $member = $this->person('member', ['name' => 'Neema Ally']);
         $admin = $this->person('admin');
-        $form = ['title' => 'T', 'body' => 'B', 'category' => 'growth', 'name_display' => 'first', 'public_consent' => true, 'show_photo' => true];
+        $form = ['title' => 'T', 'body' => str_repeat('Mungu ni mwema sana. ', 10), 'category' => 'growth', 'name_display' => 'first', 'public_consent' => true, 'show_photo' => true];
         $public = fn () => $this->getJson('/api/state')->json('state.public.testimonies.0.photo');
         $this->actingAs($member)->postJson('/api/photo', ['image' => 'data:image/svg+xml;base64,PHN2Zz4='])->assertJsonValidationErrors('image');
         $this->actingAs($member)->postJson('/api/photo', ['image' => self::JPEG])->assertOk();
@@ -864,11 +864,12 @@ class FeaturesTest extends TestCase
         $a = \App\Models\Activity::create(['title_sw' => 'Mahusiano na Familia', 'title_en' => 'Family', 'starts_on' => now()->addDays(3)->toDateString(), 'is_public' => true]);
         $this->actingAs($member)->getJson('/api/classes/sources')->assertForbidden();
         $this->actingAs($admin)->getJson('/api/classes/sources')->assertOk()->assertJsonPath('programmes.0.id', $a->id)->assertJsonPath('training.1.name_sw', 'Darasa la uongozi');
-        $new = ['name' => 'Familia', 'starts_on' => now()->toDateString(), 'start_time' => '00:00', 'is_open' => true, 'enrolling' => true, 'kind' => 'programme'];
+        $new = ['name' => 'Familia', 'name_en' => 'Family', 'starts_on' => now()->toDateString(), 'start_time' => '00:00', 'is_open' => true, 'enrolling' => true, 'kind' => 'programme'];
         $this->postJson('/api/classes', $new + ['lessons' => 3])->assertJsonValidationErrors('activity_id');
         $this->postJson('/api/classes', $new + ['activity_id' => $a->id])->assertJsonValidationErrors('lessons');
         $this->postJson('/api/classes', $new + ['activity_id' => $a->id, 'lessons' => 3, 'every' => 2, 'topics' => ['Msamaha']])->assertOk();
         $class = \App\Models\StudyClass::latest('id')->first();
+        $this->assertSame('Family', collect($this->getJson('/api/public/classes')->json('classes'))->firstWhere('id', $class->id)['name_en']);
         $this->assertSame($class->id, $a->fresh()->study_class_id);
         $this->assertSame([now()->toDateString(), now()->addDays(2)->toDateString(), now()->addDays(4)->toDateString()], $class->weeks->pluck('held_on')->all());
 
@@ -895,7 +896,7 @@ class FeaturesTest extends TestCase
             $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/$n/activate", ['active' => true])->assertOk();
             $this->putJson("/api/classes/{$class->id}/week", ['week' => $n, 'ids' => [$member->id]])->assertOk();
         }
-        $this->assertDatabaseHas('notices', ['user_id' => $member->id, 'text_sw' => 'Somo la 2 limefunguliwa: Familia']);
+        $this->assertDatabaseHas('notices', ['user_id' => $member->id, 'text_sw' => 'Somo la 2 limefunguliwa: Familia', 'text_en' => 'Lesson 2 is open: Family']);
         $edit = ['name' => 'Familia', 'starts_on' => $class->starts_on, 'start_time' => '00:00'];
         $this->putJson("/api/classes/{$class->id}", $edit + ['lessons' => 2])->assertJsonValidationErrors('lessons');
         $this->putJson("/api/classes/{$class->id}", $edit + ['lessons' => 5])->assertOk();

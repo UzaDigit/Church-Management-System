@@ -90,7 +90,7 @@ class MemberController extends Controller
         $class = $member->wants_class_id ? StudyClass::where('is_open', true)->where('enrolling', true)->find($member->wants_class_id) : null;
         if ($class) {
             $class->students()->syncWithoutDetaching([$member->id]);
-            Notice::send($member->id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
+            Notice::send($member->id, 'You joined the class: '.$class->english(), 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
         }
         // The programme they signed up for there. A weekly session that has passed gives its next day.
         $event = $member->wants_activity_id ? Activity::find($member->wants_activity_id) : null;

@@ -1,7 +1,7 @@
 <script setup>
 import { nextTick, ref } from 'vue';
 import { useForm, usePage } from '../store';
-import { clock, date, dayName, t, tr } from '../i18n';
+import { clock, date, dayName, named, t, tr } from '../i18n';
 import LegalText from './LegalText.vue';
 import ProgrammeFields from './ProgrammeFields.vue';
 /** Everything visitors read about one programme, in both languages. Day and time stay in the calendar and in System setup. */
@@ -35,7 +35,7 @@ const save = async () => {
         <div v-if="seeing" class="seen"><p v-if="form.data[`details_${lang}`]" class="fw-bold">{{ form.data[`details_${lang}`] }}</p><LegalText :text="form.data[`about_${lang}`]" /></div>
         <template v-else><FormField v-if="!weekly" :key="'d' + lang" :name="`details_${lang}`" type="textarea" rows="2" :form="form" :label="t('Short words on the card', 'Maneno mafupi ya kwenye kadi')" maxlength="2000" />
             <div><FormField :key="lang" :name="`about_${lang}`" type="textarea" rows="13" :form="form" :label="t('Full description', 'Maelezo kamili')" maxlength="12000" /><div class="d-flex flex-wrap align-items-center gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-primary" @click="put('## ')">{{ t('Add a heading', 'Weka kichwa') }}</button><button type="button" class="btn btn-sm btn-outline-primary" @click="put('- ')">{{ t('Add a list item', 'Weka orodha') }}</button><span class="small text-secondary ms-auto">{{ (form.data[`about_${lang}`] ?? '').length.toLocaleString('en-US') }} / 12,000</span></div><div class="form-text">{{ t('A new line starts a new paragraph. If one language is empty, the other is shown.', 'Mstari mpya unaanza aya mpya. Lugha moja ikiwa wazi, itaonekana nyingine.') }}</div></div></template>
-        <FormField v-if="!weekly" name="study_class_id" :form="form" :label="t('Class of this programme', 'Darasa la programu hii')" :empty="t('No class', 'Haina darasa')" :options="classes.data.classes.map((c) => ({ value: c.id, label: `${c.name} (${date(c.starts_on)})` }))" :hint="t('Read more will show a button that takes visitors to this class to enrol.', 'Soma zaidi itaonyesha kitufe kinachompeleka mgeni kwenye darasa hili ajiunge.')" />
+        <FormField v-if="!weekly" name="study_class_id" :form="form" :label="t('Class of this programme', 'Darasa la programu hii')" :empty="t('No class', 'Haina darasa')" :options="classes.data.classes.map((c) => ({ value: c.id, label: `${named(c)} (${date(c.starts_on)})` }))" :hint="t('Read more will show a button that takes visitors to this class to enrol.', 'Soma zaidi itaonyesha kitufe kinachompeleka mgeni kwenye darasa hili ajiunge.')" />
         <ProgrammeFields :form="form" :now="p.picture" />
         <p v-if="form.problem || Object.keys(form.errors).length" class="text-danger mb-0">{{ form.problem || Object.values(form.errors)[0] }}</p>
         <button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>

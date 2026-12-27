@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { api, department, say, store } from '../store';
-import { clock, date, t, today, tr, weekday } from '../i18n';
+import { clock, date, named, t, today, tr, weekday } from '../i18n';
 /** The office operator's page: names are already here, one tap says the person came. */
 const day = ref(today()); const data = ref(null); const problem = ref(''); const q = ref(''); const left = ref(false);
 const adding = ref(null); const find = ref(''); const saving = ref(new Set());
@@ -33,12 +33,12 @@ async function add(p) {
         <p v-if="problem" class="text-danger mb-0">{{ problem }} <button class="btn btn-link p-0 align-baseline" @click="load">{{ t('Try again', 'Jaribu tena') }}</button></p>
 
         <template v-if="data">
-            <div v-if="data.waiting.length" class="card"><div class="card-body"><h2 class="card-title mb-1">{{ t('Say they took a class', 'Wamesema wamehudhuria darasa') }}</h2><p class="small text-secondary mb-2">{{ t('Open the day, check, then tick.', 'Fungua siku hiyo, hakiki, kisha weka tiki.') }}</p><button v-for="w in data.waiting" :key="w.date + w.class + w.week" class="btn btn-sm btn-outline-primary me-2 mb-2" @click="day = w.date">{{ date(w.date) }} · {{ w.class }}, {{ w.week }} ({{ w.count }})</button></div></div>
+            <div v-if="data.waiting.length" class="card"><div class="card-body"><h2 class="card-title mb-1">{{ t('Say they took a class', 'Wamesema wamehudhuria darasa') }}</h2><p class="small text-secondary mb-2">{{ t('Open the day, check, then tick.', 'Fungua siku hiyo, hakiki, kisha weka tiki.') }}</p><button v-for="w in data.waiting" :key="w.date + w.class + w.week" class="btn btn-sm btn-outline-primary me-2 mb-2" @click="day = w.date">{{ date(w.date) }} · {{ named(w, 'class') }}, {{ w.week }} ({{ w.count }})</button></div></div>
             <template v-if="data.lists.length"><input v-model="q" type="search" class="form-control" :aria-label="t('Search for a name', 'Tafuta jina')" :placeholder="t('Search for a name', 'Tafuta jina')"><div class="form-check"><input id="left" v-model="left" type="checkbox" class="form-check-input"><label for="left" class="form-check-label">{{ t('Only those not ticked yet', 'Wasiowekewa tiki tu') }}</label></div></template>
             <p v-else class="mb-0">{{ t('There is no event or class on this day.', 'Hakuna tukio wala darasa siku hii.') }}</p>
 
             <section v-for="l in data.lists" :key="l.type + l.id" class="card"><div class="card-body">
-                <div class="d-flex justify-content-between gap-3"><div><h2 class="card-title mb-0">{{ tr(l, 'title') }}</h2><div class="small text-secondary">{{ [l.class ?? t('Event', 'Tukio'), l.time && clock(l.time)].filter(Boolean).join(' · ') }}</div></div><div class="text-end"><b class="fs-3 num">{{ came(l) }}/{{ l.people.length }}</b><div class="small">{{ t('came', 'wamefika') }}</div></div></div>
+                <div class="d-flex justify-content-between gap-3"><div><h2 class="card-title mb-0">{{ tr(l, 'title') }}</h2><div class="small text-secondary">{{ [l.class ? named(l, 'class') : t('Event', 'Tukio'), l.time && clock(l.time)].filter(Boolean).join(' · ') }}</div></div><div class="text-end"><b class="fs-3 num">{{ came(l) }}/{{ l.people.length }}</b><div class="small">{{ t('came', 'wamefika') }}</div></div></div>
                 <p v-if="!l.can_tick" class="note mt-2 mb-0">{{ t('The day has not come yet. You can see who put their name down; ticking opens on the day.', 'Siku yake bado haijafika. Unaona waliojiandikisha; tiki zitafunguka siku hiyo.') }}</p>
                 <div class="mt-3"><button v-for="p in shown(l)" :key="p.id" type="button" class="person" :class="{ on: p.came }" role="checkbox" :aria-checked="p.came" :disabled="!l.can_tick" @click="tick(l, p)"><span class="box" aria-hidden="true"><svg v-if="p.came" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg></span><span class="flex-grow-1"><b>{{ p.name }}</b><span class="d-block small text-secondary">{{ [tr(department(p.department_id)), p.phone].filter(Boolean).join(' · ') }}</span><span v-if="p.says && !p.came" class="badge b-wait">{{ t('says they came', 'amesema alikuja') }}</span><span v-if="!p.listed" class="badge b-plain">{{ t('had not put their name down', 'hakujiandikisha') }}</span></span></button></div>
                 <p v-if="!l.people.length" class="text-secondary mb-2">{{ t('Nobody has put their name down yet.', 'Bado hakuna aliyejiandikisha.') }}</p><p v-else-if="!shown(l).length" class="text-secondary mb-2">{{ t('No name to show.', 'Hakuna jina la kuonyesha.') }}</p>

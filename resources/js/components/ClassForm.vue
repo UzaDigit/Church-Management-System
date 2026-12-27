@@ -6,8 +6,8 @@ import { clock, date, t, today, tr } from '../i18n';
 const props = defineProps({ item: Object, people: Array });
 const emit = defineEmits(['close', 'saved', 'finish']);
 const c = props.item; const from = usePage(c ? null : 'classes/sources', { training: [], programmes: [] });
-const KEYS = ['name', 'starts_on', 'start_time', 'meeting_url', 'teacher_id', 'centre_id', 'about', 'lessons', 'every', 'enrolling'];
-const JOURNEY = () => ({ name: t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi'), kind: 'journey', activity_id: null, starts_on: today(), start_time: '', meeting_url: '', teacher_id: null, centre_id: null, about: '', lessons: 10, every: 7, topics: '', enrolling: true, is_open: true });
+const KEYS = ['name', 'name_en', 'about_en', 'starts_on', 'start_time', 'meeting_url', 'teacher_id', 'centre_id', 'about', 'lessons', 'every', 'enrolling'];
+const JOURNEY = () => ({ name: 'Safari ya Kugundua Kusudi', name_en: 'Purpose Discovery Journey', about_en: '', kind: 'journey', activity_id: null, starts_on: today(), start_time: '', meeting_url: '', teacher_id: null, centre_id: null, about: '', lessons: 10, every: 7, topics: '', enrolling: true, is_open: true });
 const form = useForm({}); form.reset(c ? { ...Object.fromEntries(KEYS.map((k) => [k, c[k] ?? (['teacher_id', 'centre_id'].includes(k) ? null : '')])), is_open: c.is_open, kind: c.kind } : JOURNEY());
 const source = ref('journey'); const follow = ref(false);
 const chosen = computed(() => { const [k, i] = source.value.split(':'); return from.data[k]?.[i] ?? null; });
@@ -19,13 +19,13 @@ const pull = () => {
     const x = chosen.value; const d = form.data; const keep = { teacher_id: d.teacher_id, centre_id: d.centre_id, enrolling: d.enrolling };
     form.reset({ ...JOURNEY(), ...keep }); follow.value = !!x?.journey;
     if (!x) return;
-    Object.assign(form.data, { name: tr(x), about: tr(x, 'about') });
+    Object.assign(form.data, { name: x.name_sw, name_en: x.name_en, about: x.about_sw, about_en: x.about_en });
     if (programme.value) { const n = days(x); Object.assign(form.data, { activity_id: x.id, starts_on: x.starts_on > today() ? x.starts_on : today(), start_time: x.start_time?.slice(0, 5) ?? '', meeting_url: x.meeting_url ?? '' }); shape(n, n > 1 ? 1 : 7); } else shape('', 7);
 };
 const shape = (lessons = '', every = 7) => { const j = follow.value; Object.assign(form.data, { kind: j ? 'journey' : programme.value ? 'programme' : 'training', lessons: j ? 10 : lessons, every: j ? 7 : every }); };
 const save = async () => {
     const d = form.data; const words = d.topics ?? '';
-    for (const k of ['meeting_url', 'start_time', 'about']) d[k] ||= null;
+    for (const k of ['meeting_url', 'start_time', 'about', 'name_en', 'about_en']) d[k] ||= null;
     const topics = words.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60);
     if (!c) { d.topics = topics; if (own.value && !d.lessons && topics.length) d.lessons = topics.length; }
     const ok = await (c ? form.send('PUT', `classes/${c.id}`) : form.send('POST', 'classes'));
@@ -42,10 +42,12 @@ const first = computed(() => Object.values(form.errors)[0]);
                 <optgroup v-if="from.data.programmes.length" :label="t('Special programmes', 'Programu maalum')"><option v-for="(x, i) in from.data.programmes" :key="x.id" :value="`programmes:${i}`">{{ tr(x) }} ({{ date(x.starts_on, x.month_only) }})</option></optgroup></select>
             <div class="form-text">{{ chosen ? t('The details below were filled in for you. Change them and add the rest.', 'Taarifa hapa chini zimejazwa. Zibadilishe na uongeze nyingine.') : t('Choose, and the form fills itself.', 'Chagua, na fomu itajijaza yenyewe.') }}</div>
             <p v-if="from.problem" class="text-danger mb-0">{{ from.problem }}</p></div>
-        <div v-if="programme" class="col-12"><p class="tip mb-2">{{ t('Read more on this programme will lead visitors to this class.', 'Soma zaidi ya programu hii itampeleka mgeni kwenye darasa hili.') }}<template v-if="chosen.class"> <b>{{ t(`It now leads to “${chosen.class}”; this class will take its place.`, `Kwa sasa inaelekea "${chosen.class}"; darasa hili litachukua nafasi yake.`) }}</b></template><template v-if="chosen.month_only"> {{ t('The programme has only a month, so choose the real day.', 'Programu ina mwezi tu, kwa hiyo chagua siku kamili.') }}</template></p>
+        <div v-if="programme" class="col-12"><p class="tip mb-2">{{ t('Read more on this programme will lead visitors to this class.', 'Soma zaidi ya programu hii itampeleka mgeni kwenye darasa hili.') }}{{ ' ' }}<template v-if="chosen.class"> <b>{{ t(`It now leads to “${chosen.class}”; this class will take its place.`, `Kwa sasa inaelekea "${chosen.class}"; darasa hili litachukua nafasi yake.`) }}</b></template><template v-if="chosen.month_only"> {{ t('The programme has only a month, so choose the real day.', 'Programu ina mwezi tu, kwa hiyo chagua siku kamili.') }}</template></p>
             <div class="form-check"><input id="follow" v-model="follow" type="checkbox" class="form-check-input" @change="shape(days(chosen))"><label class="form-check-label" for="follow">{{ t('This class teaches the Purpose Discovery Journey: ten weeks, and students graduate with its certificate', 'Darasa hili linafundisha Safari ya Kugundua Kusudi: wiki kumi, na wanafunzi wanahitimu na kupata cheti chake') }}</label></div></div>
-        <div class="col-12"><FormField name="name" :form="form" :label="t('Class name', 'Jina la darasa')" maxlength="120" required /></div>
-        <div class="col-12"><FormField name="about" type="textarea" rows="3" :form="form" :label="t('What the class is about (visitors see it)', 'Darasa linahusu nini (wageni wanaona)')" maxlength="3000" /></div>
+        <div class="col-md-6"><FormField name="name" :form="form" :label="t('Class name in Swahili', 'Jina la darasa kwa Kiswahili')" maxlength="120" required /></div>
+        <div class="col-md-6"><FormField name="name_en" :form="form" :label="t('Class name in English', 'Jina la darasa kwa Kiingereza')" :hint="t('Empty: the Swahili name is shown in English too.', 'Ukiacha wazi: jina la Kiswahili litaonekana hata kwa Kiingereza.')" maxlength="120" /></div>
+        <div class="col-md-6"><FormField name="about" type="textarea" rows="4" :form="form" :label="t('What it is about, in Swahili (visitors see it)', 'Linahusu nini, kwa Kiswahili (wageni wanaona)')" maxlength="3000" /></div>
+        <div class="col-md-6"><FormField name="about_en" type="textarea" rows="4" :form="form" :label="t('What it is about, in English', 'Linahusu nini, kwa Kiingereza')" maxlength="3000" /></div>
         <template v-if="own"><div class="col-6"><FormField name="lessons" type="number" min="1" max="60" inputmode="numeric" :form="form" :label="t('Number of lessons', 'Idadi ya masomo')" :required="!form.data.topics" /></div>
             <div class="col-6"><FormField name="every" type="number" min="1" max="60" inputmode="numeric" :form="form" :label="t('Days between lessons', 'Siku kati ya masomo')" :hint="t('7 = every week, 1 = every day', '7 = kila wiki, 1 = kila siku')" required /></div>
             <div v-if="!c" class="col-12"><FormField name="topics" type="textarea" rows="4" :form="form" :label="t('Topics, one on each line (you may add them later)', 'Mada, moja kila mstari (unaweza kuongeza baadaye)')" /></div></template>

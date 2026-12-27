@@ -195,7 +195,7 @@ class ReportDocument
         if ($has('classes')) {
             $d->heading($this->t('Classes and certificates', 'Madarasa na vyeti'));
             count($r['classes']) ? $d->table([$this->t('Class', 'Darasa'), $this->t('Teacher', 'Mwalimu'), $this->t('Students', 'Wanafunzi'), $this->t('Weeks held', 'Wiki'), $this->t('Average', 'Wastani'), $this->t('Graduated', 'Wamehitimu')],
-                collect($r['classes'])->map(fn ($k) => [$k['name'].(($k['centre'] ?? null) ? " ({$k['centre']})" : ''), $k['teacher'] ?? '–', $k['students'], ($k['held'] ?? '–').'/'.($k['lessons'] ?? 10), $k['average'] ?? '–', $k['completed'] ?? '–'])->all(), ['widths' => [30, 20, 13, 11, 12, 14], 'left' => 2]) : $d->text($this->t('No classes were recorded.', 'Hakuna madarasa yaliyorekodiwa.'));
+                collect($r['classes'])->map(fn ($k) => [$this->t(($k['name_en'] ?? null) ?: $k['name'], $k['name']).(($k['centre'] ?? null) ? " ({$k['centre']})" : ''), $k['teacher'] ?? '–', $k['students'], ($k['held'] ?? '–').'/'.($k['lessons'] ?? 10), $k['average'] ?? '–', $k['completed'] ?? '–'])->all(), ['widths' => [30, 20, 13, 11, 12, 14], 'left' => 2]) : $d->text($this->t('No classes were recorded.', 'Hakuna madarasa yaliyorekodiwa.'));
             if (isset($r['certificates'])) {
                 $d->text($this->t('Certificates given in this period: ', 'Vyeti vilivyotolewa kipindi hiki: ').$r['certificates']['given'].' · '.$this->t('in total: ', 'jumla: ').$r['certificates']['all']);
             }
