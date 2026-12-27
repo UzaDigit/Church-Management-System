@@ -93,4 +93,35 @@ class LibraryTest extends TestCase
         $this->postJson('/api/library', ['title' => 'x', 'kind' => 'video', 'ticket' => $ticket])->assertJsonValidationErrors('file');
         $this->assertSame(1, Resource::count());
     }
+
+    public function test_a_teaching_can_be_a_series_in_parts(): void
+    {
+        $admin = $this->person('admin');
+        $add = fn (string $title, array $more = []) => $this->postJson('/api/library', $more + ['title' => $title, 'kind' => 'audio', 'url' => 'https://hidden.test/'.$title]);
+        $this->actingAs($admin);
+        $add('B1', ['series_title' => 'Baraka'])->assertOk();
+        $id = \App\Models\MediaSeries::where('title', 'Baraka')->value('id');
+        $add('B2', ['series_id' => $id])->assertOk();
+        $add('B2-notes', ['series_id' => $id, 'part' => 2, 'kind' => 'document'])->assertOk();
+        $add('B9', ['series_title' => 'baraka ', 'part' => 9])->assertOk();   // the same name is the same series
+        $add('Taarifa')->assertOk();
+        $add('x', ['series_id' => 999])->assertJsonValidationErrors('series_id');
+        $this->assertSame(1, \App\Models\MediaSeries::count());
+        $items = collect($this->getJson('/api/library')->assertJsonCount(1, 'series')->json('items'))->mapWithKeys(fn ($r) => [$r['title'] => [$r['series_id'], $r['part'], $r['id']]]);
+        $this->assertSame([[$id, 1], [$id, 2], [$id, 2], [$id, 9], [null, null]], array_map(fn ($t) => array_slice($items[$t], 0, 2), ['B1', 'B2', 'B2-notes', 'B9', 'Taarifa']));
+
+        // visitors see the names and how many, but no address
+        $seen = $this->getJson('/api/public/classes')->assertJsonPath('series.0.parts', 3)->assertJsonCount(4, 'series.0.items')->assertJsonCount(1, 'library');
+        $this->assertStringNotContainsString('hidden.test', $seen->getContent());
+
+        // move one in, change the series, then take it apart
+        $this->putJson('/api/library/'.$items['Taarifa'][2], ['title' => 'B3', 'series_id' => $id, 'part' => 3])->assertOk();
+        $picture = 'data:image/jpeg;base64,'.base64_encode((function () { ob_start(); imagejpeg(imagecreatetruecolor(16, 9)); return ob_get_clean(); })());
+        $this->putJson("/api/library/series/$id", ['title' => 'Baraka za Mungu', 'thumb' => $picture])->assertOk();
+        $this->get(\App\Models\MediaSeries::find($id)->picture())->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->actingAs($this->person())->putJson("/api/library/series/$id", ['title' => 'X'])->assertForbidden();
+        $this->putJson('/api/library/'.$items['B1'][2], ['title' => 'X'])->assertForbidden();
+        $this->actingAs($admin)->deleteJson("/api/library/series/$id")->assertOk();
+        $this->assertSame(5, \App\Models\Resource::whereNull('series_id')->whereNull('part')->count());
+    }
 }

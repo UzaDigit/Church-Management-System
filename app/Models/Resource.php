@@ -10,7 +10,7 @@ class Resource extends Model
 
     protected function casts(): array
     {
-        return ['week' => 'integer', 'for_class' => 'boolean'];
+        return ['week' => 'integer', 'part' => 'integer', 'for_class' => 'boolean'];
     }
 
     public function classWeeks() { return $this->belongsToMany(ClassWeek::class); }
@@ -25,7 +25,7 @@ class Resource extends Model
     /** What the screens need to show and play it. */
     public function present(): array
     {
-        return $this->only(['id', 'title', 'description', 'url', 'kind', 'file_name', 'file_size', 'for_class']) + [
+        return $this->only(['id', 'title', 'description', 'url', 'kind', 'file_name', 'file_size', 'for_class', 'series_id', 'part']) + [
             'youtube' => self::youtube($this->url), 'drive' => preg_match('~^https://drive\.google\.com/file/d/([\w-]{10,})~', (string) $this->url, $m) ? $m[1] : null,
             'file' => $this->file_key ? "/files/library/{$this->id}" : null, 'thumb' => $this->thumb ? "/files/library/{$this->id}/thumb?v=".$this->updated_at->timestamp : null,
             'date' => $this->created_at->toDateString(),

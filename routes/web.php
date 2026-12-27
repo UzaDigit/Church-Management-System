@@ -25,6 +25,7 @@ use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
 use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SeriesController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TaskController;
@@ -106,6 +107,9 @@ Route::prefix('api')->group(function () {
         Route::get('library', [LibraryController::class, 'index']);
         Route::post('library/upload', [LibraryController::class, 'upload'])->middleware('throttle:60,60');
         Route::post('library', [LibraryController::class, 'store']);
+        Route::put('library/series/{series}', [SeriesController::class, 'update']);
+        Route::delete('library/series/{series}', [SeriesController::class, 'destroy']);
+        Route::put('library/{resource}', [LibraryController::class, 'update'])->whereNumber('resource');
         Route::put('library/{resource}/thumb', [LibraryController::class, 'setThumb']);
         Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
 
@@ -237,6 +241,7 @@ Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middl
 
 // Pictures on the public page.
 Route::get('picha/somo/{week}', [PublicClassController::class, 'weekPicture']);
+Route::get('picha/mfululizo/{series}', [SeriesController::class, 'picture']);
 Route::get('picha/kifaa/{resource}', [PublicClassController::class, 'itemPicture'])->middleware('throttle:120,1');
 
 // The member's own link, sent by email or WhatsApp.

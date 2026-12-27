@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ClassWeek;
 use App\Models\Lesson;
+use App\Models\MediaSeries;
 use App\Models\Resource;
 use App\Models\StudyClass;
 use App\Support\Picture;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Http;
  */
 class PublicClassController extends Controller
 {
-    private const COLUMNS = ['resources.id', 'title', 'description', 'kind', 'url', 'resources.updated_at', 'resources.created_at'];
+    private const COLUMNS = ['resources.id', 'title', 'description', 'kind', 'url', 'series_id', 'part', 'resources.updated_at', 'resources.created_at'];
 
     public function index()
     {
@@ -33,7 +34,9 @@ class PublicClassController extends Controller
                     'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture()]
                     + ($w->isActive() ? ['has_notes' => filled($w->notes), 'materials' => $w->resources->map(fn ($r) => $this->item($r))] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
-            'library' => Resource::where('for_class', false)->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
+            'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->whereHas('items')->latest('updated_at')->limit(12)->get()
+                ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first()]),
+            'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
         ];
     }
 

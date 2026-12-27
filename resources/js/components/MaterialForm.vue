@@ -3,15 +3,16 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { api, useForm } from '../store';
 import { KINDS } from '../labels';
 import { t } from '../i18n';
+import SeriesFields from './SeriesFields.vue';
 import { picture, shrink, thumbSize } from '../pictures';
 /** Adds one video, audio, document or link: to the library, or to one week of a class (weekId). */
-const props = defineProps({ uploads: Object, weekId: Number });
+const props = defineProps({ uploads: Object, weekId: Number, series: { type: Array, default: () => [] }, items: { type: Array, default: () => [] }, inSeries: Number });
 const emit = defineEmits(['close', 'saved']);
 const how = ref(props.uploads ? 'file' : 'link'); const file = ref(null); const sent = ref(0); const busy = ref(false); const thumb = ref(null);
-const form = useForm({ title: '', url: '', kind: 'video', description: '', class_week_id: props.weekId ?? null });
+const form = useForm({ title: '', url: '', kind: 'video', description: '', class_week_id: props.weekId ?? null, series_id: props.inSeries ?? null, series_title: null, part: null });
 let sending = null;
 const accept = computed(() => Object.values(props.uploads ?? {}).flatMap((u) => u.types.map((x) => '.' + x)).join(','));
-const choose = (e) => { file.value = e.target.files[0] ?? null; form.errors = {}; form.problem = ''; if (file.value && !form.data.title) form.data.title = file.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 160); };
+const choose = (e) => { file.value = e.target.files[0] ?? null; form.errors = {}; form.problem = ''; if (file.value && !form.data.title && !form.data.series_id && !form.data.series_title) form.data.title = file.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 160); };
 const chooseThumb = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) thumb.value = (await shrink(f)) ?? thumb.value; };
 const put = (to, f) => new Promise((resolve, reject) => {
     const x = sending = new XMLHttpRequest();
@@ -29,7 +30,7 @@ async function save() {
         const to = await api('POST', 'library/upload', { name: file.value.name, size: file.value.size });
         const small = thumb.value ?? await picture(file.value);
         await put(to, file.value).catch(() => { throw new Error(t('The upload stopped. Check your internet and try again.', 'Upakiaji umekatika. Kagua intaneti kisha jaribu tena.')); });
-        await api('POST', 'library', { title: form.data.title, description: form.data.description, class_week_id: props.weekId ?? null, kind: to.kind, ticket: to.ticket, thumb: small });
+        await api('POST', 'library', { title: form.data.title, description: form.data.description, class_week_id: props.weekId ?? null, series_id: form.data.series_id, series_title: form.data.series_title, part: form.data.part, kind: to.kind, ticket: to.ticket, thumb: small });
         busy.value = false; emit('saved');
     } catch (e) { form.problem = Object.values(e.errors ?? {})[0]?.[0] ?? e.message; } finally { busy.value = false; sending = null; }
 }
@@ -43,6 +44,7 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => { removeEventListe
         <div v-if="uploads" class="d-flex gap-2"><button type="button" class="btn flex-fill" :class="how === 'file' ? 'btn-dark' : 'btn-outline-primary'" :disabled="busy" @click="how = 'file'">{{ t('Upload a file', 'Pakia faili') }}</button><button type="button" class="btn flex-fill" :class="how === 'link' ? 'btn-dark' : 'btn-outline-primary'" :disabled="busy" @click="how = 'link'">{{ t('YouTube or link', 'YouTube au kiungo') }}</button></div>
         <div v-if="how === 'file'"><label class="form-label" for="lib-file">{{ t('Video, audio or document', 'Video, sauti au hati') }}</label><input id="lib-file" type="file" class="form-control" :accept="accept" :disabled="busy" @change="choose"><div class="form-text">{{ t(`Video up to ${uploads.video.max} MB, audio ${uploads.audio.max} MB, documents ${uploads.document.max} MB. Put long videos on YouTube and add the link.`, `Video hadi MB ${uploads.video.max}, sauti MB ${uploads.audio.max}, hati MB ${uploads.document.max}. Video ndefu ziweke YouTube kisha uongeze kiungo.`) }}</div></div>
         <template v-else><FormField name="url" type="url" :form="form" :label="t('Link', 'Kiungo')" placeholder="https://youtube.com/…" required /><FormField name="kind" :form="form" :label="t('Type', 'Aina')" :options="Object.entries(KINDS).map(([value, l]) => ({ value, label: l() }))" /></template>
+        <SeriesFields v-if="!weekId" :form="form" :series="series" :items="items" />
         <FormField name="title" :form="form" :label="t('Title', 'Kichwa')" maxlength="160" required />
         <div><label class="form-label" for="lib-thumb">{{ t('Thumbnail picture (optional)', 'Picha ya utambulisho (si lazima)') }}</label><div class="d-flex align-items-center gap-3"><img v-if="thumb" :src="thumb" class="chosen" :alt="t('Chosen thumbnail', 'Picha uliyochagua')"><input id="lib-thumb" type="file" accept="image/*" class="form-control" :disabled="busy" @change="chooseThumb"></div><button v-if="thumb" type="button" class="btn btn-sm btn-outline-danger mt-2" :disabled="busy" @click="thumb = null">{{ t('Remove picture', 'Ondoa picha') }}</button><div class="form-text">{{ thumbSize() }}</div><div v-if="!thumb" class="form-text">{{ t('Without one, a video uses its own picture.', 'Usipoweka, video itatumia picha yake yenyewe.') }}</div></div>
         <FormField name="description" type="textarea" :form="form" :label="t('Description', 'Maelezo')" maxlength="600" />

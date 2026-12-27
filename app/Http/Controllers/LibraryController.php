@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\ClassWeek;
+use App\Models\MediaSeries;
 use App\Models\Resource;
 use App\Services\FileStorage;
 use App\Support\Picture;
@@ -23,6 +24,7 @@ class LibraryController extends Controller
 
         return [
             'items' => Resource::where('for_class', false)->latest('id')->get()->map(fn (Resource $r) => $r->present() + ['can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id)]),
+            'series' => MediaSeries::orderByDesc('updated_at')->get()->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['picture' => $s->picture(), 'can_edit' => SeriesController::mayEdit($me, $s)]),
             'uploads' => $this->storage->ready() ? collect(config('kdtc.uploads'))->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
         ];
     }
@@ -58,7 +60,7 @@ class LibraryController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600',
             'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:200000',
-        ]);
+        ] + SeriesController::rules());
         $row = ['user_id' => $request->user()->id] + collect($data)->only(['title', 'description', 'kind'])->all();
 
         if ($data['ticket'] ?? null) {
@@ -82,7 +84,8 @@ class LibraryController extends Controller
                 $row['kind'] = 'video';
             }
         }
-        $item = Resource::create($row + ['for_class' => $week !== null]);
+        $item = Resource::create($row + ['for_class' => $week !== null] + ($week ? [] : SeriesController::place($data, $request->user())));
+        MediaSeries::whereKey($item->series_id)->update(['updated_at' => now()]);   // the newest comes first
         $week?->resources()->attach($item->id);
         AuditEntry::record($week ? 'Added to a class' : 'Added to the library', $row['title']);
 
@@ -107,6 +110,17 @@ class LibraryController extends Controller
         abort_unless($resource->thumb && $resource->opensFor($request->user()), 404);
 
         return response(base64_decode($resource->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+    }
+
+    /** Title, words, and the series it belongs to. */
+    public function update(Request $request, Resource $resource)
+    {
+        abort_unless(! $resource->for_class && ($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id)), 403);
+        $data = $request->validate(['title' => 'required|string|max:160', 'description' => 'nullable|string|max:600'] + SeriesController::rules());
+        $resource->update(['title' => $data['title'], 'description' => $data['description'] ?? null] + SeriesController::place($data, $request->user()));
+        AuditEntry::record('Changed a library item', $resource->title);
+
+        return $this->done(__('Saved'));
     }
 
     /** Adds or replaces the picture shown for an item. */
