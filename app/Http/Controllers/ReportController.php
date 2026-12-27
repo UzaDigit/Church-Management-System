@@ -20,12 +20,14 @@ class ReportController extends Controller
         return $report->build(...$this->period($request));
     }
 
-    /** One section of the advanced analytics. Names are for those who look after members. */
+    /** One section of the advanced analytics, if this person may open it. */
     public function analytics(Request $request, string $section, Analytics $analytics)
     {
         [$from, $to] = $this->period($request);
 
-        return $analytics->build($section, $from, $to, $request->user()->isAdmin() || $request->user()->managesCare());
+        abort_unless(in_array($section, Analytics::open($request->user()), true), 403);
+
+        return $analytics->build($section, $from, $to, $request->user());
     }
 
     public function csv(Request $request, ReportBuilder $report)

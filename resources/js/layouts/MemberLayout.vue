@@ -17,7 +17,7 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 const count = (rows, test) => rows?.filter(test).length ?? 0;
 const mine = computed(() => [
     { to: 'home', label: t('Home', 'Nyumbani') }, { to: 'activities', label: t('Events calendar', 'Kalenda ya matukio'), short: t('Calendar', 'Kalenda') }, { to: 'my-contributions', label: t('My contributions', 'Michango yangu'), short: t('Giving', 'Michango') },
-    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.testimonies ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa'), n: store.state.counts?.classes }, { to: 'bible', label: t('Bible reading', 'Kusoma Biblia'), n: store.state.counts?.bible }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, { to: 'calling', label: t('My calling', 'Wito wangu') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
+    { to: 'testimonies', label: t('Testimonies', 'Shuhuda'), n: can.value.testimonies ? count(store.state.testimonies, (x) => x.status === 'pending') : 0 }, { to: 'classes', label: t('Classes', 'Madarasa'), n: store.state.counts?.classes }, { to: 'bible', label: t('Bible reading', 'Kusoma Biblia'), n: store.state.counts?.bible }, { to: 'growth', label: t('Spiritual growth', 'Ukuaji wa kiroho'), n: store.state.counts?.growth }, can.value.analytics.length === 1 && { to: 'reports', label: t('My analytics', 'Takwimu zangu') }, { to: 'calling', label: t('My calling', 'Wito wangu') }, { to: 'library', label: t('Library', 'Maktaba') }, { to: 'prayer', label: t('Prayer requests', 'Maombi') }, { to: 'tasks', label: t('Tasks', 'Kazi'), n: store.state.counts?.tasks },
     (can.value.care || store.state.counts?.care) && { to: 'care', label: t('Member care', 'Ufuatiliaji'), n: store.state.counts?.care }, store.state.shared_reports?.n && { to: 'shared-reports', label: t('Reports shared with me', 'Ripoti nilizoshirikishwa'), n: Number(store.state.shared_reports.fresh) }, { to: 'profile', label: t('My profile', 'Wasifu wangu') }].filter(Boolean));
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
@@ -40,28 +40,28 @@ const lead = computed(() => [
     can.value.department && (can.value.admin || me.value.department_id) && { to: 'department-report', label: can.value.admin ? t('Department reports', 'Ripoti za idara') : t('My department’s report', 'Ripoti ya idara yangu') },
     can.value.seeReport && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
-    can.value.seeReport && { to: 'reports', label: t('Advanced analytics', 'Uchambuzi wa kina') },
+    can.value.analytics.length > 1 && { to: 'reports', label: t('Advanced analytics', 'Uchambuzi wa kina') },
     can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio ya mfumo') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
 // The menu in groups. A group opens its own list; one that holds a single page for this person is shown as that page.
-const GROUPS = [
+const GROUPS = computed(() => [
     { to: ['home'] },
-    { key: 'faith', label: () => t('My spiritual growth', 'Ukuaji wangu'), to: ['bible', 'classes', 'growth', 'calling', 'library'] },
+    { key: 'faith', label: () => t('My spiritual growth', 'Ukuaji wangu'), to: ['bible', 'classes', 'growth', 'calling', 'library', ...(can.value.analytics?.length === 1 ? ['reports'] : [])] },
     { key: 'family', label: () => t('KDTC family', 'Familia ya KDTC'), to: ['activities', 'prayer', 'testimonies'] },
     { key: 'me', label: () => t('My account', 'Akaunti yangu'), to: ['my-contributions', 'tasks', 'shared-reports', 'profile'] },
     { lead: true, to: ['overview'] },
     { lead: true, key: 'people', label: () => t('People', 'Watu'), to: ['members', 'attendance', 'care', 'departments', 'leadership', 'certificates', 'partners'] },
     { lead: true, key: 'spirit', label: () => t('Spiritual progress', 'Maendeleo ya kiroho'), to: ['bible-report', 'growth-analysis', 'giftings'] },
     { lead: true, key: 'money', label: () => t('Money and property', 'Fedha na mali'), to: ['finance', 'expenses', 'projects', 'budget', 'assets'] },
-    { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'department-report', 'statement', 'reports'] },
+    { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'department-report', 'statement', ...(can.value.analytics?.length > 1 ? ['reports'] : [])] },
     { lead: true, key: 'settings', label: () => t('Settings', 'Mipangilio'), to: ['setup', 'site', 'emails'] },
-];
-const groups = computed(() => { const listed = GROUPS.flatMap((g) => g.to); const made = GROUPS.map((g) => ({ ...g, items: g.to.map((k) => all.value.find((i) => i.to === k)).filter(Boolean) })); made.at(-1).items.push(...all.value.filter((i) => !listed.includes(i.to))); return made.filter((g) => g.items.length).map((g) => ({ ...g, n: g.items.reduce((sum, i) => sum + (i.n || 0), 0) })); });
+]);
+const groups = computed(() => { const listed = GROUPS.value.flatMap((g) => g.to); const made = GROUPS.value.map((g) => ({ ...g, items: g.to.map((k) => all.value.find((i) => i.to === k)).filter(Boolean) })); made.at(-1).items.push(...all.value.filter((i) => !listed.includes(i.to))); return made.filter((g) => g.items.length).map((g) => ({ ...g, n: g.items.reduce((sum, i) => sum + (i.n || 0), 0) })); });
 const firstLead = computed(() => groups.value.find((g) => g.lead));
 const opened = ref(null);
 // The group of the present page is open whenever the page changes.
-watch(() => route.name, (name) => { opened.value = GROUPS.find((g) => g.to.includes(name))?.key ?? null; }, { immediate: true });
+watch(() => route.name, (name) => { opened.value = GROUPS.value.find((g) => g.to.includes(name))?.key ?? null; }, { immediate: true });
 const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', can.value.attendance && 'attendance', 'activities', 'departments', 'expenses', 'classes'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean).slice(0, 4));
 </script>
 

@@ -51,7 +51,7 @@ class StateBuilder
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
-            'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
+            'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [],
         ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {

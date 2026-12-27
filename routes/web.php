@@ -203,7 +203,7 @@ Route::prefix('api')->group(function () {
             Route::post('department-reports/remind', [DepartmentReportController::class, 'remind'])->middleware('throttle:10,10');
             Route::post('department-reports/back', [DepartmentReportController::class, 'giveBack']);
         });
-        Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS)->middleware('can:see-report');
+        Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS);
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
         Route::get('shared-reports', [ReportShareController::class, 'mine']);
         Route::get('shared-reports/{report}', [ReportShareController::class, 'open'])->whereNumber('report');

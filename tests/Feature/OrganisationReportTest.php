@@ -149,7 +149,7 @@ class OrganisationReportTest extends TestCase
             Activity::create(['title_sw' => 'Ibada', 'title_en' => 'Service', 'starts_on' => $day])->people()->attach(collect($people)->mapWithKeys(fn ($u) => [$u->id => ['attended' => true]])->all());
         }
         $get = fn (string $section, string $from = '2027-01-01') => $this->actingAs($admin)->getJson("/api/analytics/$section?from=$from&to=2027-04-10")->assertOk();
-        foreach (\App\Services\Analytics::SECTIONS as $section) {
+        foreach (\App\Services\Analytics::open($admin) as $section) {
             $get($section);
         }
         $f = $get('finance', '2027-01-01')->assertJsonPath('unit', 'week')->json();
@@ -163,7 +163,21 @@ class OrganisationReportTest extends TestCase
         $e = $get('engagement')->json();
         $this->assertSame([2, 3, ['Asha Siri']], [$e['engaged']['total'], $e['visits']['total'], array_column($e['drifting']['people'], 'name')]);
         $this->assertNull($this->actingAs($this->person('treasurer'))->getJson('/api/analytics/engagement?from=2027-01-01&to=2027-04-10')->assertOk()->json('drifting.people'));
-        $this->actingAs($b)->getJson('/api/analytics/overview?from=2027-01-01&to=2027-04-10')->assertForbidden();
+        // a member: only their own figures; a leader: their team and what they look after
+        $q = '?from=2027-01-01&to=2027-04-10';
+        foreach (array_diff(\App\Services\Analytics::SECTIONS, ['mine']) as $section) {
+            $this->actingAs($b)->getJson("/api/analytics/$section$q")->assertForbidden();
+        }
+        $this->actingAs($a)->getJson("/api/analytics/mine$q")->assertOk()->assertJsonPath('gifts.total', 6000)->assertJsonPath('visits.total', 1);
+        $this->actingAs($b)->getJson("/api/analytics/mine$q")->assertOk()->assertJsonPath('gifts.total', 0)->assertJsonPath('visits.total', 2);
+        $home = Department::first();
+        $a->update(['department_id' => $home->id]);
+        $leader = $this->person('leader', ['department_id' => $home->id, 'position' => 'leader']);
+        $this->assertContains('team', $this->actingAs($leader)->getJson('/api/state')->json('state.me.can.analytics'));
+        $team = $this->getJson("/api/analytics/team$q")->assertOk();
+        $this->assertSame(['Asha Siri', 'Leader'], array_column($team->json('people'), 'name'));
+        $this->assertStringNotContainsString('6000', $team->getContent());
+        $this->getJson("/api/analytics/finance$q")->assertForbidden();
     }
 
     public function test_leaders_write_for_their_own_department(): void

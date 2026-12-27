@@ -89,6 +89,9 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Classes: ten weeks with a day, topic and teacher each (`class_weeks`). The coordinator opens a week when its day comes; until then the server sends students only the topic, teacher and day. Members enrol themselves, say which classes they took, and a teacher confirms. Seven of ten are enough to graduate (`kdtc.graduate_weeks`), once the last week opens or the class ends: `User::setWeeks`. Materials added inside a class (`resources.for_class`) are not in the library and open only for its students.
 - Library files are private. The browser uploads straight to the storage with a signed address, and only signed-in active members are sent to a file, for four hours at a time. `php artisan kdtc:storage-check` tests the storage.
 
+- Advanced analytics (`App\Services\Analytics`, `Reports.vue`): one section at a time, each compared with the same length of time before it. `Analytics::open($user)` decides the sections: readers of the KDTC report see all, other leaders what they look after and their own team, members only `mine`. Charts: `LineChart`, `TrendCard`, `HeatTable`, `SortTable`, `ColumnChart`, `BarList`.
+- Department reports (`department_reports`, `DepartmentReportController`): a leader writes for their own department and sends it; only sent ones are in the KDTC report. When that report is completed they can no longer change.
+
 Run them with `php artisan test`. They use an in-memory SQLite database.
 
 ## Suggested next steps
