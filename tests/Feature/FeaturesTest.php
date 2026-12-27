@@ -405,7 +405,7 @@ class FeaturesTest extends TestCase
         $this->postJson("/api/classes/{$class->id}/enrol", ['in' => true])->assertUnauthorized();
 
         // registering from the class: in it once approved
-        $this->postJson('/api/register', ['saved' => 'yes', 'saved_when' => '2015', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + ['name' => 'Mgeni', 'phone' => '0755123123', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true, 'wants_class_id' => $class->id])->assertOk();
+        $this->postJson('/api/register', ['profession' => 'Mwalimu', 'children' => 0, 'district' => 'Sinza', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'saved' => 'yes', 'saved_when' => '2015', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + ['name' => 'Mgeni', 'phone' => '0755123123', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true, 'wants_class_id' => $class->id])->assertOk();
         $new = User::where('name', 'Mgeni')->first();
         $this->assertSame(0, $class->students()->count());
         $this->actingAs($admin)->postJson("/api/members/{$new->id}/approve")->assertOk();
@@ -527,8 +527,8 @@ class FeaturesTest extends TestCase
     public function test_member_details_are_asked_and_kept_private(): void
     {
         $form = ['name' => 'Mgeni', 'phone' => '0755123123', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true];
-        $about = ['saved' => 'no', 'saved_ready' => 'yes', 'gender' => 'male', 'age_group' => 'u18', 'marital' => 'single', 'education' => 'secondary', 'work' => 'student'];
-        $this->postJson('/api/register', $form)->assertJsonValidationErrors(['gender', 'age_group', 'marital', 'education', 'work', 'saved']);
+        $about = ['profession' => 'Mwalimu', 'children' => 0, 'district' => 'Sinza', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'saved' => 'no', 'saved_ready' => 'yes', 'gender' => 'male', 'age_group' => 'u18', 'marital' => 'single', 'education' => 'secondary', 'work' => 'student'];
+        $this->postJson('/api/register', $form)->assertJsonValidationErrors(['gender', 'age_group', 'marital', 'education', 'work', 'saved', 'profession', 'children', 'district', 'baptised', 'church_role', 'needs', 'free', 'heard', 'contact_name', 'contact_phone']);
         $this->postJson('/api/register', $form + $about)->assertJsonValidationErrors(['contact_name', 'contact_phone']);
         $this->postJson('/api/register', $form + ['contact_name' => 'Mama', 'contact_phone' => '12'] + $about)->assertJsonValidationErrors('contact_phone');
         $this->assertSame(0, User::where('name', 'Mgeni')->count());   // nothing half saved
@@ -538,7 +538,7 @@ class FeaturesTest extends TestCase
 
         $asha = $this->person('member', ['name' => 'Asha']);
         $this->actingAs($asha)->putJson('/api/about', ['gender' => 'x'] + $about)->assertJsonValidationErrors('gender');
-        $this->putJson('/api/about', ['gender' => 'female', 'age_group' => '25-34', 'profession' => 'Mwalimu', 'user_id' => 1] + $about)->assertOk()->assertJsonPath('state.me.about.profession', 'Mwalimu');
+        $this->putJson('/api/about', ['gender' => 'female', 'age_group' => '25-34', 'profession' => 'Mwalimu', 'user_id' => 1, 'contact_name' => 'Mama', 'contact_phone' => '0755000999'] + $about)->assertOk()->assertJsonPath('state.me.about.profession', 'Mwalimu');
         $this->getJson('/api/members/details')->assertForbidden();
         $this->putJson("/api/members/{$asha->id}/details", $about)->assertForbidden();
         $admin = $this->person('admin');
@@ -556,7 +556,7 @@ class FeaturesTest extends TestCase
     {
         [$admin, $asha] = [$this->person('admin'), $this->person('member', ['name' => 'Asha'])];
         $this->assertStringContainsString('Warumi 10:9-10', $this->getJson('/api/public/legal/salvation')->assertOk()->json('sw'));
-        $about = ['gender' => 'female', 'age_group' => '25-34', 'marital' => 'single', 'education' => 'degree', 'work' => 'student'];
+        $about = ['profession' => 'Mwalimu', 'children' => 0, 'district' => 'Sinza', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'single', 'education' => 'degree', 'work' => 'student'];
         $this->actingAs($asha)->putJson('/api/about', ['saved' => 'yes'] + $about)->assertOk()->assertJsonPath('state.me.about.saved', null);   // not from this form
         $put = fn (array $d) => $this->actingAs($asha)->putJson('/api/about/salvation', $d);
         $put(['saved' => 'yes'])->assertJsonValidationErrors('saved_when');
@@ -581,7 +581,7 @@ class FeaturesTest extends TestCase
     {
         $admin = $this->person('admin');
         $asha = $this->person();
-        $about = ['gender' => 'female', 'age_group' => '25-34', 'marital' => 'single', 'education' => 'degree', 'work' => 'casual'];
+        $about = ['profession' => 'Mwalimu', 'children' => 0, 'district' => 'Sinza', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'single', 'education' => 'degree', 'work' => 'casual'];
         $this->actingAs($asha)->putJson('/api/about', $about)->assertOk();
         $this->putJson('/api/settings/about', [])->assertForbidden();
         $this->putJson('/api/settings/front', [])->assertForbidden();
@@ -596,7 +596,7 @@ class FeaturesTest extends TestCase
         $now = $this->getJson('/api/state')->json('state.public.about');
         $new = array_key_last($now['work']['options']);
         $this->assertSame(['Unafanya kazi gani?', ['casual'], ['Udereva', 'Driving'], true, false], [$now['work']['sw'], $now['work']['hide'], $now['work']['options'][$new], $now['marital']['off'], $now['contact_name']['off'] ?? false]);
-        $this->actingAs($asha)->putJson('/api/about', $about)->assertJsonValidationErrors('district')->assertJsonMissingValidationErrors(['marital', 'work']);
+        $this->actingAs($asha)->putJson('/api/about', ['district' => null] + $about)->assertJsonValidationErrors('district')->assertJsonMissingValidationErrors(['marital', 'work']);
         $this->putJson('/api/about', ['district' => 'Sinza', 'work' => $new] + $about)->assertOk()->assertJsonPath('state.me.about.work', $new)->assertJsonPath('state.me.about.marital', 'single');
         $this->assertStringContainsString('Udereva', $this->actingAs($admin)->get('/export/members.csv')->streamedContent());
         foreach ($all['gender']['options'] as &$o) {

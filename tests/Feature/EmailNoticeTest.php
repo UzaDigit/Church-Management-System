@@ -59,7 +59,7 @@ class EmailNoticeTest extends TestCase
         // a new member, and two notices to one person in one email
         auth()->logout();
         $class = \App\Models\StudyClass::create(['name' => 'Darasa', 'teacher_id' => $treasurer->id, 'starts_on' => now()->toDateString()]);
-        $this->postJson('/api/register', ['saved' => 'yes', 'saved_when' => '2015', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + ['name' => 'Mgeni', 'phone' => '0755123123', 'email' => 'mgeni@k.test', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true, 'wants_class_id' => $class->id])->assertOk();
+        $this->postJson('/api/register', ['profession' => 'Mwalimu', 'children' => 0, 'district' => 'Sinza', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'saved' => 'yes', 'saved_when' => '2015', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + ['name' => 'Mgeni', 'phone' => '0755123123', 'email' => 'mgeni@k.test', 'region' => 'Mbeya', 'church' => 'K', 'password' => 'secret-123', 'agree' => true, 'wants_class_id' => $class->id])->assertOk();
         $this->assertSame(['admin@k.test', 'member_new'], array_values(Email::latest('id')->first()->only(['to', 'event'])));
         $this->actingAs($admin)->putJson('/api/emails', ['on' => true, 'limit' => 250, 'events' => ['member_approved' => ['member'], 'class_joined' => ['member']]])->assertOk();
         $this->postJson('/api/members/'.User::where('name', 'Mgeni')->value('id').'/approve')->assertOk();

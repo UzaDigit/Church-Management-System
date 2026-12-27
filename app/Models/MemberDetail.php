@@ -29,7 +29,7 @@ class MemberDetail extends Model
             }
             $first = $need && ($q['need'] ?? false) ? 'required' : 'nullable';
             if ($q['many'] ?? false) {
-                $rules[$key] = 'nullable|array';
+                $rules[$key] = $first.'|array';
                 $rules[$key.'.*'] = ['distinct', Rule::in(array_keys($q['options']))];
             } elseif (isset($q['options'])) {
                 $rules[$key] = [$first, Rule::in(array_keys($q['options']))];
@@ -38,7 +38,11 @@ class MemberDetail extends Model
             }
         }
 
-        return ['contact_name' => 'nullable|required_if:age_group,u18|string|max:120', 'contact_phone' => 'nullable|required_if:age_group,u18|string|max:30'] + $rules;
+        foreach (['contact_name', 'contact_phone'] as $key) {
+            $rules[$key] .= '|required_if:age_group,u18';
+        }
+
+        return $rules;
     }
 
     /** Keeps only the questions of config/about.php from checked data. */

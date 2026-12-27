@@ -24,7 +24,8 @@ class About
             $q = array_replace($q, array_intersect_key($own, ['sw' => 1, 'en' => 1]));
             if (isset($own['ask']) && self::movable($key, $q)) {
                 $q['need'] = $own['ask'] === 'need';
-                $q['off'] = $own['ask'] === 'off';
+                // Someone under 18 always names a parent or guardian, so the next of kin can be optional but never off.
+                $q['off'] = $own['ask'] === 'off' && ! str_starts_with($key, 'contact_');
             }
             if (isset($q['options'], $own['options'])) {
                 foreach ($own['options'] as $option => $words) {
@@ -39,8 +40,8 @@ class About
         return $all;
     }
 
-    /** The next of kin is needed for someone under 18, and salvation is its own step, so these are always asked. */
-    public static function movable(string $key, array $q): bool { return ! ($q['apart'] ?? false) && ! str_starts_with($key, 'contact_'); }
+    /** Salvation is its own step and is always asked. */
+    public static function movable(string $key, array $q): bool { return ! ($q['apart'] ?? false); }
 
     public static function save(?array $changes): void
     {
