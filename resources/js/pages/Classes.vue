@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { act, ask, can, clockNow, me, phase, store, useForm, usePage } from '../store';
 import LegalText from '../components/LegalText.vue';
+import PosterView from '../components/PosterView.vue';
 import ClassForm from '../components/ClassForm.vue';
 import MeetingLink from '../components/MeetingLink.vue';
 import { clock, date, named, t, today, tr, weekday } from '../i18n';
@@ -34,7 +35,7 @@ const enrol = (c) => after(act('POST', `classes/${c.id}/enrol`, { in: true }));
 const leave = async (c) => { if (await ask(t(`Leave the class ${named(c)}?`, `Ujiondoe kwenye darasa ${named(c)}?`))) after(act('POST', `classes/${c.id}/enrol`, { in: false })); };
 const claim = (c, w) => after(act('POST', `classes/${c.id}/weeks/${w.week}/done`, { done: !w.claimed }));
 // ---- class
-const editing = ref(false);
+const editing = ref(false); const posters = ref(null);   // { c, week }
 const picking = ref(null); const pick = useForm({ ids: [] }); const q = ref('');
 const openPick = (c) => { q.value = ''; pick.reset({ ids: c.students.map((s) => s.id) }); picking.value = c; };
 const savePick = async () => { if (await pick.send('PUT', `classes/${picking.value.id}/students`)) { picking.value = null; page.reload(); } };
@@ -80,12 +81,12 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
             <div class="d-flex flex-wrap gap-2 my-3">
                 <button v-if="c.is_open && !c.enrolled && c.enrolling" class="btn btn-primary" :disabled="store.busy" @click="enrol(c)">{{ t('Enrol in this class', 'Jiandikishe kwenye darasa hili') }}</button><span v-else-if="c.is_open && !c.enrolled && !can.classes" class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span>
                 <template v-if="can.classes"><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="editing = c">{{ t('Edit class', 'Hariri darasa') }}</button></template>
-                <button v-if="c.can_teach && c.students.length" class="btn btn-sm btn-outline-primary" @click="listing = listing === c.id ? null : c.id">{{ t('Progress', 'Maendeleo') }}</button></div>
+                <button v-if="c.can_teach && c.weeks.some((w) => w.picture)" class="btn btn-sm btn-outline-primary" @click="posters = { c }">{{ t('View and download pictures', 'Ona na pakua picha') }}</button><button v-if="c.can_teach && c.students.length" class="btn btn-sm btn-outline-primary" @click="listing = listing === c.id ? null : c.id">{{ t('Progress', 'Maendeleo') }}</button></div>
 
             <div v-if="listing === c.id" class="mb-3"><div v-for="s in c.students" :key="s.id" class="list-row"><div><b>{{ s.name }}</b> <span class="small text-secondary">{{ s.weeks.length }} / {{ c.kind === 'journey' ? page.data.needed : c.weeks.length }}</span><div class="dots flex-wrap"><i v-for="n in c.weeks.length" :key="n" :class="{ on: s.weeks.includes(n) }">{{ n }}</i></div></div><button v-if="c.kind === 'journey' && s.certificate && can.classes" class="btn btn-sm btn-gold" @click="cert = s.certificate">{{ t('Certificate', 'Cheti') }}</button></div></div>
 
             <article v-for="w in c.weeks" :key="w.week" class="week" :class="{ shut: !w.active && !w.ended, due: c.is_open && !w.ended && phase(w) === 'live' }">
-                <div class="line"><span v-if="w.picture" class="pic" :class="{ soft: !w.active && !w.ended && !w.can_teach }"><img :src="t(w.picture_en ?? w.picture, w.picture)" alt="" loading="lazy"><b>{{ w.week }}</b></span><span v-else class="no" :class="{ on: w.active }">{{ w.week }}</span>
+                <div class="line"><component :is="w.can_teach ? 'button' : 'span'" v-if="w.picture" :type="w.can_teach ? 'button' : null" :aria-label="w.can_teach ? t('See the picture: ', 'Ona picha: ') + tr(w, 'title') : null" class="pic" @click="w.can_teach && (posters = { c, week: w.week })" :class="{ soft: !w.active && !w.ended && !w.can_teach }"><img :src="t(w.picture_en ?? w.picture, w.picture)" alt="" loading="lazy"><b>{{ w.week }}</b></component><span v-else class="no" :class="{ on: w.active }">{{ w.week }}</span>
                     <div class="what"><div :class="{ blur: !w.active && !w.ended && !w.can_teach }"><b>{{ tr(w, 'title') }}</b><div class="small">{{ [t(w.verse_en ?? w.verse, w.verse), w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</div></div>
                         <div class="small text-secondary">{{ weekday(w.held_on) }}, {{ date(w.held_on) }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template><template v-if="w.online"> · {{ t('online', 'mtandaoni') }}</template></div><MeetingLink v-if="w.meeting?.online" :meeting="w.meeting" class="mt-1" @due="page.reload" />
                         <div class="d-flex flex-wrap gap-1 mt-1"><span v-if="taken(c, w)" class="badge b-ok">{{ t('Taken', 'Umehudhuria') }}</span><span v-else-if="w.claimed" class="badge b-wait">{{ t('Waiting to be confirmed', 'Inasubiri uthibitisho') }}</span><span v-if="w.ended" class="badge b-plain">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="c.is_open && phase(w) === 'live'" class="badge b-no">● {{ t('On now', 'Linaendelea sasa') }}</span><span v-else-if="phase(w) === 'held'" class="badge b-plain">{{ t('Held', 'Limefanyika') }}</span><span v-else class="badge b-plain">{{ w.active ? t('Opened early', 'Imefunguliwa mapema') : c.kind === 'journey' ? t('Opens by itself on its day', 'Itafunguka yenyewe siku yake') : t('Opens by itself on its day', 'Litafunguka lenyewe siku yake') }}</span><span v-if="w.can_teach && waiting(c, w)" class="badge b-wait">{{ waiting(c, w) }} {{ t('to confirm', 'wa kuthibitisha') }}</span></div></div>
@@ -117,6 +118,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
         <MaterialForm v-if="adding" :uploads="library.data.uploads" :week-id="adding.id" @close="adding = null" @saved="adding = null; page.reload()" />
 
         <AppModal v-if="marking" :title="t(`Who took ${part(marking.c, marking.w, true)}?`, `Nani amehudhuria ${part(marking.c, marking.w, true)}?`)" @close="marking = null"><form @submit.prevent="saveMark"><p class="small text-secondary">{{ t('Those who said they took it are ticked for you. Check, then save.', 'Waliosema wamehudhuria wamewekewa alama. Hakiki, kisha hifadhi.') }}</p><div v-for="s in marking.c.students" :key="s.id" class="form-check py-1"><input :id="'m' + s.id" v-model="mark.data.ids" type="checkbox" class="form-check-input" :value="s.id"><label :for="'m' + s.id" class="form-check-label">{{ s.name }} <span v-if="marking.w.claims.includes(s.id) && !s.weeks.includes(marking.w.week)" class="badge b-wait">{{ t('says they took it', 'amesema amehudhuria') }}</span></label></div><p v-if="mark.problem" class="text-danger">{{ mark.problem }}</p><button class="btn btn-primary mt-3" :disabled="mark.sending">{{ t('Confirm', 'Thibitisha') }} ({{ mark.data.ids.length }})</button></form></AppModal>
+        <PosterView v-if="posters" :of="posters.c" :start="posters.week" @close="posters = null" />
         <Certificate v-if="cert" :item="cert" @close="cert = null" />
     </div>
 </template>
@@ -126,6 +128,6 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
 .dots { display: flex; gap: 3px; margin-top: 4px; } .dots i { width: 24px; text-align: center; border-radius: 4px; background: var(--c-soft); font-style: normal; font-size: .85rem; font-weight: 700; } .dots .on { background: var(--k-gold); color: var(--k-ink); }
 .week { border-top: 1px solid var(--bs-border-color); padding: .85rem 0; } .week.due { background: var(--c-note); margin: 0 -.6rem; padding: .85rem .6rem; } .line { display: flex; gap: .75rem; align-items: flex-start; } .what { flex: 1; min-width: 0; }
 .no { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; background: var(--c-soft); color: var(--t-dim); } .no.on { background: var(--k-act); color: #fff; }
-.pic { position: relative; flex: none; width: 96px; aspect-ratio: 16 / 9; border-radius: .5rem; overflow: hidden; } .pic img { width: 100%; height: 100%; object-fit: cover; } .pic.soft img { filter: blur(4px); } .pic b { position: absolute; left: 4px; bottom: 4px; min-width: 1.5em; text-align: center; border-radius: .3rem; background: var(--k-gold); color: var(--k-ink); line-height: 1.4; }
+.pic { padding: 0; border: 0; background: none; text-align: left; position: relative; flex: none; width: 96px; aspect-ratio: 16 / 9; border-radius: .5rem; overflow: hidden; } .pic img { width: 100%; height: 100%; object-fit: cover; } .pic.soft img { filter: blur(4px); } .pic b { position: absolute; left: 4px; bottom: 4px; min-width: 1.5em; text-align: center; border-radius: .3rem; background: var(--k-gold); color: var(--k-ink); line-height: 1.4; }
 .blur { filter: blur(1.1px); opacity: .62; } .open { margin-top: .85rem; padding: 1rem; border-radius: .5rem; background: var(--c-card); } .shelf { max-height: 220px; overflow: auto; }
 </style>
