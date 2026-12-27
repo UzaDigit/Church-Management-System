@@ -856,4 +856,54 @@ class FeaturesTest extends TestCase
         $this->actingAs($admin)->putJson("/api/activities/$id", ['image' => null, 'no_image' => true] + $form)->assertOk();
         $this->get($p['picture'])->assertNotFound();
     }
+
+    public function test_a_training_or_programme_becomes_a_class_that_does_not_graduate_anyone(): void
+    {
+        $admin = $this->person('admin');
+        $member = $this->person('member');
+        $a = \App\Models\Activity::create(['title_sw' => 'Mahusiano na Familia', 'title_en' => 'Family', 'starts_on' => now()->addDays(3)->toDateString(), 'is_public' => true]);
+        $this->actingAs($member)->getJson('/api/classes/sources')->assertForbidden();
+        $this->actingAs($admin)->getJson('/api/classes/sources')->assertOk()->assertJsonPath('programmes.0.id', $a->id)->assertJsonPath('training.1.name_sw', 'Darasa la uongozi');
+        $new = ['name' => 'Familia', 'starts_on' => now()->toDateString(), 'start_time' => '00:00', 'is_open' => true, 'enrolling' => true, 'kind' => 'programme'];
+        $this->postJson('/api/classes', $new + ['lessons' => 3])->assertJsonValidationErrors('activity_id');
+        $this->postJson('/api/classes', $new + ['activity_id' => $a->id])->assertJsonValidationErrors('lessons');
+        $this->postJson('/api/classes', $new + ['activity_id' => $a->id, 'lessons' => 3, 'every' => 2, 'topics' => ['Msamaha']])->assertOk();
+        $class = \App\Models\StudyClass::latest('id')->first();
+        $this->assertSame($class->id, $a->fresh()->study_class_id);
+        $this->assertSame([now()->toDateString(), now()->addDays(2)->toDateString(), now()->addDays(4)->toDateString()], $class->weeks->pluck('held_on')->all());
+
+        // a member who took week 1 of the journey has not taken lesson 1 of this class
+        $journey = \App\Models\StudyClass::create(['name' => 'Safari', 'starts_on' => now()->toDateString()]);
+        $journey->students()->attach($member->id);
+        $class->students()->attach($member->id);
+        $this->putJson("/api/classes/{$journey->id}/week", ['week' => 1, 'ids' => [$member->id]])->assertOk();
+        $mine = fn () => collect($this->actingAs($member)->getJson('/api/classes')->assertOk()->json('classes'))->firstWhere('id', $class->id);
+        $this->assertSame([], $mine()['my_weeks']);
+        $this->assertSame(['Msamaha', 'Somo la 2'], [$mine()['weeks'][0]['title_sw'], $mine()['weeks'][1]['title_sw']]);
+        $this->postJson("/api/classes/{$class->id}/weeks/1/done", ['done' => true])->assertOk();
+        $this->assertSame(1, \App\Http\Controllers\AttendanceController::unticked()->count());
+        $lists = $this->actingAs($admin)->getJson('/api/attendance')->assertOk()->assertJsonPath('waiting.0.title_sw', 'Somo la 1: Msamaha')->json('lists');
+        $list = collect($lists)->firstWhere('class', 'Familia');
+        $this->assertFalse($list['people'][0]['came']);
+        $this->postJson('/api/attendance', ['type' => 'class', 'id' => $list['id'], 'user_id' => $member->id, 'came' => true])->assertOk();
+        $this->assertSame(0, \App\Http\Controllers\AttendanceController::unticked()->count());
+        $this->assertSame([1], $mine()['my_weeks']);
+        $this->assertSame(1, $member->fresh()->weeks_completed);
+
+        // all lessons taken and the class ended: still no graduation
+        foreach ([2, 3] as $n) {
+            $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/$n/activate", ['active' => true])->assertOk();
+            $this->putJson("/api/classes/{$class->id}/week", ['week' => $n, 'ids' => [$member->id]])->assertOk();
+        }
+        $this->assertDatabaseHas('notices', ['user_id' => $member->id, 'text_sw' => 'Somo la 2 limefunguliwa: Familia']);
+        $edit = ['name' => 'Familia', 'starts_on' => $class->starts_on, 'start_time' => '00:00'];
+        $this->putJson("/api/classes/{$class->id}", $edit + ['lessons' => 2])->assertJsonValidationErrors('lessons');
+        $this->putJson("/api/classes/{$class->id}", $edit + ['lessons' => 5])->assertOk();
+        $this->assertSame(5, $class->weeks()->count());
+        $this->putJson("/api/classes/{$class->id}", $edit + ['lessons' => 4, 'is_open' => false])->assertOk();
+        $this->assertSame([4, 1, null], [$class->weeks()->count(), $member->fresh()->weeks_completed, $member->fresh()->completed_on]);
+        $this->putJson("/api/classes/{$journey->id}", ['name' => 'Safari', 'starts_on' => $journey->starts_on, 'lessons' => 2])->assertOk();
+        $this->assertSame(10, $journey->weeks()->count());
+        $this->getJson('/api/analytics/discipleship?from='.now()->subMonth()->toDateString().'&to='.now()->toDateString())->assertOk();
+    }
 }

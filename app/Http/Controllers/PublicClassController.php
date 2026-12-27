@@ -31,9 +31,9 @@ class PublicClassController extends Controller
 
         return [
             'now' => now()->timestamp, 'needed' => config('kdtc.graduate_weeks'),
-            'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'centre_id', 'starts_on', 'enrolling']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
-                'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week, 'title_sw' => $w->title ?? $lessons[$w->week]?->title_sw, 'title_en' => $w->title ?? $lessons[$w->week]?->title_en, 'verse' => $w->verse ?? $lessons[$w->week]?->verse,
-                    'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->setRelation('studyClass', $c)->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture()]
+            'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
+                'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week] + $w->setRelation('studyClass', $c)->words($lessons) + [
+                    'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture()]
                     + ($w->isActive() ? ['has_notes' => filled($w->notes), 'materials' => $w->resources->map(fn ($r) => $this->item($r))] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
             'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb')])->whereHas('items')->latest('updated_at')->limit(12)->get()

@@ -195,5 +195,11 @@
     "Suspended": "Imesimamishwa",
     "Deleted. You can put it back from the bin within 30 days.": "Imefutwa. Unaweza kuirudisha kutoka kwenye kapu ndani ya siku 30.",
     "Put back": "Imerudishwa",
-    "Deleted for ever": "Imefutwa kabisa"
+    "Deleted for ever": "Imefutwa kabisa",
+    "Lesson :n is open to the students": "Somo la :n limefunguliwa kwa wanafunzi",
+    "Lesson :n is closed again": "Somo la :n limefungwa tena",
+    "Lesson :n has ended": "Somo la :n limemalizika",
+    "Write how many lessons this class has.": "Andika darasa hili lina masomo mangapi.",
+    "Some of the last lessons were already held or have notes. They cannot be taken away.": "Baadhi ya masomo ya mwisho tayari yamefanyika au yana maelezo. Hayawezi kuondolewa.",
+    "Started a class": "Ameanzisha darasa"
 }

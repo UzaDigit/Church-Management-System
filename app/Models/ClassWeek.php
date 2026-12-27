@@ -4,8 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
-/** One of the ten weeks of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
+/** One week or lesson of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
 class ClassWeek extends Model
 {
     protected $guarded = ['id'];
@@ -21,6 +22,15 @@ class ClassWeek extends Model
     public function resources() { return $this->belongsToMany(Resource::class); }
 
     public function claims() { return $this->belongsToMany(User::class, 'class_claims'); }
+
+    /** The topic and scripture as shown. Without its own, a week of the journey takes the usual ones; any other lesson is only numbered. $lessons: Lesson by week. */
+    public function words(Collection $lessons): array
+    {
+        $usual = $this->studyClass->isJourney() ? $lessons[$this->week] ?? null : null;
+        [$en, $sw] = $this->studyClass->part($this->week);
+
+        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse];
+    }
 
     /** Address of the lesson's picture, open to everyone. */
     public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }

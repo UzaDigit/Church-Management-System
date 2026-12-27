@@ -132,6 +132,7 @@ class Analytics
 
         return $this->engaged ??= DB::table('activity_user')->join('activities', 'activities.id', '=', 'activity_user.activity_id')->where('attended', true)->where('starts_on', '>=', $since)->get(['user_id', 'starts_on as day'])
             ->concat(DB::table('bible_reads')->where('read_on', '>=', $since)->distinct()->get(['user_id', 'read_on as day']))
+            ->concat(DB::table('class_attendance')->where('created_at', '>=', $since)->get(['user_id', 'created_at as day'])->each(fn ($r) => $r->day = substr($r->day, 0, 10)))
             ->concat(DB::table('lesson_progress')->where('created_at', '>=', $since)->get(['user_id', 'created_at as day'])->each(fn ($r) => $r->day = substr($r->day, 0, 10)));
     }
 
@@ -296,7 +297,7 @@ class Analytics
     {
         $users = $this->active();
         $ids = $users->pluck('id');
-        $took = DB::table('lesson_progress')->whereNotNull('study_class_id')->groupBy('study_class_id', 'week')->selectRaw('study_class_id, week, count(*) as n')->get()->groupBy('study_class_id');
+        $took = ClassProgress::marks()->groupBy('study_class_id', 'week')->selectRaw('study_class_id, week, count(*) as n')->get()->groupBy('study_class_id');
         $reads = DB::table('bible_reads')->where('read_on', '>=', $this->first->toDateString())->get(['user_id', 'read_on as day']);
         $growth = $this->growth->overview($this->to);
 
@@ -306,7 +307,7 @@ class Analytics
             // How far the members have come: a person at week 6 also passed weeks 1 to 5.
             'weeks' => collect(range(1, StudyClass::WEEKS))->map(fn ($w) => ['week' => $w, 'value' => $users->where('weeks_completed', '>=', $w)->count()]),
             'classes' => StudyClass::with(['teacher:id,name', 'weeks:id,study_class_id,week,held_on'])->withCount(['students', 'students as graduated' => fn ($q) => $q->whereNotNull('completed_on')])->where('starts_on', '<=', $this->to->toDateString())->latest('starts_on')->limit(12)->get()
-                ->map(fn ($c) => ['name' => $c->name, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'graduated' => $c->graduated,
+                ->map(fn ($c) => ['name' => $c->name, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'graduated' => $c->isJourney() ? $c->graduated : null,
                     'weeks' => $c->weeks->map(fn ($w) => $w->held_on > now()->toDateString() ? null : (int) (($took[$c->id] ?? collect())->firstWhere('week', $w->week)->n ?? 0))]),
             'growth' => collect(config('growth.areas'))->map(fn ($a, $k) => ['name_sw' => $a['sw'], 'name_en' => $a['en'], 'first' => $growth['first'][$k] ?? null, 'now' => ($growth['last'] ?? $growth['now'])[$k] ?? null])->values(),
             'growth_people' => ['took' => $growth['took_part'], 'compared' => $growth['compared'], 'least' => $growth['least'], 'of' => $ids->count()],

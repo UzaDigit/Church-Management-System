@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Activity;
 use App\Models\AuditEntry;
 use App\Models\ClassWeek;
 use App\Models\Lesson;
 use App\Models\Notice;
 use App\Models\Resource;
+use App\Models\Setting;
 use App\Models\StudyClass;
 use App\Models\User;
 use App\Services\ClassClock;
@@ -20,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Classes that walk through the ten weeks of Safari ya Kugundua Kusudi. The coordinator opens each week when its day comes;
+ * Classes: Safari ya Kugundua Kusudi with its ten weeks, or one made from an area of training or a special programme with its own lessons. The coordinator opens each week when its day comes;
  * members enrol themselves; a teacher confirms who took each class. Graduation: User::setWeeks.
  */
 class ClassController extends Controller
@@ -35,16 +37,18 @@ class ClassController extends Controller
         $lessons = Lesson::inOrder()->get(['week', 'title_sw', 'title_en', 'verse'])->keyBy('week');
         $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id'])->orderByDesc('is_open')->orderByDesc('starts_on')
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('teacher_id', $me->id)->orWhereHas('weeks', fn ($w) => $w->where('teacher_id', $me->id))->orWhereHas('students', fn ($s) => $s->whereKey($me->id))))->get();
-        $done = DB::table('lesson_progress')->whereIn('user_id', $classes->flatMap->students->pluck('id')->push($me->id)->unique())->get(['user_id', 'week'])->groupBy('user_id')->map->pluck('week');
+        $journey = ClassProgress::taken(new StudyClass, $classes->filter->isJourney()->flatMap->students->pluck('id')->push($me->id)->unique());
 
         return [
-            'my_weeks' => $done[$me->id] ?? [], 'needed' => config('kdtc.graduate_weeks'),
-            'classes' => $classes->map(function (StudyClass $c) use ($me, $manage, $done, $lessons) {
+            'my_weeks' => $journey[$me->id] ?? [], 'needed' => config('kdtc.graduate_weeks'),
+            'classes' => $classes->map(function (StudyClass $c) use ($me, $manage, $journey, $lessons) {
+                $done = $c->isJourney() ? $journey : ClassProgress::taken($c, $c->students->pluck('id'));
                 $enrolled = $c->students->contains('id', $me->id);
                 $c->weeks->each->setRelation('studyClass', $c);
                 $teaches = $c->weeks->contains(fn ($w) => $w->taughtBy($me));
 
-                return $c->only(['id', 'name', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling']) + [
+                return $c->only(['id', 'name', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'lessons', 'every']) + [
+                    'my_weeks' => $done[$me->id] ?? [],
                     'last_on' => $c->weeks->max('held_on'),
                     'teacher' => $c->teacher?->name, 'start_time' => $c->start_time, 'meeting_url' => $manage || $teaches ? $c->meeting_url : null, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
                     'weeks' => $c->weeks->map(fn ($w) => $this->week($w, $c, $lessons, $me, $enrolled)),
@@ -58,9 +62,8 @@ class ClassController extends Controller
     /** What this person may see of one week. The inside of a week that is not active goes only to those who teach it. */
     private function week(ClassWeek $w, StudyClass $c, Collection $lessons, User $me, bool $enrolled): array
     {
-        $lesson = $lessons[$w->week] ?? null;
         $teach = $w->taughtBy($me);
-        $row = ['week' => $w->week, 'title_sw' => $w->title ?? $lesson?->title_sw, 'title_en' => $w->title ?? $lesson?->title_en, 'verse' => $w->verse ?? $lesson?->verse,
+        $row = ['week' => $w->week] + $w->words($lessons) + [
             'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
@@ -76,8 +79,9 @@ class ClassController extends Controller
     {
         abort_unless($request->user()->managesClasses(), 403);
         $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'starts_on' => 'required|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
+        $data += $request->validate(['about' => 'nullable|string|max:3000', 'every' => 'integer|min:1|max:60', 'lessons' => 'integer|min:1|max:60']);
         $before = $class?->teacher_id;
-        $class = $class?->exists ? tap($class)->update($data) : StudyClass::create($data);
+        $class = $class?->exists ? $this->change($class, $data) : $this->start($request, $data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
             Notice::send($class->teacher_id, 'You teach the class: '.$class->name, 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes', 'class_teacher');
         }
@@ -86,6 +90,65 @@ class ClassController extends Controller
         }
 
         return $this->done(__('Saved'));
+    }
+
+    /** What a class can be made from: the areas of training on the About page, and the special programmes that are still to come. */
+    public function sources(Request $request)
+    {
+        abort_unless($request->user()->managesClasses(), 403);
+
+        return [
+            'training' => collect(Setting::read('info', config('info'))['training'] ?? [])->map(fn ($x) => ['name_sw' => $x['name']['sw'], 'name_en' => $x['name']['en'], 'about_sw' => $x['text']['sw'], 'about_en' => $x['text']['en']])->values(),
+            'programmes' => Activity::upcoming()->with('studyClass:id,name,is_open')->whereNull('weekly_session_id')->orderBy('starts_on')->limit(60)->get()
+                ->map(fn (Activity $a) => ['id' => $a->id, 'name_sw' => $a->title_sw, 'name_en' => $a->title_en, 'about_sw' => $a->details_sw, 'about_en' => $a->details_en ?? $a->details_sw] + $a->only(['starts_on', 'ends_on', 'month_only', 'start_time', 'meeting_url'])
+                    + ['journey' => (bool) preg_match('/kugundua kusudi|purpose discovery/i', "$a->title_sw $a->details_sw $a->details_en"), 'class' => $a->studyClass?->is_open ? $a->studyClass->name : null]),
+        ];
+    }
+
+    /** A new class. One made from a special programme is linked to it, so "Read more" leads visitors here. */
+    private function start(Request $request, array $data): StudyClass
+    {
+        $more = $request->validate(['kind' => 'nullable|in:journey,training,programme', 'activity_id' => 'nullable|required_if:kind,programme|integer|exists:activities,id', 'topics' => 'nullable|array|max:60', 'topics.*' => 'nullable|string|max:160']);
+        $kind = $more['kind'] ?? 'journey';
+        if ($kind === 'journey') {
+            unset($data['lessons'], $data['every']);
+        } elseif (! isset($data['lessons'])) {
+            $this->refuse('lessons', __('Write how many lessons this class has.'));
+        }
+
+        return DB::transaction(function () use ($data, $more, $kind) {
+            $class = StudyClass::create($data + ['kind' => $kind]);
+            if ($kind !== 'journey') {
+                foreach ($class->weeks as $w) {
+                    $w->update(['title' => trim($more['topics'][$w->week - 1] ?? '') ?: null]);
+                }
+            }
+            if ($id = $more['activity_id'] ?? null) {
+                Activity::whereKey($id)->whereNull('weekly_session_id')->first()?->update(['study_class_id' => $class->id]);
+            }
+            AuditEntry::record('Started a class', $class->name);
+
+            return $class;
+        });
+    }
+
+    /** The journey always has ten weeks. Another class may get more lessons, or lose the last ones that have not been held. */
+    private function change(StudyClass $class, array $data): StudyClass
+    {
+        if ($class->isJourney()) {
+            unset($data['lessons'], $data['every']);
+        }
+        $extra = $class->weeks()->where('week', '>', $data['lessons'] ?? $class->lessons);
+        if ((clone $extra)->where(fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at')->orWhere('held_on', '<', now()->toDateString())->orWhereHas('resources')->orWhereNotNull('notes'))->exists()) {
+            $this->refuse('lessons', __('Some of the last lessons were already held or have notes. They cannot be taken away.'));
+        }
+        DB::transaction(function () use ($class, $data, $extra) {
+            $class->update($data);
+            $extra->reorder()->delete();
+            $class->plan();
+        });
+
+        return $class;
     }
 
     public function students(Request $request, StudyClass $class)
@@ -127,16 +190,16 @@ class ClassController extends Controller
         }
         if ($request->user()->managesClasses()) {
             $plan = $request->validate(['title' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
-            $lesson = Lesson::where('week', $week)->first();
+            $lesson = $class->isJourney() ? Lesson::where('week', $week)->first() : null;
             $title = trim($plan['title'] ?? '');
             $changes += ['held_on' => $plan['held_on'], 'teacher_id' => $plan['teacher_id'] ?? null,
                 // The usual words are not copied, so they keep both languages.
-                'title' => in_array($title, ['', $lesson?->title_sw, $lesson?->title_en], true) ? null : $title, 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
+                'title' => in_array($title, ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en], true) ? null : $title, 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
         }
         $before = $row->teacher_id;
         $row->update($changes);
         if ($row->teacher_id && $row->teacher_id !== $before) {
-            Notice::send($row->teacher_id, "You will teach week $week of ".$class->name.' on '.$row->held_on, "Utafundisha wiki ya $week ya ".$class->name.', tarehe '.$row->held_on, 'classes', 'class_teacher');
+            Notice::send($row->teacher_id, 'You will teach '.lcfirst($class->part($week)[0]).' of '.$class->name.' on '.$row->held_on, 'Utafundisha '.lcfirst($class->part($week)[1]).' ya '.$class->name.', tarehe '.$row->held_on, 'classes', 'class_teacher');
         }
         if ($request->has('resources')) {
             $row->resources()->sync([...$data['resources'], ...$row->resources()->where('for_class', true)->pluck('resources.id')]);
@@ -179,6 +242,10 @@ class ClassController extends Controller
         }
         AuditEntry::record($active ? 'Opened class week' : 'Closed class week', $class->name.', '.$week);
 
+        if (! $class->isJourney()) {
+            return $this->done($active ? __('Lesson :n is open to the students', ['n' => $week]) : ($row->hasEnded() ? __('Lesson :n has ended', ['n' => $week]) : __('Lesson :n is closed again', ['n' => $week])));
+        }
+
         return $this->done($active ? __('Week :n is open to the students', ['n' => $week]) : ($row->hasEnded() ? __('Week :n has ended', ['n' => $week]) : __('Week :n is closed again', ['n' => $week])));
     }
 
@@ -196,7 +263,7 @@ class ClassController extends Controller
     /** The teacher confirms who took one week. */
     public function mark(Request $request, StudyClass $class)
     {
-        $data = $request->validate(['week' => 'required|integer|min:1|max:10', 'ids' => 'present|array', 'ids.*' => 'integer']);
+        $data = $request->validate(['week' => 'required|integer|min:1|max:60', 'ids' => 'present|array', 'ids.*' => 'integer']);
         $row = $class->weeks()->where('week', $data['week'])->firstOrFail();
         abort_unless($row->taughtBy($request->user()), 403);
         abort_unless($row->mayBeMarked(), 409, __('Open this week first.'));

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, clockNow, me, phase, store } from '../store';
 import { KINDS } from '../labels';
@@ -18,22 +18,29 @@ const join = (c) => (active.value ? router.push('/app/classes') : (gate.value = 
 const ask = (kind, c = null) => (active.value ? router.push(c ? '/app/classes' : '/app/library') : (gate.value = { kind, c }));
 const verb = { video: () => t('watch', 'kutazama'), audio: () => t('listen', 'kusikiliza') };
 const reason = computed(() => (gate.value.kind === 'join' ? t('To join this class, first register as a KDTC member.', 'Ili ujiunge na darasa hili, jisajili kwanza kuwa mwanachama wa KDTC.') : t(`To ${verb[gate.value.kind]?.() ?? 'read or open'} this, first register as a KDTC member.`, `Ili ${verb[gate.value.kind]?.() ?? 'kusoma au kufungua'}, jisajili kwanza kuwa mwanachama wa KDTC.`)));
+/** On a computer, several classes at once show one row each: the lesson of now and those around it. */
+const full = ref([]); const wide = matchMedia('(min-width: 992px)'); const roomy = ref(wide.matches); const fit = () => { roomy.value = wide.matches; };
+onMounted(() => wide.addEventListener('change', fit)); onBeforeUnmount(() => wide.removeEventListener('change', fit));
+const many = computed(() => data.value.classes.length > 1);
+const shown = (c) => { if (!roomy.value || !many.value || c.weeks.length <= 5 || full.value.includes(c.id)) return c.weeks; const i = c.weeks.findIndex((w) => !w.ended && phase(w) !== 'held'); const from = Math.min(Math.max(0, i < 0 ? c.weeks.length : i), c.weeks.length - 5); return c.weeks.slice(from, from + 5); };
+const journeys = computed(() => data.value.classes.filter((c) => c.kind === 'journey'));
 const act = { video: () => t('Watch', 'Tazama'), audio: () => t('Listen', 'Sikiliza') };
 const hide = (e) => { e.target.style.display = 'none'; };
 </script>
 
 <template>
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
-        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`The Purpose Discovery Journey: ten weeks, ten classes. Take at least ${data.needed} and graduate with a certificate.`, `Safari ya Kugundua Kusudi: wiki kumi, madarasa kumi. Hudhuria angalau ${data.needed} uhitimu na upate cheti.`) }}</p>
+        <h2>{{ t('Classes', 'Madarasa') }}</h2><p v-if="journeys.length" class="lead">{{ t(`The Purpose Discovery Journey: ten weeks, ten classes. Take at least ${data.needed} and graduate with a certificate.`, `Safari ya Kugundua Kusudi: wiki kumi, madarasa kumi. Hudhuria angalau ${data.needed} uhitimu na upate cheti.`) }}</p>
         <article v-for="c in data.classes" :id="`class-${c.id}`" :key="c.id" class="klass mb-5" tabindex="-1">
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ c.name }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div>
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ c.name }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div><p v-if="c.about" class="words mt-2 mb-0 about">{{ c.about }}</p></div>
                 <button v-if="c.enrolling" class="btn btn-primary btn-lg" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button><span v-else class="badge b-plain">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span></div>
-            <div class="weeks" :style="{ '--n': 5 }"><div v-for="w in c.weeks" :key="w.week" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }">
-                <div class="shot"><img v-if="w.picture" :src="w.picture" alt="" loading="lazy" @error="hide"><span class="week-no">{{ t('Week', 'Wiki') }} {{ w.week }}</span><span v-if="w.ended" class="over">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="phase(w) === 'live'" class="over now">{{ t('On now', 'Linaendelea sasa') }}</span><span v-else-if="phase(w) === 'held'" class="over">{{ t('Held', 'Limefanyika') }}</span></div>
+            <div class="weeks" :style="{ '--n': c.kind === 'journey' ? 5 : c.weeks.length > 5 && many && !full.includes(c.id) ? 5 : columns(c.weeks.length, [4, 5]) }"><div v-for="w in shown(c)" :key="w.week" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }">
+                <div class="shot"><img v-if="w.picture" :src="w.picture" alt="" loading="lazy" @error="hide"><span class="week-no">{{ c.kind === 'journey' ? t('Week', 'Wiki') : t('Lesson', 'Somo') }} {{ w.week }}</span><span v-if="w.ended" class="over">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="phase(w) === 'live'" class="over now">{{ t('On now', 'Linaendelea sasa') }}</span><span v-else-if="phase(w) === 'held'" class="over">{{ t('Held', 'Limefanyika') }}</span></div>
                 <div class="card-body"><div :class="{ blur: !w.active && !w.ended }"><h4 class="h5 mb-1">{{ tr(w, 'title') }}</h4><div class="small text-secondary">{{ [w.verse, w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</div></div>
                     <div class="small mt-1"><b v-if="w.ended">{{ t('This lesson ended. It was held on ', 'Somo hili limemalizika. Lilifanyika ') + date(w.held_on) }}</b><b v-else-if="phase(w) === 'live'">{{ t('Today', 'Leo') }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b><span v-else-if="phase(w) === 'held'">{{ t('Held on ', 'Lilifanyika ') + date(w.held_on) }}</span><b v-else>{{ t('Begins ', 'Litaanza ') + date(w.held_on) }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b></div>
                     <ul v-if="w.active && (w.has_notes || w.materials.length)" class="things"><li v-if="w.has_notes"><span>{{ t('Class notes', 'Maelezo ya somo') }}</span><button class="btn btn-sm btn-outline-primary" @click="ask('document', c)">{{ t('Read', 'Soma') }}</button></li><li v-for="m in w.materials" :key="m.id"><img v-if="m.picture" :src="m.picture" alt="" loading="lazy" @error="hide"><span>{{ m.title }} <small class="text-secondary">{{ KINDS[m.kind]() }}</small></span><button class="btn btn-sm btn-outline-primary" @click="ask(m.kind, c)">{{ act[m.kind]?.() ?? t('Open', 'Fungua') }}</button></li></ul></div></div></div>
-            <p class="small text-secondary mt-2 mb-0 d-lg-none">{{ t('Swipe left to see all the weeks.', 'Peleka kushoto uone wiki zote.') }}</p>
+            <button v-if="many && c.weeks.length > 5" type="button" class="btn btn-sm btn-outline-primary mt-3 d-none d-lg-inline-flex" :aria-expanded="full.includes(c.id)" @click="full = full.includes(c.id) ? full.filter((x) => x !== c.id) : [...full, c.id]">{{ full.includes(c.id) ? t('Show fewer lessons', 'Punguza masomo') : t(`See all ${c.weeks.length} lessons`, `Tazama masomo yote ${c.weeks.length}`) }}</button>
+            <p v-if="c.weeks.length > 1" class="small text-secondary mt-2 mb-0 d-lg-none">{{ t('Swipe left to see all the lessons.', 'Peleka kushoto uone masomo yote.') }}</p>
         </article>
         <div v-if="data.finished?.length"><h3 class="h4">{{ t('Classes that have ended', 'Madarasa yaliyomalizika') }}</h3><div v-for="c in data.finished" :key="c.id" class="list-row"><div><b>{{ c.name }}</b><div class="small text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, t('started ', 'lilianza ') + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div><span class="badge b-plain">{{ t('Ended', 'Limemalizika') }}</span></div></div></div></section>
 
@@ -50,7 +57,7 @@ const hide = (e) => { e.target.style.display = 'none'; };
 
 <style scoped>
 .klass { outline: 0; scroll-margin-top: 150px; border-radius: .6rem; transition: box-shadow .4s; } .klass.found { box-shadow: 0 0 0 10px var(--bs-body-bg, #f4f1e6), 0 0 0 14px var(--k-gold); }
-.band { padding: clamp(34px, 3.6vw, 54px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); } .soft { background: var(--c-soft); } .lead { max-width: 44em; margin-bottom: 1.1rem; }
+.band { padding: clamp(34px, 3.6vw, 54px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); } .soft { background: var(--c-soft); } .about { max-width: 48em; } .lead { max-width: 44em; margin-bottom: 1.1rem; }
 .weeks { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 1rem; } .weeks > .card { max-width: 420px; } .card { overflow: hidden; } .band article:last-of-type { margin-bottom: 0 !important; }
 .shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; background: linear-gradient(135deg, #1C3D47, #1F6B61); overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; } .shot svg { position: absolute; inset: 0; margin: auto; width: 60px; } .kind { color: var(--k-cream); font-size: 1.5rem; font-weight: 900; }
 .week-no { position: absolute; left: .7rem; bottom: .7rem; background: var(--k-gold); color: var(--k-ink); font-weight: 900; border-radius: .4rem; padding: .1rem .6rem; } .over { position: absolute; right: .7rem; top: .7rem; background: var(--k-deep); color: #fff; font-weight: 800; border-radius: .4rem; padding: .1rem .6rem; } .over.now { background: var(--k-act); } .ended .shot img { filter: grayscale(1); opacity: .6; } .ended .week-no { background: var(--c-soft); } .shut .shot img { filter: blur(5px); } .shut .week-no { background: var(--c-soft); }

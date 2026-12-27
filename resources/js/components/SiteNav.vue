@@ -6,6 +6,7 @@ const ALL = [['who', () => t('Who we are', 'Sisi ni nani')], ['leaders', () => t
 const here = ref([]); const now = ref(''); const bar = ref(null); let watcher;
 const look = () => { const found = ALL.filter(([id]) => document.getElementById(id)); if (found.length !== here.value.length) here.value = found; };
 const follow = () => {
+    bar.value?.parentElement.style.setProperty('--gone', Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)));
     const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
     const passed = here.value.filter(([id]) => document.getElementById(id)?.getBoundingClientRect().top < 180);
     const id = end ? here.value.at(-1)?.[0] : passed.at(-1)?.[0] ?? '';
@@ -21,6 +22,6 @@ onBeforeUnmount(() => { watcher?.disconnect(); removeEventListener('scroll', fol
 </template>
 
 <style scoped>
-.ribbon { background: var(--k-deep); } .ribbon > div { position: relative; display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; } .ribbon > div::-webkit-scrollbar { display: none; }
+.ribbon { position: relative; background: var(--k-deep); } /* How far down the page. */ .ribbon::after { content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; background: var(--k-gold); transform: scaleX(var(--gone, 0)); transform-origin: left; } .ribbon > div { position: relative; display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; } .ribbon > div::-webkit-scrollbar { display: none; }
 a { flex: none; padding: .65rem .7rem .5rem; color: var(--k-cream); text-decoration: none; font-weight: 700; border-bottom: 4px solid transparent; } @media (hover: hover) { a:hover { color: var(--k-gold); } } .on { color: var(--k-gold); border-color: var(--k-gold); }
 </style>

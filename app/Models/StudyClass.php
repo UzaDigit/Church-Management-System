@@ -11,6 +11,8 @@ class StudyClass extends Model
 
     protected $guarded = ['id'];
 
+    protected $attributes = ['kind' => 'journey', 'lessons' => self::WEEKS, 'every' => 7];
+
     protected $hidden = ['meeting_url'];
 
     protected function casts(): array
@@ -21,9 +23,7 @@ class StudyClass extends Model
     protected static function booted(): void
     {
         static::created(function (StudyClass $class) {
-            for ($week = 1; $week <= self::WEEKS; $week++) {
-                $class->weeks()->create(['week' => $week, 'held_on' => Carbon::parse($class->starts_on)->addWeeks($week - 1)->toDateString()]);
-            }
+            $class->plan();
         });
         // A new start day moves the weeks that have not been opened yet.
         static::updated(function (StudyClass $class) {
@@ -33,6 +33,22 @@ class StudyClass extends Model
             }
         });
     }
+
+    /** Safari ya Kugundua Kusudi: ten weeks that lead to graduation. Any other class has its own number of lessons and only counts who came. */
+    public function isJourney(): bool { return $this->kind === 'journey'; }
+
+    /** Makes the lessons that are still missing, each some days after the one before. $topics are the names of the lessons, in order. */
+    public function plan(array $topics = []): void
+    {
+        $last = $this->weeks()->reorder()->orderByDesc('week')->first();
+        for ($n = ($last->week ?? 0) + 1; $n <= $this->lessons; $n++) {
+            $day = $last ? Carbon::parse($last->held_on)->addDays($this->every) : Carbon::parse($this->starts_on);
+            $last = $this->weeks()->create(['week' => $n, 'held_on' => $day->toDateString(), 'title' => $topics[$n - 1] ?? null]);
+        }
+    }
+
+    /** "Week 3" in the journey, "Lesson 3" in any other class: [English, Swahili]. */
+    public function part(int $n): array { return $this->isJourney() ? ["Week $n", "Wiki ya $n"] : ["Lesson $n", "Somo la $n"]; }
 
     public function weeks() { return $this->hasMany(ClassWeek::class)->orderBy('week'); }
 
@@ -45,6 +61,6 @@ class StudyClass extends Model
     /** Classes still on the way: open, and the last week not reached. */
     public function scopeUnderWay($query)
     {
-        return $query->where('is_open', true)->whereHas('weeks', fn ($q) => $q->where('week', self::WEEKS)->whereNull('activated_at')->whereNull('ended_at'));
+        return $query->where('is_open', true)->where('kind', 'journey')->whereHas('weeks', fn ($q) => $q->where('week', self::WEEKS)->whereNull('activated_at')->whereNull('ended_at'));
     }
 }

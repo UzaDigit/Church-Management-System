@@ -1,5 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
+import '../../css/motion.css';
+import { startMotion } from '../motion';
 import { me, store } from '../store';
 import { money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
@@ -17,6 +19,7 @@ import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
 const percent = computed(() => Math.min(100, (page.value.campaign.raised / page.value.campaign.goal) * 100));
+let stop; onMounted(() => { stop = startMotion(); }); onBeforeUnmount(() => stop?.());
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 </script>
 
@@ -27,9 +30,9 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     </div><SiteNav /></header>
 
     <section class="hero"><div class="container-xl hero-in"><div class="hero-text">
-        <h1>{{ t(page.front.title.en, page.front.title.sw) }}</h1>
-        <p>{{ t(page.front.intro.en, page.front.intro.sw) }}</p>
-        <div class="d-flex flex-wrap gap-2">
+        <h1><template v-for="(w, i) in t(page.front.title.en, page.front.title.sw).split(' ')" :key="i"><span :style="{ '--w': i }">{{ w }}</span>{{ ' ' }}</template></h1>
+        <p class="after">{{ t(page.front.intro.en, page.front.intro.sw) }}</p>
+        <div class="after d-flex flex-wrap gap-2">
             <RouterLink class="btn btn-gold" to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink>
             <InstallApp v-slot="{ install }"><button class="btn btn-outline-light" @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
         </div>

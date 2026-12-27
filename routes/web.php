@@ -96,6 +96,7 @@ Route::prefix('api')->group(function () {
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::post('attendance', [AttendanceController::class, 'tick']);
         Route::get('classes', [ClassController::class, 'index']);
+        Route::get('classes/sources', [ClassController::class, 'sources']);
         Route::post('classes', [ClassController::class, 'save']);
         Route::put('classes/{class}', [ClassController::class, 'save']);
         Route::put('classes/{class}/students', [ClassController::class, 'students']);
