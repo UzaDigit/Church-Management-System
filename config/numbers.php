@@ -6,6 +6,7 @@ return [
     'certificates' => ['sw' => 'Vyeti vilivyotolewa', 'en' => 'Certificates awarded', 'before' => true],
     'visits' => ['sw' => 'Waliotembelea tovuti hii', 'en' => 'People who visited this site', 'before' => false],
     'growth' => ['sw' => 'Waliopima ukuaji wao wa kiroho', 'en' => 'Have measured their spiritual growth', 'before' => false],
+    'chapters' => ['sw' => 'Sura za Biblia zilizosomwa', 'en' => 'Chapters of the Bible read', 'before' => false],
     'calling' => ['sw' => 'Waliogundua wito wao', 'en' => 'Have discovered their calling', 'before' => false],
     'students' => ['sw' => 'Walioingia darasani', 'en' => 'Have joined a class', 'before' => true],
     'testimonies' => ['sw' => 'Shuhuda za matendo ya Mungu', 'en' => 'Testimonies of what God has done', 'before' => true],

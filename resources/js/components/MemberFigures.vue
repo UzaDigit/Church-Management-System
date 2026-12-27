@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import BarList from './BarList.vue';
 /** The members in figures. Counted from the people in the list, so the filters apply here too. */
 const props = defineProps({ members: Array, details: Object });
-const KEYS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'free', 'saved', 'baptised', 'heard'];
+const KEYS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'free', 'saved', 'saved_ready', 'baptised', 'heard'];
 const filled = computed(() => props.members.filter((m) => props.details[m.id]?.gender));
 const card = (key) => { const q = questions()[key]; const told = props.members.map((m) => props.details[m.id]?.[key]).filter((v) => (Array.isArray(v) ? v.length : v)); const counts = {}; told.flat().forEach((v) => { counts[v] = (counts[v] ?? 0) + 1; }); let rows = Object.keys(q.options).map((v) => ({ label: word(key, v), value: counts[v] ?? 0 })); if (key !== 'age_group' && key !== 'education') rows = rows.sort((a, b) => b.value - a.value); return { key, title: t(q.en, q.sw), told: told.length, rows: rows.map((r) => ({ ...r, note: r.value ? `${Math.round((r.value / told.length) * 100)}%` : '' })) }; };
 const cards = computed(() => KEYS.map(card).filter((c) => c.told));

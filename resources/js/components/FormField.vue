@@ -16,7 +16,7 @@ const error = computed(() => props.form.errors[props.name]);
     <div v-else>
         <label :for="id" class="form-label">{{ label }}</label>
         <select v-if="options" :id="id" v-model="form.data[name]" class="form-select" :class="{ 'is-invalid': error }" v-bind="$attrs">
-            <option v-if="empty !== undefined" :value="null">{{ empty }}</option>
+            <!-- Its words are in the label: an option with text counts as answered, and "required" would let it pass. --><option v-if="empty !== undefined" :value="null" :label="empty"></option>
             <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
         </select>
         <textarea v-else-if="type === 'textarea'" :id="id" v-model="form.data[name]" rows="4" class="form-control" :class="{ 'is-invalid': error }" v-bind="$attrs"></textarea>

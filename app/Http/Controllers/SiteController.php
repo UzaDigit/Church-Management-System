@@ -13,6 +13,9 @@ class SiteController extends Controller
 {
     public const CONTACT = ['address' => 'Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii, Dar es Salaam', 'address_en' => 'Bamaga-Sinza, opposite the Institute of Social Work, Dar es Salaam', 'map' => null, 'hours' => null, 'hours_en' => null, 'phone' => null, 'whatsapp' => null, 'email' => null, 'lines' => [], 'facebook' => null, 'instagram' => null, 'youtube' => null];
 
+    /** Texts the administrator may replace. 'salvation' is shown at the last step of registering, before the question. */
+    public const TEXTS = ['terms', 'privacy', 'salvation'];
+
     /** The day the texts in resources/legal were written. */
     private const DRAFTED = '2026-12-27';
 
@@ -31,7 +34,7 @@ class SiteController extends Controller
 
     public function show()
     {
-        return ['contact' => self::contact(), 'legal' => collect(['terms', 'privacy'])->mapWithKeys(fn ($n) => [$n => $this->legal($n) + ['own' => isset(Setting::read('legal')[$n])]])];
+        return ['contact' => self::contact(), 'legal' => collect(self::TEXTS)->mapWithKeys(fn ($n) => [$n => $this->legal($n) + ['own' => isset(Setting::read('legal')[$n])]])];
     }
 
     public function saveContact(Request $request)
@@ -67,7 +70,7 @@ class SiteController extends Controller
             $all[$name] = ['sw' => trim($data['sw']), 'en' => trim($data['en']), 'on' => now()->toDateString()];
         }
         Setting::updateOrCreate(['key' => 'legal'], ['value' => $all]);
-        AuditEntry::record($name === 'terms' ? 'Changed the terms' : 'Changed the privacy policy');
+        AuditEntry::record(['terms' => 'Changed the terms', 'privacy' => 'Changed the privacy policy', 'salvation' => 'Changed the meaning of salvation'][$name]);
 
         return $this->done(__('Saved'));
     }

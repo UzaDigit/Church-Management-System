@@ -23,6 +23,9 @@ class MemberDetail extends Model
     {
         $rules = [];
         foreach (config('about') as $key => $q) {
+            if ($q['apart'] ?? false) {
+                continue;
+            }
             $first = $need && ($q['need'] ?? false) ? 'required' : 'nullable';
             if ($q['many'] ?? false) {
                 $rules[$key] = 'nullable|array';

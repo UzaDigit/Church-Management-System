@@ -30,6 +30,8 @@ return [
         'member_left' => ['in' => 'people', 'sw' => 'Mwanachama amefuta akaunti yake', 'en' => 'A member deleted their account', 'to' => $office, 'email' => ['admin']],
         'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],
 
+        'salvation' => ['in' => 'people', 'sw' => 'Mwanachama yuko tayari kuokoka, au ameokoka', 'en' => 'A member is ready to be saved, or was saved', 'to' => $office, 'email' => ['admin', 'leader']],
+
         'graduate' => ['in' => 'classes', 'sw' => 'Kuhitimu na cheti kuwa tayari', 'en' => 'Graduation, certificate ready', 'to' => $all, 'email' => $all],
         'class_teacher' => ['in' => 'classes', 'sw' => 'Umepangiwa kufundisha', 'en' => 'You were given a class to teach', 'to' => $all, 'email' => $all],
         'class_joined' => ['in' => 'classes', 'sw' => 'Mwanachama amejiunga na darasa', 'en' => 'A member joined a class', 'to' => $all, 'email' => []],
@@ -43,6 +45,8 @@ return [
         'testimony_answer' => ['in' => 'ministry', 'sw' => 'Jibu la ushuhuda', 'en' => 'Answer about a testimony', 'to' => $all, 'email' => []],
         'task' => ['in' => 'ministry', 'sw' => 'Kazi mpya, au kazi imekamilika', 'en' => 'New task, or a task finished', 'to' => $all, 'email' => $office],
         'calling' => ['in' => 'ministry', 'sw' => 'Matokeo ya wito yamefunguliwa', 'en' => 'Calling result opened', 'to' => $all, 'email' => []],
+        'bible_done' => ['in' => 'ministry', 'sw' => 'Mwanachama amemaliza Biblia nzima', 'en' => 'A member finished the whole Bible', 'to' => $office, 'email' => ['admin']],
+        'bible' => ['in' => 'ministry', 'sw' => 'Kumbusho la kusoma Biblia', 'en' => 'Bible reading reminder', 'to' => $all, 'email' => []],
         'growth' => ['in' => 'ministry', 'sw' => 'Kumbusho la kujitathmini', 'en' => 'Self-check reminder', 'to' => $all, 'email' => []],
     ],
 ];

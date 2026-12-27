@@ -5,6 +5,7 @@ use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BibleController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
 use App\Http\Controllers\CertificateController;
@@ -38,7 +39,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('api')->group(function () {
     Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
     Route::get('public/classes', [PublicClassController::class, 'index']);
-    Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', ['terms', 'privacy']);
+    Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -47,6 +48,7 @@ Route::prefix('api')->group(function () {
 
     Route::middleware('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::put('about/salvation', [AuthController::class, 'salvation']);   // also while waiting for approval
         Route::put('password', [AuthController::class, 'password'])->middleware('throttle:20,15');
     });
 
@@ -98,6 +100,13 @@ Route::prefix('api')->group(function () {
         Route::get('calling/members', [CallingController::class, 'members']);
         Route::post('calling', [CallingController::class, 'store'])->middleware('throttle:20,60');
         Route::delete('calling/{assessment}', [CallingController::class, 'destroy']);
+        Route::get('bible', [BibleController::class, 'index']);
+        Route::post('bible', [BibleController::class, 'start']);
+        Route::post('bible/again', [BibleController::class, 'again']);
+        Route::put('bible/read', [BibleController::class, 'read']);
+        Route::get('bible/report', [BibleController::class, 'report']);
+        Route::post('bible/remind', [BibleController::class, 'remind']);
+        Route::get('bible/report/{member}', [BibleController::class, 'person']);
         Route::get('growth', [GrowthController::class, 'index']);
         Route::get('growth/analysis', [GrowthController::class, 'analysis']);
         Route::post('growth/remind', [GrowthController::class, 'remind']);
@@ -203,7 +212,7 @@ Route::prefix('api')->group(function () {
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
             Route::get('settings/site', [SiteController::class, 'show']);
             Route::put('settings/contact', [SiteController::class, 'saveContact']);
-            Route::put('settings/legal/{name}', [SiteController::class, 'saveLegal'])->whereIn('name', ['terms', 'privacy']);
+            Route::put('settings/legal/{name}', [SiteController::class, 'saveLegal'])->whereIn('name', SiteController::TEXTS);
             Route::get('partners', [PartnerController::class, 'index']);
             Route::post('partners/{partner}/approve', [PartnerController::class, 'approve']);
             Route::post('partners/{partner}/decline', [PartnerController::class, 'decline']);
@@ -227,6 +236,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
     Route::get('certificate-sample', [CertificateController::class, 'sampleFile'])->middleware('can:admin');
     Route::get('certificate/{certificate}', [CertificateController::class, 'file']);
+    Route::get('bible.csv', [BibleController::class, 'csv']);
     Route::get('members.csv', [ExportController::class, 'members'])->middleware('can:members');
     Route::get('contributions.csv', [ExportController::class, 'contributions'])->middleware('can:see-finance');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');

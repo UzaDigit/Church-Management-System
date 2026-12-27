@@ -2,7 +2,7 @@
 
 /**
  * What a member tells KDTC about themselves, so that it can serve them better. The screens, the checks and the Excel file all read this list.
- * need = asked when registering; many = more than one answer. Keys are stored, so do not change one that is in use.
+ * need = asked when registering; many = more than one answer; apart = asked on its own as the last step of registering, after the meaning of salvation (SalvationQuestion.vue), and answered only by the member. Keys are stored, so do not change one that is in use.
  */
 return [
     'gender' => ['sw' => 'Jinsia', 'en' => 'Gender', 'need' => true, 'options' => ['female' => ['Mwanamke', 'Female'], 'male' => ['Mwanaume', 'Male']]],
@@ -14,7 +14,9 @@ return [
     'profession' => ['sw' => 'Taaluma au ujuzi', 'en' => 'Profession or skills', 'max' => 160],
     'children' => ['sw' => 'Idadi ya watoto', 'en' => 'Number of children', 'number' => 30],
     'district' => ['sw' => 'Wilaya na mtaa unapoishi', 'en' => 'District and street where you live', 'max' => 160],
-    'saved' => ['sw' => 'Umempokea Yesu kuwa Bwana na Mwokozi?', 'en' => 'Have you received Jesus as Lord and Saviour?', 'options' => ['yes' => ['Ndiyo', 'Yes'], 'no' => ['Bado', 'Not yet'], 'talk' => ['Ningependa kuzungumza na mtu', 'I would like to talk to someone']]],
+    'saved' => ['sw' => 'Ameokoka?', 'en' => 'Saved?', 'apart' => true, 'options' => ['yes' => ['Ndiyo', 'Yes'], 'no' => ['Bado', 'Not yet']]],
+    'saved_when' => ['sw' => 'Aliokoka lini', 'en' => 'Saved when', 'apart' => true, 'max' => 7],
+    'saved_ready' => ['sw' => 'Yuko tayari kuokoka?', 'en' => 'Ready to be saved?', 'apart' => true, 'options' => ['yes' => ['Yuko tayari sasa', 'Ready now'], 'talk' => ['Anataka kuzungumza na mtu kwanza', 'Wants to talk to someone first'], 'not_yet' => ['Bado', 'Not yet']]],
     'baptised' => ['sw' => 'Umebatizwa?', 'en' => 'Have you been baptised?', 'options' => ['yes' => ['Ndiyo', 'Yes'], 'no' => ['Bado', 'Not yet']]],
     'church_role' => ['sw' => 'Huduma yako kanisani', 'en' => 'Your service in church', 'max' => 120],
     'needs' => ['sw' => 'KDTC ikusaidie nini?', 'en' => 'How can KDTC help you?', 'many' => true, 'options' => ['purpose' => ['Kujua kusudi langu', 'Finding my purpose'], 'word' => ['Kukua katika Neno', 'Growing in the Word'], 'prayer' => ['Maisha ya maombi', 'A life of prayer'], 'marriage' => ['Ndoa na uchumba', 'Marriage and courtship'], 'parenting' => ['Malezi ya watoto', 'Raising children'], 'money' => ['Usimamizi wa fedha', 'Managing money'], 'business' => ['Kazi na biashara', 'Work and business'], 'counsel' => ['Ushauri wa kichungaji', 'Pastoral counsel'], 'serve' => ['Nafasi ya kutumika', 'A place to serve']]],

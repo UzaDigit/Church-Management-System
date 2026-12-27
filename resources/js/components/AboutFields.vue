@@ -6,7 +6,7 @@ import { t } from '../i18n';
 const props = defineProps({ form: Object, optional: Boolean, open: Boolean });
 const all = computed(() => Object.entries(store.state.public.about).map(([key, q]) => ({ key, ...q, choices: q.options && Object.entries(q.options).map(([value, [sw, en]]) => ({ value, label: t(en, sw) })) })));
 const first = computed(() => all.value.filter((q) => q.need)); const young = computed(() => props.form.data.age_group === 'u18');
-const rest = computed(() => all.value.filter((q) => !q.need && !(young.value && q.key.startsWith('contact_')))); const guardian = computed(() => all.value.filter((q) => q.key.startsWith('contact_')));
+const rest = computed(() => all.value.filter((q) => !q.need && !q.apart && !(young.value && q.key.startsWith('contact_')))); const guardian = computed(() => all.value.filter((q) => q.key.startsWith('contact_')));
 const more = ref(props.open);
 const flip = (k, v) => { const now = props.form.data[k] ?? []; props.form.data[k] = now.includes(v) ? now.filter((x) => x !== v) : [...now, v]; };
 const wrong = computed(() => rest.value.some((q) => props.form.errors[q.key]));

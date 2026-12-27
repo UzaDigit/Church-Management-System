@@ -7,7 +7,7 @@ import { date, t, tr } from '../i18n';
 import MemberView from '../components/MemberView.vue';
 import MemberFigures from '../components/MemberFigures.vue';
 const about = usePage('members/details', { details: {} }); const of = (u) => about.data.details[u.id];
-const FILTERS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'saved']; const by = ref(Object.fromEntries(FILTERS.map((k) => [k, null]))); const filtering = ref(false); const used = computed(() => FILTERS.filter((k) => by.value[k]).length);
+const FILTERS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'saved', 'saved_ready']; const by = ref(Object.fromEntries(FILTERS.map((k) => [k, null]))); const filtering = ref(false); const used = computed(() => FILTERS.filter((k) => by.value[k]).length);
 const suits = (u) => FILTERS.every((k) => { const want = by.value[k]; if (!want) return true; const v = of(u)?.[k]; return want === '-' ? !v || (Array.isArray(v) && !v.length) : Array.isArray(v) ? v.includes(want) : v === want; });
 const tab = ref('list'); const viewing = ref(null); const seen = computed(() => viewing.value && store.state.members.find((u) => u.id === viewing.value));
 const brief = (u) => [u.title_sw ? tr(u, 'title') : null, tr(department(u.department_id)), answer('gender', of(u)), answer('age_group', of(u)), answer('work', of(u))].filter(Boolean).join(' · ') || u.phone;

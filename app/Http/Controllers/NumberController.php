@@ -64,6 +64,7 @@ class NumberController extends Controller
             'members' => User::active()->count(),
             'visits' => (int) DB::table('counters')->where('name', 'visits')->value('value'),
             'growth' => GrowthCheck::distinct()->count('user_id'),
+            'chapters' => DB::table('bible_reads')->count() + (int) DB::table('bible_plans')->whereNull('finished_on')->sum('times') * config('bible.all') + (int) DB::table('bible_plans')->whereNotNull('finished_on')->sum(DB::raw('times - 1')) * config('bible.all'),
             'calling' => CallingAssessment::whereNotNull('completed_at')->distinct()->count('user_id'),
             'students' => DB::table('study_class_user')->distinct()->count('user_id'),
             // The last number of every year, so certificates given on paper before the system count too (Certificates::startAfter).

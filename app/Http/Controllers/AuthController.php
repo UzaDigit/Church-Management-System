@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Contribution;
 use App\Models\Expense;
+use App\Models\FollowUp;
 use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\User;
@@ -40,14 +41,15 @@ class AuthController extends Controller
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
             'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
-        ] + MemberDetail::rules(true));
+        ] + MemberDetail::rules(true) + self::salvationRules());
         $about = array_intersect_key($data, config('about'));
         $data = array_diff_key($data, $about, ['agree' => 1]);
         $data['phone'] = self::uniquePhone($data['phone']);
 
         $user = DB::transaction(function () use ($data, $about) {
             $user = User::create($data + ['terms_accepted_at' => now(), 'role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
-            MemberDetail::keep($user->id, $about);
+            MemberDetail::keep($user->id, array_diff_key($about, self::salvationRules()));
+            $this->keepSalvation($user, $about);
 
             return $user;
         });
@@ -82,6 +84,41 @@ class AuthController extends Controller
         MemberDetail::keep($request->user()->id, $request->validate(MemberDetail::rules(true)));
 
         return $this->done(__('Saved. Thank you, this helps KDTC to serve you.'));
+    }
+
+    /** The answer given when registering, changed later: someone who was not saved yet may be now. */
+    public function salvation(Request $request)
+    {
+        $this->keepSalvation($request->user(), $request->validate(self::salvationRules()));
+
+        return $this->done(__('Saved'));
+    }
+
+    private static function salvationRules(): array
+    {
+        return ['saved' => 'required|in:yes,no', 'saved_when' => ['nullable', 'required_if:saved,yes', 'regex:/^(19|20)\d{2}(-(0[1-9]|1[0-2]))?$/', function ($attribute, $value, $fail) {
+            substr($value, 0, 7) > substr(now()->toDateString(), 0, strlen($value)) && $fail(__('This day has not come yet.'));
+        }], 'saved_ready' => 'nullable|required_if:saved,no|in:yes,talk,not_yet'];
+    }
+
+    /** Someone ready, or who wants to talk, is given to those who care for members. */
+    private function keepSalvation(User $user, array $data): void
+    {
+        $before = $user->details()->first()?->only(['saved', 'saved_ready']);
+        $now = ['saved' => $data['saved'], 'saved_when' => $data['saved'] === 'yes' ? $data['saved_when'] : null, 'saved_ready' => $data['saved'] === 'no' ? $data['saved_ready'] : null];
+        MemberDetail::updateOrCreate(['user_id' => $user->id], $now);
+
+        $wants = in_array($now['saved_ready'], ['yes', 'talk'], true) && ($before['saved_ready'] ?? null) !== $now['saved_ready'];
+        $new = $now['saved'] === 'yes' && ($before['saved'] ?? null) === 'no';
+        if (! $wants && ! $new) {
+            return;
+        }
+        if (! FollowUp::where('user_id', $user->id)->where('reason', 'salvation')->whereNull('done_on')->exists()) {
+            FollowUp::create(['user_id' => $user->id, 'reason' => 'salvation', 'created_by' => $user->id]);
+        }
+        [$en, $sw] = $new ? ['has received Jesus. Please welcome and follow up.', 'amempokea Yesu. Tafadhali mkaribishe na umfuatilie.'] : ($now['saved_ready'] === 'yes' ? ['is ready to be saved. Please contact them soon.', 'yuko tayari kuokoka. Tafadhali wasiliana naye mapema.'] : ['wants to talk to someone about salvation.', 'anataka kuzungumza na mtu kuhusu wokovu.']);
+        $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare())->pluck('id');
+        Notice::send($team, "{$user->name} $en", "{$user->name} $sw", 'care', 'salvation');
     }
 
     public function password(Request $request)

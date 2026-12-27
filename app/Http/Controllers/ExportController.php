@@ -15,7 +15,7 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded member list');
 
-        return $this->csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Joined', ...array_column(config('about'), 'en')],
+        return self::csv('kdtc-members', ['Name', 'Phone', 'Email', 'Region', 'Church', 'Department', 'Position', 'Role', 'Weeks', 'Status', 'Joined', ...array_column(config('about'), 'en')],
             User::with(['department', 'details'])->orderBy('name')->lazy()->map(fn ($u) => [$u->name, $u->phone, $u->email, $u->region, $u->church, $u->department?->name_sw, $u->position, $u->leadership()?->name_sw ?? 'Mwanachama', $u->weeks_completed, $u->status, $u->joined_on, ...array_map(fn ($key) => $u->details?->words($key) ?? '', array_keys(config('about')))]));
     }
 
@@ -23,7 +23,7 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded contributions');
 
-        return $this->csv('kdtc-contributions', ['Date', 'Receipt', 'From', 'Fund', 'Amount TZS', 'Method', 'Reference', 'Status'],
+        return self::csv('kdtc-contributions', ['Date', 'Receipt', 'From', 'Fund', 'Amount TZS', 'Method', 'Reference', 'Status'],
             Contribution::with(['user', 'fund'])->orderBy('id')->lazy()->map(fn ($c) => [$c->paid_on, $c->receipt_no, $c->payer(), $c->fund->name_sw, $c->amount, $c->method, $c->reference, $c->status]));
     }
 
@@ -31,11 +31,11 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded expenses');
 
-        return $this->csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
+        return self::csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Amount TZS', 'Status', 'Requested by'],
             Expense::with(['user', 'fund', 'department', 'project'])->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->amount, $e->status, $e->user?->name]));
     }
 
-    private function csv(string $name, array $header, iterable $rows): StreamedResponse
+    public static function csv(string $name, array $header, iterable $rows): StreamedResponse
     {
         return response()->streamDownload(function () use ($header, $rows) {
             $out = fopen('php://output', 'w');

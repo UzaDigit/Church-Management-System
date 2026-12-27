@@ -46,10 +46,10 @@ class StateBuilder
         $state['me'] = $this->profile($user) + ['can' => [
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
-            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
+            'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
-        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email, 'about' => $user->details?->present()];
+        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;
@@ -71,6 +71,7 @@ class StateBuilder
                 ->map(fn ($n) => $n->only(['id', 'text_sw', 'text_en', 'page']) + ['read' => (bool) $n->read_at, 'date' => $n->created_at->toDateString()]),
             'counts' => [
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+                'bible' => app(BibleReading::class)->waits($user) ? 1 : 0,
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
                 // for the coordinator: weeks whose day has come and are still closed
                 'classes' => $user->managesClasses() ? ClassWeek::whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', now()->toDateString())->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->count() : 0,
