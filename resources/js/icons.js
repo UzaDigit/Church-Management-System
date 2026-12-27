@@ -1,3 +1,9 @@
+import iPlay from 'bootstrap-icons/icons/play-fill.svg?raw';
+import iListen from 'bootstrap-icons/icons/headphones.svg?raw';
+import iFile from 'bootstrap-icons/icons/file-earmark-text.svg?raw';
+import iLink from 'bootstrap-icons/icons/link-45deg.svg?raw';
+import iMore from 'bootstrap-icons/icons/three-dots-vertical.svg?raw';
+import iSeries from 'bootstrap-icons/icons/collection-play.svg?raw';
 import iSun from 'bootstrap-icons/icons/sun-fill.svg?raw';
 import iMoon from 'bootstrap-icons/icons/moon-stars-fill.svg?raw';
 import iCheck from 'bootstrap-icons/icons/check-circle-fill.svg?raw';
@@ -28,6 +34,6 @@ import iWhatsapp from 'bootstrap-icons/icons/whatsapp.svg?raw';
 import iCalendar from 'bootstrap-icons/icons/calendar3.svg?raw';
 import { t } from './i18n';
 
-export const ICONS = { book: iBook, people: iPeople, school: iSchool, media: iMedia, heart: iHeart, world: iWorld, work: iWork, business: iBusiness, music: iMusic, counsel: iCounsel, purpose: iPurpose, announce: iAnnounce, idea: iIdea, home: iHome, phone: iPhone, whatsapp: iWhatsapp, calendar: iCalendar, language: iLanguage, menu: iMenu, bell: iBell, houseDoor: iHouseDoor, person: iPerson, facebook: iFacebook, instagram: iInstagram, youtube: iYoutube, check: iCheck, sun: iSun, moon: iMoon };
+export const ICONS = { book: iBook, people: iPeople, school: iSchool, media: iMedia, heart: iHeart, world: iWorld, work: iWork, business: iBusiness, music: iMusic, counsel: iCounsel, purpose: iPurpose, announce: iAnnounce, idea: iIdea, home: iHome, phone: iPhone, whatsapp: iWhatsapp, calendar: iCalendar, language: iLanguage, menu: iMenu, bell: iBell, houseDoor: iHouseDoor, person: iPerson, facebook: iFacebook, instagram: iInstagram, youtube: iYoutube, check: iCheck, sun: iSun, moon: iMoon, play: iPlay, listen: iListen, file: iFile, link: iLink, more: iMore, series: iSeries };
 /** Icons the administrator may choose from on the About page. The server knows the same names (InfoController::ICONS). */
 export const CHOICES = { book: () => t('Bible, book', 'Biblia, kitabu'), people: () => t('People', 'Watu'), school: () => t('Training', 'Mafunzo'), media: () => t('Media', 'Habari na mtandao'), heart: () => t('Love, service', 'Upendo, huduma'), world: () => t('Nations', 'Mataifa'), work: () => t('Work', 'Kazi'), business: () => t('Business', 'Biashara'), music: () => t('Music', 'Muziki'), counsel: () => t('Counsel', 'Ushauri'), purpose: () => t('Purpose', 'Kusudi'), announce: () => t('Evangelism', 'Uinjilisti'), idea: () => t('Understanding', 'Mtazamo'), home: () => t('Family', 'Familia') };

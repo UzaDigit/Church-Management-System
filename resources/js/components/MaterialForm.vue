@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { api, useForm } from '../store';
 import { KINDS } from '../labels';
 import { t } from '../i18n';
+import { isFileName } from '../media';
 import SeriesFields from './SeriesFields.vue';
 import { picture, shrink, thumbSize } from '../pictures';
 /** Adds one video, audio, document or link: to the library, or to one week of a class (weekId). */
@@ -12,7 +13,7 @@ const how = ref(props.uploads ? 'file' : 'link'); const file = ref(null); const 
 const form = useForm({ title: '', url: '', kind: 'video', description: '', class_week_id: props.weekId ?? null, series_id: props.inSeries ?? null, series_title: null, part: null });
 let sending = null;
 const accept = computed(() => Object.values(props.uploads ?? {}).flatMap((u) => u.types.map((x) => '.' + x)).join(','));
-const choose = (e) => { file.value = e.target.files[0] ?? null; form.errors = {}; form.problem = ''; if (file.value && !form.data.title && !form.data.series_id && !form.data.series_title) form.data.title = file.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 160); };
+const choose = (e) => { file.value = e.target.files[0] ?? null; form.errors = {}; form.problem = ''; if (file.value && !form.data.title && !form.data.series_id && !form.data.series_title && !isFileName(file.value.name)) form.data.title = file.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 160); };
 const chooseThumb = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) thumb.value = (await shrink(f)) ?? thumb.value; };
 const put = (to, f) => new Promise((resolve, reject) => {
     const x = sending = new XMLHttpRequest();
