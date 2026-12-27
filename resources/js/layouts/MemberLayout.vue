@@ -38,9 +38,27 @@ const lead = computed(() => [
     can.value.seeReport && { to: 'kdtc-report', label: t('KDTC report', 'Ripoti ya KDTC') },
     can.value.seeFinance && { to: 'statement', label: t('Financial reports', 'Ripoti za fedha') },
     can.value.seeFinance && { to: 'reports', label: t('Analytics', 'Takwimu') },
-    can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio') }].filter(Boolean));
+    can.value.admin && { to: 'setup', label: t('System setup', 'Mipangilio ya mfumo') }].filter(Boolean));
 const unread = computed(() => store.state.notices?.filter((n) => !n.read).length);
 const all = computed(() => [...mine.value, ...lead.value]);
+// The menu in groups. A group opens its own list; one that holds a single page for this person is shown as that page.
+const GROUPS = [
+    { to: ['home'] },
+    { key: 'faith', label: () => t('My spiritual growth', 'Ukuaji wangu'), to: ['bible', 'classes', 'growth', 'calling', 'library'] },
+    { key: 'family', label: () => t('KDTC family', 'Familia ya KDTC'), to: ['activities', 'prayer', 'testimonies'] },
+    { key: 'me', label: () => t('My account', 'Akaunti yangu'), to: ['my-contributions', 'tasks', 'profile'] },
+    { lead: true, to: ['overview'] },
+    { lead: true, key: 'people', label: () => t('People', 'Watu'), to: ['members', 'attendance', 'care', 'departments', 'leadership', 'certificates', 'partners'] },
+    { lead: true, key: 'spirit', label: () => t('Spiritual progress', 'Maendeleo ya kiroho'), to: ['bible-report', 'growth-analysis', 'giftings'] },
+    { lead: true, key: 'money', label: () => t('Money and property', 'Fedha na mali'), to: ['finance', 'expenses', 'projects', 'budget', 'assets'] },
+    { lead: true, key: 'reports', label: () => t('Reports', 'Ripoti'), to: ['kdtc-report', 'statement', 'reports'] },
+    { lead: true, key: 'settings', label: () => t('Settings', 'Mipangilio'), to: ['setup', 'site', 'emails'] },
+];
+const groups = computed(() => { const listed = GROUPS.flatMap((g) => g.to); const made = GROUPS.map((g) => ({ ...g, items: g.to.map((k) => all.value.find((i) => i.to === k)).filter(Boolean) })); made.at(-1).items.push(...all.value.filter((i) => !listed.includes(i.to))); return made.filter((g) => g.items.length).map((g) => ({ ...g, n: g.items.reduce((sum, i) => sum + (i.n || 0), 0) })); });
+const firstLead = computed(() => groups.value.find((g) => g.lead));
+const opened = ref(null);
+// The group of the present page is open whenever the page changes.
+watch(() => route.name, (name) => { opened.value = GROUPS.find((g) => g.to.includes(name))?.key ?? null; }, { immediate: true });
 const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', can.value.attendance && 'attendance', 'activities', 'departments', 'expenses', 'classes'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map((k) => all.value.find((i) => i.to === k)).filter(Boolean).slice(0, 4));
 </script>
 
@@ -49,9 +67,10 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
         <aside class="side" :class="{ open: menu }">
             <div class="d-flex align-items-center gap-2 mb-2 px-2"><img src="/logo.png" alt="" width="48" height="48"><b class="fs-4 flex-grow-1">KDTC</b><button class="btn btn-sm btn-gold d-lg-none" @click="menu = false">{{ t('Close', 'Funga') }}</button></div>
             <template v-if="ready">
-                <small>{{ t('My account', 'Akaunti yangu') }}</small>
-                <RouterLink v-for="i in mine" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink>
-                <template v-if="lead.length"><small>{{ t('Leadership', 'Uongozi') }}</small><RouterLink v-for="i in lead" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></template>
+                <template v-for="(g, i) in groups" :key="g.key ?? i"><small v-if="g === firstLead">{{ t('Leadership', 'Uongozi') }}</small>
+                    <RouterLink v-if="g.items.length === 1" :to="{ name: g.items[0].to }" exact-active-class="on" active-class="">{{ g.items[0].label }}<i v-if="g.items[0].n">{{ g.items[0].n }}</i></RouterLink>
+                    <template v-else><button class="group" :class="{ here: g.to.includes(route.name) }" :aria-expanded="opened === g.key" :aria-controls="`menu-${g.key}`" @click="opened = opened === g.key ? null : g.key"><span>{{ g.label() }}</span><i v-if="g.n && opened !== g.key">{{ g.n }}</i><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></button>
+                        <div v-show="opened === g.key" :id="`menu-${g.key}`" class="sub"><RouterLink v-for="m in g.items" :key="m.to" :to="{ name: m.to }" exact-active-class="on" active-class="">{{ m.label }}<i v-if="m.n">{{ m.n }}</i></RouterLink></div></template></template>
             </template>
             <div class="d-flex align-items-center gap-2 px-2 pt-3"><Avatar :src="me.photo" :name="me.name" :size="42" /><small class="p-0">{{ me.name }}<br>{{ tr(me, 'title') || t('Member', 'Mwanachama') }}</small></div>
             <InstallApp v-slot="{ install }"><button @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
@@ -73,7 +92,8 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
 <style scoped>
 .shell { min-height: 100vh; } .work { min-width: 0; } main { max-width: 1180px; padding-bottom: 96px !important; }
 .side { display: none; flex-direction: column; gap: 2px; padding: 1rem .75rem; background: var(--k-teal); color: var(--k-cream); } .side.open { display: flex; position: fixed; inset: 0; z-index: 1040; overflow: auto; }
-.side small { padding: .85rem .65rem .25rem; color: #A9C6C1; } .side > a, .side > button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: .4rem .65rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; text-align: left; } .side > a:hover, .side > button:hover { background: #28505c; } .side .on, .side .on:hover { background: var(--k-gold); color: var(--k-deep); }
+.side small { padding: .85rem .65rem .25rem; color: #A9C6C1; } .side > a, .side > button, .sub a { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: .4rem .65rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; text-align: left; } .side > a:hover, .side > button:hover, .sub a:hover { background: #28505c; } .side .on, .side .on:hover { background: var(--k-gold); color: var(--k-deep); }
+.group { gap: .6rem; } .side .group span { flex: 1; } .group svg { transition: transform .15s; opacity: .8; } .group[aria-expanded='true'] svg { transform: rotate(180deg); } .group.here { box-shadow: inset 3px 0 0 var(--k-gold); } .sub { display: grid; gap: 2px; margin: 0 0 .35rem .75rem; padding-left: .5rem; border-left: 1px solid #4d727a; } .sub a { font-weight: 500; }
 i { font-style: normal; background: var(--k-gold); color: var(--k-deep); border-radius: 12px; padding: 0 8px; font-size: .85rem; } .side .on i { background: var(--k-deep); color: #fff; }
 .bar { display: flex; align-items: center; gap: .75rem; padding: .5rem 1rem; background: var(--k-teal); color: var(--k-cream); font-size: 1.15rem; }
 .tabs { position: fixed; inset: auto 0 0; z-index: 1030; display: flex; background: #fffdf7; border-top: 1px solid var(--bs-border-color); } .tabs a { flex: 1; min-width: 0; min-height: 58px; display: flex; gap: 4px; align-items: center; justify-content: center; border-top: 4px solid transparent; color: #4B656C; font-size: .9rem; font-weight: 700; text-decoration: none; text-align: center; } .tabs .on { color: var(--k-deep); border-color: var(--k-gold); }
