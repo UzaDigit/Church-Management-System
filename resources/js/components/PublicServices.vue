@@ -22,7 +22,7 @@ const services = computed(() => [
 <template>
     <section id="services" class="services"><div class="container-xl">
         <div class="side"><h2>{{ t('What we offer', 'Huduma zetu') }}</h2>
-            <div class="place"><h3>{{ t('At our centre', 'Kwenye kituo chetu') }}</h3><p v-if="page.contact.address">{{ page.contact.address }}</p><a v-if="page.contact.map" :href="page.contact.map" target="_blank" rel="noopener noreferrer">{{ t('Open the map', 'Fungua ramani') }}</a></div>
+            <div class="place"><h3>{{ t('At our centre', 'Kwenye kituo chetu') }}</h3><p v-if="page.contact.address">{{ t(page.contact.address_en || page.contact.address, page.contact.address) }}</p><a v-if="page.contact.map" :href="page.contact.map" target="_blank" rel="noopener noreferrer">{{ t('Open the map', 'Fungua ramani') }}</a></div>
             <div class="place"><h3>{{ t('Through partner churches', 'Kupitia makanisa washirika') }}</h3><p v-if="page.centres.length">{{ page.centres.map((c) => [c.church || c.name, c.region].filter(Boolean).join(', ')).join(' · ') }}</p><p v-else>{{ t('Some programmes run inside churches that work with us.', 'Baadhi ya programu zinaendeshwa ndani ya makanisa tunayoshirikiana nayo.') }}</p><RouterLink to="/partner">{{ t('Bring KDTC to your church', 'Leta KDTC kwenye kanisa lako') }}</RouterLink></div></div>
         <ul><li v-for="s in services" :key="s.name"><RouterLink :to="s.to"><span class="name">{{ s.name }}</span><span class="text">{{ s.text }}</span><span v-if="s.where" class="where">{{ s.where }}</span><span class="act">{{ s.act }} <span aria-hidden="true">→</span></span></RouterLink></li></ul>
     </div></section>
