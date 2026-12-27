@@ -277,7 +277,7 @@ class FeaturesTest extends TestCase
     {
         $u = $this->person('member', ['status' => 'pending']);
         $this->actingAs($this->person('admin'))->postJson("/api/members/{$u->id}/approve")->assertOk();
-        $this->actingAs($u->fresh())->getJson('/api/state')->assertJsonPath('state.notices.0.read', false);
+        $this->actingAs($u->fresh())->getJson('/api/state')->assertJsonPath('state.notices.0.read', false)->assertJsonPath('state.notices.0.time', now()->format('H:i'));
         $this->postJson('/api/notices/read')->assertOk()->assertJsonPath('state.notices.0.read', true);
     }
 

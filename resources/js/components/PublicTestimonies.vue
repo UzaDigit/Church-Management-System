@@ -16,13 +16,13 @@ const flip = (i) => { open.value = open.value.includes(i) ? open.value.filter((x
 
 <template>
     <p v-if="example" class="note">{{ t('These are examples, so you can see the look. Visitors do not see them.', 'Hii ni mifano ya kuona muonekano tu. Wageni hawaioni.') }} <RouterLink to="/">{{ t('Close the examples', 'Funga mifano') }}</RouterLink></p>
-    <div class="tes" :class="{ few: rows.length < 3 }"><article v-for="(x, i) in rows" :key="i"><header><Avatar v-if="x.photo" :src="x.photo" :name="x.name" :size="84" /><div><b>{{ x.name ?? t('A KDTC member', 'Mwana-KDTC') }}</b><span>{{ date(x.date) }}</span></div></header>
+    <div class="tes" :class="{ few: rows.length === 2, one: rows.length === 1 }"><article v-for="(x, i) in rows" :key="i"><header><Avatar v-if="x.photo" :src="x.photo" :name="x.name" :size="84" /><div><b>{{ x.name ?? t('A KDTC member', 'Mwana-KDTC') }}</b><span>{{ date(x.date) }}</span></div></header>
         <h3 class="h4">{{ x.title }}</h3><p class="words" :class="{ cut: x.body.length > LONG && !open.includes(i) }">{{ x.body }}</p><button v-if="x.body.length > LONG" type="button" :aria-expanded="open.includes(i)" @click="flip(i)">{{ open.includes(i) ? t('Show less', 'Punguza') : t('Read all', 'Soma zaidi') }}</button></article></div>
     <p v-if="!rows.length" class="mb-0">{{ t('Testimonies from members will appear here.', 'Shuhuda za wanachama zitaonekana hapa.') }}</p>
 </template>
 
 <style scoped>
-.tes { display: grid; gap: 1.25rem; align-items: start; } @media (min-width: 768px) { .tes { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .few { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tes { display: grid; gap: 1.25rem; align-items: start; } @media (min-width: 768px) { .tes { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .few { grid-template-columns: repeat(2, minmax(0, 1fr)); } .one { grid-template-columns: minmax(0, 1fr); } .one .words { max-width: 60em; } }
 article { background: var(--c-card); color: var(--t-deep); border-radius: .8rem; padding: 1.3rem; } header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; } header b { display: block; font-size: 1.2rem; line-height: 1.2; } header span { color: var(--t-dim); }
 .words { font-size: 1.1rem; line-height: 1.5; margin: 0; } .cut { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; } button { border: 0; background: none; color: var(--t-act); font-weight: 800; padding: .7rem 0 0; min-height: 44px; text-decoration: underline; }
 .note { background: var(--k-gold); color: var(--k-ink); border-radius: .5rem; padding: .7rem 1rem; } .note a { color: inherit; font-weight: 800; }

@@ -3,7 +3,8 @@ import { onBeforeUnmount, onMounted, onUnmounted, ref } from 'vue';
 import Modal from 'bootstrap/js/dist/modal';
 import { t } from '../i18n';
 // Shown while it is in the page: <AppModal v-if="open" @close="open = false">
-defineProps({ title: String });
+/** wide = much to read or fill in: the window uses the width of a computer. */
+defineProps({ title: String, wide: Boolean });
 const emit = defineEmits(['close']);
 const el = ref(null);
 let modal;
@@ -22,7 +23,7 @@ onUnmounted(() => {
 <template>
     <Teleport to="body">
         <div ref="el" class="modal" tabindex="-1" role="dialog" aria-modal="true" :aria-label="title">
-            <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered" :class="{ 'modal-lg modal-xl-wide': wide }">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h2 class="modal-title h4">{{ title }}</h2>

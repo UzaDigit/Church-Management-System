@@ -23,8 +23,9 @@ const services = computed(() => Object.entries(page.value.front.services).filter
 </template>
 
 <style scoped>
-.services { padding: clamp(36px, 5vw, 72px) 0; } h2 { font-size: clamp(34px, 4.4vw, 54px); margin-bottom: 1.25rem; } .place { border-left: 4px solid var(--k-gold); padding: .1rem 0 .1rem 1rem; margin-bottom: 1.4rem; } .place h3 { font-size: 1.3rem; margin-bottom: .3rem; } .place p { margin: 0 0 .25rem; }
-ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 2.5rem; } li a { display: flex; flex-direction: column; height: 100%; padding: 1.1rem 0 1.2rem; border-top: 2px solid var(--t-act); color: inherit; text-decoration: none; }
-.name { font-size: 1.5rem; font-weight: 900; line-height: 1.1; } .text { margin-top: .3rem; } .where { color: var(--t-dim); font-size: .95rem; } .act { margin-top: auto; padding-top: .6rem; color: var(--t-act); font-weight: 800; } a:hover .act { text-decoration: underline; }
-@media (min-width: 992px) { .container-xl { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 4rem; } }
+.services { padding: clamp(34px, 3.6vw, 54px) 0; } h2 { font-size: clamp(34px, 4.4vw, 54px); margin-bottom: 1.25rem; } .place { border-left: 4px solid var(--k-gold); padding: .1rem 0 .1rem 1rem; margin-bottom: 1.4rem; } .place h3 { font-size: 1.3rem; margin-bottom: .3rem; } .place p { margin: 0 0 .25rem; }
+ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 2rem; } li a { display: flex; flex-direction: column; height: 100%; padding: .9rem 0 1rem; border-top: 2px solid var(--t-act); color: inherit; text-decoration: none; }
+.name { font-size: 1.35rem; font-weight: 900; line-height: 1.1; } .text { margin-top: .3rem; } .where { color: var(--t-dim); font-size: .95rem; } .act { margin-top: auto; padding-top: .6rem; color: var(--t-act); font-weight: 800; } a:hover .act { text-decoration: underline; }
+@media (min-width: 992px) { .container-xl { display: grid; grid-template-columns: minmax(0, 3.2fr) minmax(0, 8.8fr); gap: 3rem; } h2 { font-size: 46px; } }
+@media (max-width: 575px) { li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .8rem; align-items: center; padding: .75rem 0; } .name, .text { grid-column: 1; } .text { margin-top: .1rem; line-height: 1.35; } .where { display: none; } .act { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0; font-size: 0; } .act span { font-size: 1.6rem; } }
 </style>

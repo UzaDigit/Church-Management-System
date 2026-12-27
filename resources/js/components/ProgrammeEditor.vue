@@ -29,7 +29,7 @@ const save = async () => {
 </script>
 
 <template>
-    <AppModal :title="tr(p, 'title')" @close="emit('close')"><form class="d-grid gap-3" @submit.prevent="save">
+    <AppModal wide :title="tr(p, 'title')" @close="emit('close')"><form class="d-grid gap-3" @submit.prevent="save">
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in LANGS" :key="k" type="button" class="btn btn-sm" :class="lang === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="lang === k" @click="lang = k">{{ l }}</button><button type="button" class="btn btn-sm btn-outline-primary ms-auto" @click="seeing = !seeing">{{ seeing ? t('Edit', 'Hariri') : t('Preview', 'Ona litakavyoonekana') }}</button></div>
         <div v-if="seeing" class="seen"><p v-if="form.data[`details_${lang}`]" class="fw-bold">{{ form.data[`details_${lang}`] }}</p><LegalText :text="form.data[`about_${lang}`]" /></div>
         <template v-else><FormField v-if="!weekly" :key="'d' + lang" :name="`details_${lang}`" type="textarea" rows="2" :form="form" :label="t('Short words on the card', 'Maneno mafupi ya kwenye kadi')" maxlength="2000" />

@@ -86,3 +86,6 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 
 /* The main button of a part takes the whole width of a phone. */
 @media (max-width: 575px) { .wide { display: block; width: 100%; } }
+
+/* Windows on a computer are not as narrow as on a phone. */
+@media (min-width: 992px) { .modal { --bs-modal-width: 600px; } .modal-dialog.modal-xl-wide { --bs-modal-width: 920px; } }

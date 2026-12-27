@@ -35,7 +35,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
     </div></div><TentScene class="hero-art" /></section>
 
-    <section id="who" class="band who"><div class="container-xl"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></section>
+    <section id="who" class="band who"><div class="container-xl split"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><div><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></div></section>
     <PublicLeaders />
     <PublicServices />
     <PublicNumbers />
@@ -48,24 +48,25 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         <PublicTestimonies />
     </div></section>
 
-    <section v-if="page.campaign" id="campaign" class="band gold"><div class="container-xl">
-        <h2>{{ tr(page.campaign) }}</h2><div class="raised num">{{ money(page.campaign.raised) }}</div>
-        <div class="meter my-3" role="img" :aria-label="percent.toFixed(1) + '%'"><i :style="{ width: percent + '%' }"></i></div>
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><span>{{ percent.toFixed(1) }}% {{ t('of the goal of', 'ya lengo la') }} {{ money(page.campaign.goal) }}</span><RouterLink class="btn btn-dark" :to="me ? '/app/my-contributions' : '/login'">{{ t('Contribute', 'Changia') }}</RouterLink></div>
+    <section v-if="page.campaign" id="campaign" class="band gold"><div class="container-xl split even"><div><h2>{{ tr(page.campaign) }}</h2><div class="raised num">{{ money(page.campaign.raised) }}</div></div>
+        <div><div class="meter my-3" role="img" :aria-label="percent.toFixed(1) + '%'"><i :style="{ width: percent + '%' }"></i></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><span>{{ percent.toFixed(1) }}% {{ t('of the goal of', 'ya lengo la') }} {{ money(page.campaign.goal) }}</span><RouterLink class="btn btn-dark" :to="me ? '/app/my-contributions' : '/login'">{{ t('Contribute', 'Changia') }}</RouterLink></div></div>
     </div></section>
 
-    <section id="serve" class="band"><div class="container-xl"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="row g-0"><div v-for="d in page.departments" :key="d.id" class="col-sm-6 col-lg-4 dept">{{ cap(tr(d)) }}</div></div></div></section>
+    <section id="serve" class="band"><div class="container-xl split"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="depts"><div v-for="d in page.departments" :key="d.id" class="dept">{{ cap(tr(d)) }}</div></div></div></section>
     <PublicPartners />
     <SiteFooter />
 </template>
 
 <style scoped>
-.site-top { background: var(--k-teal); color: var(--k-cream); } .who .words { font-size: 1.25rem; line-height: 1.5; max-width: 42em; }
+.site-top { background: var(--k-teal); color: var(--k-cream); } .who .words { font-size: 1.25rem; line-height: 1.5; max-width: 46em; }
 .hero { position: relative; overflow: hidden; color: var(--k-cream); background: linear-gradient(#142E36, #1C3D47 45%, #3d6a6c 78%, #c99a4a); }
 .hero-in { position: relative; z-index: 1; } .hero-text { padding: clamp(28px, 6vw, 84px) 0 12px; } .hero h1 { font-size: clamp(42px, 5vw, 76px); line-height: .98; } .hero p { font-size: 1.25rem; line-height: 1.4; max-width: 34em; color: #dfe9e3; margin: 1rem 0 1.4rem; }
 .hero-art { display: block; width: 100%; height: auto; margin-top: -10px; }
 @media (min-width: 992px) { .hero { min-height: 600px; } .hero-text { width: 46%; padding-bottom: 170px; } .hero-art { position: absolute; inset: 0; height: 100%; margin: 0; } }
-.band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); color: var(--k-ink); }
+.band { padding: clamp(34px, 3.6vw, 54px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); color: var(--k-ink); }
 .raised { font-size: clamp(38px, 6vw, 68px); font-weight: 900; line-height: 1; } .meter { background: #c98f28; height: 22px; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-deep); }
-.dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; }
+.depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 0 1.6rem; } .dept { border-top: 1px solid var(--bs-border-color); padding: .7rem 0; font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+/* On a computer the heading stands beside its content, so neither leaves an empty half. */
+@media (min-width: 992px) { .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 3.5rem; align-items: start; } .split > h2 { margin: 0; } .split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } .even h2 { margin-bottom: .4rem; } .depts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hero-text { padding-top: clamp(28px, 4.6vw, 70px); } .hero { min-height: 560px; } }
 </style>

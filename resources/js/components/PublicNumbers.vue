@@ -27,10 +27,10 @@ const shown = (n) => Math.round(n * part.value).toLocaleString('en-US');
 </template>
 
 <style scoped>
-.numbers { padding: clamp(40px, 5vw, 76px) 0; background: radial-gradient(120% 140% at 100% 0, #24535c 0, transparent 60%), var(--k-deep); color: var(--k-cream); }
-.head h2 { font-size: clamp(36px, 4.6vw, 58px); } .head p { font-size: 1.2rem; line-height: 1.4; color: var(--k-soft); max-width: 26em; margin: .75rem 0 1.4rem; }
+.numbers { padding: clamp(34px, 3.6vw, 54px) 0; background: radial-gradient(120% 140% at 100% 0, #24535c 0, transparent 60%), var(--k-deep); color: var(--k-cream); }
+.head h2 { font-size: clamp(34px, 3.8vw, 50px); } .head p { font-size: 1.2rem; line-height: 1.4; color: var(--k-soft); max-width: 26em; margin: .75rem 0 1.4rem; }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.25rem; margin: 2rem 0 0; } dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1rem 0 1.4rem; border-top: 1px solid #3f6970; }
 dd { margin: 0; font-size: clamp(44px, 5vw, 64px); font-weight: 900; line-height: 1; color: var(--k-gold); font-variant-numeric: lining-nums tabular-nums; } dt { font-weight: 500; font-size: 1.1rem; line-height: 1.25; margin-top: .35rem; }
-.first { grid-column: 1 / -1; border-top: 4px solid var(--k-gold); } .first dd { font-size: clamp(88px, 11vw, 148px); line-height: .9; } .first dt { font-size: 1.5rem; font-weight: 800; }
-@media (min-width: 992px) { .container-xl { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 4rem; align-items: start; } .head { position: sticky; top: 110px; } dl { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; } }
+.first { grid-column: 1 / -1; border-top: 4px solid var(--k-gold); } .first dd { font-size: clamp(84px, 8vw, 118px); line-height: .9; } .first dt { font-size: 1.5rem; font-weight: 800; }
+@media (min-width: 992px) { .container-xl { display: grid; grid-template-columns: minmax(0, 3.4fr) minmax(0, 8.6fr); gap: 3rem; align-items: center; } dl { margin: 0; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: 0 1.8rem; } dl > div { padding: .8rem 0 1rem; } dd { font-size: clamp(38px, 3.6vw, 50px); } .first { grid-column: 1; grid-row: 1 / span 3; } }
 </style>
