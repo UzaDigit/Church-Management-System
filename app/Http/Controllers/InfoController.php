@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
+use App\Models\Leader;
 use App\Models\Setting;
 use App\Support\Picture;
 use Illuminate\Http\Request;
@@ -14,8 +15,14 @@ class InfoController extends Controller
 
     public function show()
     {
-        return ['info' => Setting::read('info', config('info')), 'own' => (bool) Setting::find('info'), 'photo' => ($v = Setting::read('founder_photo')['v'] ?? null) ? "/photos/founder?v=$v" : null];
+        $info = Setting::read('info', config('info'));
+        $own = self::founderPhoto();
+
+        // One upload is enough: without a photo here, the one under "Our leaders" is used.
+        return ['info' => $info, 'own' => (bool) Setting::find('info'), 'photo' => $own ?? Leader::listed()->firstWhere('name', $info['founder']['name'])['photo'] ?? null, 'photo_own' => (bool) $own];
     }
+
+    public static function founderPhoto(): ?string { return ($v = Setting::read('founder_photo')['v'] ?? null) ? "/photos/founder?v=$v" : null; }
 
     public function save(Request $request)
     {

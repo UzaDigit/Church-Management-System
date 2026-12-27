@@ -656,6 +656,7 @@ class FeaturesTest extends TestCase
         $im = imagecreatetruecolor(72, 90); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
         $this->postJson('/api/settings/founder-photo', ['image' => 'data:image/jpeg;base64,'.base64_encode($jpg)])->assertOk();
         $this->get('/photos/founder')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertStringStartsWith('/photos/founder', $this->getJson('/api/public/leaders')->json('leaders.0.photo'));
         $this->putJson('/api/settings/info', ['restore' => true])->assertOk();
         $this->getJson('/api/public/info')->assertJsonPath('own', false)->assertJsonCount(6, 'info.work');
     }

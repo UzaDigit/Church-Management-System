@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\Leader;
+use App\Models\Setting;
 use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,14 @@ use Illuminate\Support\Facades\DB;
 /** "Our leaders" on the public page. */
 class LeaderController extends Controller
 {
-    public function index() { return ['leaders' => Leader::listed()]; }
+    /** The founder without a photo here is shown with the one from the About page. */
+    public function index()
+    {
+        $founder = InfoController::founderPhoto();
+        $name = Setting::read('info', config('info'))['founder']['name'];
+
+        return ['leaders' => Leader::listed()->map(fn ($l) => $l['photo'] || $l['name'] !== $name ? $l : ['photo' => $founder] + $l)];
+    }
 
     public function all() { return ['leaders' => Leader::listed(true)]; }
 
