@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 /** Contacts at the foot of the public page, and the terms and privacy policy. */
 class SiteController extends Controller
 {
-    public const CONTACT = ['address' => 'Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii, Dar es Salaam', 'address_en' => 'Bamaga-Sinza, opposite the Institute of Social Work, Dar es Salaam', 'map' => null, 'hours' => null, 'hours_en' => null, 'phone' => null, 'whatsapp' => null, 'email' => null, 'lines' => [], 'facebook' => null, 'instagram' => null, 'youtube' => null];
+    public const CONTACT = ['address' => 'Bamaga-Sinza, mkabala na Chuo cha Ustawi wa Jamii, Dar es Salaam', 'address_en' => 'Bamaga-Sinza, opposite the Institute of Social Work, Dar es Salaam', 'map' => null, 'week' => [null, null, null, null, null, null, null], 'phone' => null, 'whatsapp' => null, 'email' => null, 'lines' => [], 'facebook' => null, 'instagram' => null, 'youtube' => null];
 
     /** Texts the administrator may replace. 'salvation' is shown at the last step of registering, before the question. */
     public const TEXTS = ['terms', 'privacy', 'salvation', 'prayer'];
@@ -42,7 +42,7 @@ class SiteController extends Controller
     public function saveContact(Request $request)
     {
         $link = 'nullable|url:http,https|max:300';
-        $data = $request->validate(['address' => 'nullable|string|max:300', 'address_en' => 'nullable|string|max:300', 'map' => $link, 'hours' => 'nullable|string|max:160', 'hours_en' => 'nullable|string|max:160', 'phone' => 'nullable|string|max:30', 'whatsapp' => 'nullable|string|max:30', 'email' => 'nullable|email|max:190',
+        $data = $request->validate(['address' => 'nullable|string|max:300', 'address_en' => 'nullable|string|max:300', 'map' => $link, 'week' => 'array|size:7', 'week.*' => 'nullable|array|size:2', 'week.*.0' => 'required_with:week.*|date_format:H:i', 'week.*.1' => 'required_with:week.*|date_format:H:i|after:week.*.0', 'phone' => 'nullable|string|max:30', 'whatsapp' => 'nullable|string|max:30', 'email' => 'nullable|email|max:190',
             'lines' => 'present|array|max:15', 'lines.*' => 'array:topic,label,name,phone,call,whatsapp', 'lines.*.topic' => ['required', Rule::in(self::TOPICS)], 'lines.*.label' => 'nullable|required_if:lines.*.topic,other|string|max:80', 'lines.*.name' => 'nullable|string|max:120', 'lines.*.phone' => 'required|string|max:30', 'lines.*.call' => 'required|boolean', 'lines.*.whatsapp' => 'required|boolean',
             'facebook' => $link, 'instagram' => $link, 'youtube' => $link]);
         foreach ($data['lines'] as $i => $line) {
