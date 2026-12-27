@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { locale, t } from './i18n';
 
 /** Everything the server allows this person to see (see app/Services/StateBuilder.php). */
@@ -66,6 +66,9 @@ let seen = Date.now();
 document.addEventListener('visibilitychange', () => { if (document.hidden) seen = Date.now(); else if (store.state && Date.now() - seen > 60000) load().catch(() => {}); });
 
 export const load = async () => { store.state = (await request('GET', 'state')).state; };
+/** The server's clock in milliseconds. A phone with the wrong time still opens a meeting at the right moment. */
+let skew = 0; watch(() => store.state?.now, (n) => { if (n) skew = n * 1000 - Date.now(); }, { flush: 'sync' });
+export const serverNow = () => Date.now() + skew;
 
 /** Reads one page's own data; call reload() after a change. */
 export function usePage(url, first) {

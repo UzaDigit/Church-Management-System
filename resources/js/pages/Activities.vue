@@ -11,13 +11,13 @@ const special = ref(false); const past = ref(false); const shown = ref(3); const
 watch([past, special], () => { shown.value = 3; });
 const rows = computed(() => store.state.activities.filter((a) => !special.value || !a.weekly));
 const months = computed(() => { const list = rows.value.filter((a) => a.upcoming !== past.value); if (past.value) list.reverse(); return Object.entries(list.reduce((o, a) => { (o[a.starts_on.slice(0, 7)] ??= []).push(a); return o; }, {})); });
-const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
+const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), ends_on: null, start_time: '16:30', month_only: false, meeting_url: '', department_id: me.value.department_id ?? store.state.departments[0]?.id, is_public: false });
 const form = useForm(blank());
 const depts = computed(() => (can.value.activitiesAll || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const add = (day) => { editing.value = null; form.reset(blank(day)); open.value = true; };
-const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, department_id: a.department_id, is_public: a.is_public }); open.value = true; };
+const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, meeting_url: a.meeting_url ?? '', department_id: a.department_id, is_public: a.is_public }); open.value = true; };
 const send = async () => {
-    for (const k of ['ends_on', 'start_time']) form.data[k] ||= null;
+    for (const k of ['ends_on', 'start_time', 'meeting_url']) form.data[k] ||= null;
     if (await form.send(editing.value ? 'PUT' : 'POST', editing.value ? `activities/${editing.value.id}` : 'activities')) open.value = false;
 };
 </script>
@@ -42,6 +42,7 @@ const send = async () => {
             <template v-else><div class="row g-3"><div class="col-6"><FormField name="starts_on" type="date" :form="form" :label="t('Date', 'Tarehe')" required /></div><div v-if="!form.data.month_only" class="col-6"><FormField name="ends_on" type="date" :form="form" :label="t('Last day (if longer)', 'Siku ya mwisho (zikizidi moja)')" :min="form.data.starts_on" /></div></div>
                 <FormField name="month_only" type="checkbox" :form="form" :label="t('Only the month is known so far', 'Mwezi tu ndio unajulikana kwa sasa')" /></template>
             <FormField v-if="!form.data.month_only" name="start_time" type="time" :form="form" :label="t('Time', 'Muda')" />
+            <FormField v-if="!form.data.month_only" name="meeting_url" type="url" :form="form" :label="t('Online meeting link (optional)', 'Link ya mkutano wa mtandaoni (si lazima)')" placeholder="https://meet.google.com/…" :hint="editing?.weekly_link ? t('Empty: the link of the weekly session is used.', 'Ukiacha wazi: itatumika link ya kipindi cha kila wiki.') : t('Zoom, Google Meet, YouTube Live… Members see the button when the time comes.', 'Zoom, Google Meet, YouTube Live… Wanachama wataona kitufe muda ukifika.')" />
             <FormField name="department_id" :form="form" :label="t('Department', 'Idara')" :options="depts.map((d) => ({ value: d.id, label: tr(d) }))" required />
             <FormField name="is_public" type="checkbox" :form="form" :label="t('Show on the public page', 'Onyesha kwenye ukurasa wa umma')" />
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button>

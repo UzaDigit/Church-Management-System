@@ -11,6 +11,7 @@ use App\Models\StudyClass;
 use App\Models\User;
 use App\Services\ClassProgress;
 use App\Services\FileStorage;
+use App\Services\Meetings;
 use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -42,7 +43,7 @@ class ClassController extends Controller
                 $teaches = $c->weeks->contains(fn ($w) => $w->taughtBy($me));
 
                 return $c->only(['id', 'name', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling']) + [
-                    'teacher' => $c->teacher?->name, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
+                    'teacher' => $c->teacher?->name, 'start_time' => $c->start_time, 'meeting_url' => $manage || $teaches ? $c->meeting_url : null, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
                     'weeks' => $c->weeks->map(fn ($w) => $this->week($w, $c, $lessons, $me, $enrolled)),
                     // Fellow students are not listed to each other.
                     'students' => $teaches ? $c->students->sortBy('name')->values()->map(fn ($s) => $s->only(['id', 'name', 'weeks_completed', 'completed_on']) + ['weeks' => $done[$s->id] ?? [], 'certificate' => $s->certificate?->present()]) : [],
@@ -57,7 +58,7 @@ class ClassController extends Controller
         $lesson = $lessons[$w->week] ?? null;
         $teach = $w->taughtBy($me);
         $row = ['week' => $w->week, 'title_sw' => $w->title ?? $lesson?->title_sw, 'title_en' => $w->title ?? $lesson?->title_en, 'verse' => $w->verse ?? $lesson?->verse,
-            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'due' => ! $w->isActive() && ! $w->hasEnded() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
+            'held_on' => $w->held_on, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded(), 'picture' => $w->picture(), 'start_time' => $w->start_time ?? $c->start_time, 'online' => $c->is_open && ($w->meeting_url ?? $c->meeting_url) !== null, 'meeting' => Meetings::ofWeek($w, $me, $enrolled, $w->claims->contains('id', $me->id)), 'due' => ! $w->isActive() && ! $w->hasEnded() && $w->held_on <= now()->toDateString(), 'can_teach' => $teach];
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
@@ -65,13 +66,13 @@ class ClassController extends Controller
             $row += ['notes' => $w->notes, 'materials' => $w->resources->map(fn (Resource $r) => $r->present())->values()];
         }
 
-        return $teach ? $row + ['id' => $w->id, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
+        return $teach ? $row + ['id' => $w->id, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
     }
 
     public function save(Request $request, ?StudyClass $class = null)
     {
         abort_unless($request->user()->managesClasses(), 403);
-        $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'starts_on' => 'required|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'starts_on' => 'required|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
         $before = $class?->teacher_id;
         $class = $class?->exists ? tap($class)->update($data) : StudyClass::create($data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
@@ -116,8 +117,11 @@ class ClassController extends Controller
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
         abort_unless($row->taughtBy($request->user()), 403);
-        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)]]);
-        $changes = ['notes' => $data['notes'] ?? null];
+        $data = $request->validate(['notes' => 'nullable|string|max:10000', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
+        $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['meeting_url' => 1, 'start_time' => 1]);
+        if (filled($data['meeting_url'] ?? null) && blank($data['start_time'] ?? null) && ! $class->start_time) {
+            $this->refuse('start_time', __('Set the time the meeting begins.'));
+        }
         if ($request->user()->managesClasses()) {
             $plan = $request->validate(['title' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
             $lesson = Lesson::where('week', $week)->first();

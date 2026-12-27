@@ -9,6 +9,8 @@ class WeeklySession extends Model
     // Controllers only pass validated or fixed values.
     protected $guarded = ['id'];
 
+    protected $hidden = ['meeting_url'];
+
     protected function casts(): array
     {
         return ['weekday' => 'integer', 'is_open' => 'boolean'];

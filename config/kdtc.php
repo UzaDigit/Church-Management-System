@@ -37,5 +37,6 @@ return [
     'graduate_weeks' => 7,
 
     'payment_methods' => ['M-Pesa', 'Airtel Money', 'Mixx by Yas', 'HaloPesa', 'Bank', 'Cash'],
+    'meeting_hours' => 3,   // how long the button of an online meeting stays after its time
     'testimony_categories' => ['purpose', 'growth', 'family', 'healing', 'provision', 'salvation'],
 ];

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { act, can, me, store } from '../store';
 import { t, tr } from '../i18n';
+import MeetingBar from '../components/MeetingBar.vue';
 import LangSwitch from '../components/LangSwitch.vue';
 import SalvationCard from '../components/SalvationCard.vue';
 import HelpLine from '../components/HelpLine.vue';
@@ -82,7 +83,7 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
             <main class="p-3 p-lg-4">
                 <div v-if="me.status === 'pending'" class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><SalvationCard v-if="me.status === 'pending' && me.about?.saved === 'no'" class="mt-3" />
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
-                <RouterView v-else />
+                <template v-else><MeetingBar /><RouterView /></template>
             </main>
         </div>
         <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class="">{{ i.short ?? i.label }}<i v-if="i.n">{{ i.n }}</i></RouterLink></nav>

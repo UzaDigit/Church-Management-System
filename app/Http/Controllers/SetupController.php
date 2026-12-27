@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WeeklySession;
+use App\Services\Meetings;
 use App\Services\WeeklySchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,7 @@ class SetupController extends Controller
 
     public function saveWeekly(Request $request, WeeklySchedule $schedule, ?WeeklySession $session = null)
     {
-        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160']);
+        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE]);
         $data = ['weekday' => (int) $data['weekday'], 'title_en' => $data['title_en'] ?? $data['title_sw'], 'place_en' => $data['place_en'] ?? $data['place_sw']] + $data;
         $new = ! $session?->exists;
         if ($new) {

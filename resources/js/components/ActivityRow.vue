@@ -1,6 +1,7 @@
 <script setup>
 import { computed, getCurrentInstance, ref } from 'vue';
-import { act, ask, department, store } from '../store';
+import MeetingLink from './MeetingLink.vue';
+import { act, ask, department, load, store } from '../store';
 import { clock, date, t, tr, weekday } from '../i18n';
 const props = defineProps({ activity: Object });
 const emit = defineEmits(['edit']);
@@ -21,6 +22,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
             <b>{{ tr(a, 'title') }}</b>
             <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.ends_on"> – {{ date(a.ends_on) }}</template><template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
             <div class="small words">{{ tr(a, 'details') }}</div>
+            <MeetingLink v-if="a.meeting" :meeting="a.meeting" class="mt-1" @due="load" />
             <div v-if="a.upcoming && a.going_count" class="small text-secondary">{{ a.going_count }} {{ t('attending', 'watahudhuria') }}</div>
         </div>
         <div class="d-flex flex-wrap gap-2">

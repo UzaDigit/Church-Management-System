@@ -728,4 +728,38 @@ class FeaturesTest extends TestCase
         $this->actingAs($admin)->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => null, 'position' => 'member'])->assertOk();
         $this->assertNotContains('Dada Asha', $names());
     }
+
+    public function test_a_meeting_link_leaves_the_server_only_at_its_time(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-07 19:00'));   // a Thursday
+        $admin = $this->person('admin'); $asha = $this->person(); $other = $this->person();
+        $link = 'https://meet.example.org/zqxv';
+        $w = ['weekday' => 4, 'start_time' => '20:30', 'title_sw' => 'Mtandaoni', 'place_sw' => 'Mtandaoni'];
+        $this->actingAs($admin)->postJson('/api/weekly', ['meeting_url' => 'http://x.org'] + $w)->assertJsonValidationErrors('meeting_url');
+        $this->postJson('/api/weekly', ['meeting_url' => $link] + $w)->assertOk();
+        $class = \App\Models\StudyClass::create(['name' => 'Darasa', 'starts_on' => '2027-01-07', 'is_open' => true, 'enrolling' => true]);
+        $class->students()->attach($asha->id);
+        $class_form = ['name' => 'Darasa', 'starts_on' => '2027-01-07', 'is_open' => true, 'enrolling' => true];
+        $this->putJson("/api/classes/{$class->id}", $class_form + ['meeting_url' => "$link-d"])->assertJsonValidationErrors('start_time');
+        $this->putJson("/api/classes/{$class->id}", $class_form + ['meeting_url' => "$link-d", 'start_time' => '21:00'])->assertOk();
+        $see = fn ($u) => $this->actingAs($u)->getJson('/api/state')->assertOk();
+        $this->assertStringContainsString('zqxv', $see($admin)->getContent());
+        // Before the time: the hour is known, the link is not.
+        foreach (['/api/state', '/api/classes', '/api/public/classes'] as $url) {
+            $this->assertStringNotContainsString('zqxv', $this->actingAs($asha)->getJson($url)->getContent());
+        }
+        $see($asha)->assertJsonCount(2, 'state.meetings')->assertJsonPath('state.meetings.0.meeting.live', false)->assertJsonPath('state.meetings.0.meeting.url', null);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-07 21:00'));
+        $mark = $see($asha)->assertJsonPath('state.meetings.0.meeting.url', $link)->assertJsonPath('state.meetings.1.meeting.url', "$link-d")->json('state.meetings.0.meeting.mark');
+        $this->postJson("/api/{$mark[0]}", $mark[1])->assertOk()->assertJsonPath('state.meetings.0.meeting.mark', null);
+        $see($other)->assertJsonCount(1, 'state.meetings');
+        $this->assertStringNotContainsString('zqxv-d', $this->getJson('/api/classes')->getContent());
+        // One week with its own link and time.
+        $this->actingAs($admin)->putJson("/api/classes/{$class->id}/weeks/1", ['held_on' => '2027-01-07', 'meeting_url' => 'https://zoom.example.org/zqxv1', 'start_time' => '20:45'])->assertOk();
+        $this->actingAs($asha)->getJson('/api/classes')->assertJsonPath('classes.0.weeks.0.meeting.url', 'https://zoom.example.org/zqxv1')->assertJsonMissingPath('classes.0.weeks.0.own_link')->assertJsonPath('classes.0.meeting_url', null);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-08 00:10'));
+        $see($asha)->assertJsonCount(0, 'state.meetings');
+        auth()->logout();
+        $this->assertStringNotContainsString('zqxv', $this->getJson('/api/state')->assertJsonPath('state.public.weekly.0.online', fn ($x) => is_bool($x))->getContent());
+    }
 }

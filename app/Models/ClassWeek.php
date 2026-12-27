@@ -9,6 +9,8 @@ class ClassWeek extends Model
 {
     protected $guarded = ['id'];
 
+    protected $hidden = ['meeting_url'];
+
     protected function casts(): array { return ['week' => 'integer', 'activated_at' => 'datetime', 'ended_at' => 'datetime']; }
 
     public function studyClass() { return $this->belongsTo(StudyClass::class); }

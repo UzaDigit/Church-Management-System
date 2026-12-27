@@ -9,10 +9,14 @@ class Activity extends Model
     // Controllers only pass validated or fixed values.
     protected $guarded = ['id'];
 
+    protected $hidden = ['meeting_url'];
+
     protected function casts(): array
     {
         return ['month_only' => 'boolean', 'is_public' => 'boolean', 'cancelled' => 'boolean'];
     }
+
+    public function weeklySession() { return $this->belongsTo(WeeklySession::class); }
 
     public function people() { return $this->belongsToMany(User::class)->withPivot('going', 'attended'); }
 

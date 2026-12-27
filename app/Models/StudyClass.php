@@ -11,6 +11,8 @@ class StudyClass extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['meeting_url'];
+
     protected function casts(): array
     {
         return ['is_open' => 'boolean', 'enrolling' => 'boolean'];
