@@ -10,6 +10,7 @@ import SiteNav from '../components/SiteNav.vue';
 import PublicServices from '../components/PublicServices.vue';
 import PublicTestimonies from '../components/PublicTestimonies.vue';
 import PublicLeaders from '../components/PublicLeaders.vue';
+import PublicPartners from '../components/PublicPartners.vue';
 import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
@@ -57,7 +58,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     </div></section>
 
     <section id="serve" class="band"><div class="container-xl"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="row g-0"><div v-for="d in page.departments" :key="d.id" class="col-sm-6 col-lg-4 dept">{{ cap(tr(d)) }}</div></div></div></section>
-    <section id="partner" class="band partner"><div class="container-xl d-lg-flex justify-content-between align-items-center gap-5"><div><h2 class="mb-2">{{ t('Your church can be a KDTC centre', 'Kanisa lako linaweza kuwa kituo cha KDTC') }}</h2><p class="mb-3 mb-lg-0">{{ t('Your people take the Purpose Discovery Journey in their own church. Send an application, and KDTC will review it and contact you.', 'Washirika wako wanapitia Safari ya Kugundua Kusudi wakiwa kwenye kanisa lao. Tuma ombi, KDTC italipitia na kuwasiliana nawe.') }}</p></div><RouterLink class="btn btn-dark btn-lg flex-shrink-0" to="/partner">{{ t('Apply as a partner church', 'Omba ushirika wa kanisa') }}</RouterLink></div></section>
+    <PublicPartners />
     <SiteFooter />
 </template>
 
@@ -71,5 +72,5 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 .week { border-top: 3px solid var(--k-gold); padding: .6rem 0 1.2rem; } .week b { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
 .prog { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--bs-border-color); } .prog > b { color: var(--k-act); }
 .raised { font-size: clamp(38px, 6vw, 68px); font-weight: 900; line-height: 1; } .meter { background: #c98f28; height: 22px; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-deep); }
-.dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; } .partner { background: #d5e4dd; } .partner p { font-size: 1.2rem; max-width: 40em; }
+.dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; }
 </style>

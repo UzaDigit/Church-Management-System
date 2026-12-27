@@ -680,4 +680,28 @@ class FeaturesTest extends TestCase
         $this->getJson('/api/public/leaders')->assertJsonCount(1, 'leaders');
         $this->get("/photos/leaders/{$neema->id}")->assertNotFound();
     }
+
+    public function test_partner_church_is_shown_with_its_results(): void
+    {
+        $im = imagecreatetruecolor(40, 40); ob_start(); imagejpeg($im); $logo = ob_get_clean();
+        $row = \App\Models\PartnerApplication::create(['church' => 'Kanisa la Neema', 'denomination' => 'JCAC', 'members' => 120, 'region' => 'Mbeya', 'district' => 'Chunya', 'ward' => 'Itewe', 'pastor' => 'P', 'pastor_phone' => '1', 'contact_name' => 'A', 'contact_role' => 'K', 'contact_phone' => '2', 'students' => 3, 'seats' => 5, 'facilitators' => 1, 'equipment' => [], 'days' => 'J', 'start_on' => '2027-01-01', 'reason' => 'x', 'may_show' => true, 'logo' => base64_encode($logo)]);
+        $this->getJson("/api/partners/{$row->id}/logo")->assertUnauthorized();
+        $this->actingAs($this->person('admin'))->getJson('/api/partners')->assertJsonPath('rows.0.has_logo', true)->assertJsonMissingPath('rows.0.logo');
+        $this->postJson("/api/partners/{$row->id}/approve", ['centre' => 'KDTC Chunya', 'is_open' => true, 'show' => true])->assertOk();
+        $centre = Centre::where('name', 'KDTC Chunya')->first();
+        $a = $this->person(); $a->update(['centre_id' => $centre->id, 'weeks_completed' => 8, 'completed_on' => '2026-12-01']);
+        $b = $this->person(); $b->update(['weeks_completed' => 2]);
+        \App\Models\StudyClass::create(['name' => 'D', 'centre_id' => $centre->id, 'starts_on' => '2026-10-01', 'is_open' => true])->students()->attach([$a->id, $b->id]);
+        $got = $this->getJson('/api/public/partners')->assertOk()->assertJsonPath('partners.0.trained', 2)->assertJsonPath('partners.0.graduated', 1)->assertJsonPath('partners.0.classes', 1)->assertJsonPath('partners.0.place', 'Chunya, Mbeya')->assertJsonMissingPath('partners.0.contact')->json('partners.0');
+        $this->get($got['logo'])->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $edit = ['church' => 'Kanisa la Neema', 'trained_before' => 10, 'graduated_before' => 4, 'on_public_page' => true, 'quote_sw' => 'Asante'];
+        $this->putJson("/api/partners/profiles/{$centre->id}", $edit)->assertJsonValidationErrors('quote_by');
+        $this->putJson("/api/partners/profiles/{$centre->id}", ['quote_by' => 'Mch. Juma'] + $edit)->assertOk();
+        $this->getJson('/api/public/partners')->assertJsonPath('total.trained', 12)->assertJsonPath('total.graduated', 5);
+        $this->putJson("/api/partners/profiles/{$centre->id}", ['quote_by' => 'J', 'on_public_page' => false] + $edit)->assertOk();
+        auth()->logout();
+        $this->getJson('/api/public/partners')->assertJsonCount(0, 'partners');
+        $this->get($got['logo'])->assertNotFound();
+        $this->actingAs($this->person())->getJson('/api/partners/profiles')->assertForbidden();
+    }
 }

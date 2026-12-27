@@ -21,6 +21,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\NumberController;
 use App\Http\Controllers\OrganisationReportController;
 use App\Http\Controllers\PartnerController;
+use App\Http\Controllers\PartnerPageController;
 use App\Http\Controllers\InfoController;
 use App\Http\Controllers\LeaderController;
 use App\Http\Controllers\PhotoController;
@@ -44,6 +45,7 @@ Route::prefix('api')->group(function () {
     Route::get('public/leaders', [LeaderController::class, 'index']);
     Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
+    Route::get('public/partners', [PartnerPageController::class, 'index']);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -228,6 +230,9 @@ Route::prefix('api')->group(function () {
             Route::put('settings/contact', [SiteController::class, 'saveContact']);
             Route::put('settings/legal/{name}', [SiteController::class, 'saveLegal'])->whereIn('name', SiteController::TEXTS);
             Route::get('partners', [PartnerController::class, 'index']);
+            Route::get('partners/profiles', [PartnerPageController::class, 'all']);
+            Route::put('partners/profiles/{centre}', [PartnerPageController::class, 'update']);
+            Route::get('partners/{partner}/logo', [PartnerController::class, 'logo']);
             Route::post('partners/{partner}/approve', [PartnerController::class, 'approve']);
             Route::post('partners/{partner}/decline', [PartnerController::class, 'decline']);
             Route::delete('partners/{partner}', [PartnerController::class, 'destroy']);
@@ -261,6 +266,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
 });
 
 Route::get('photos/leaders/{leader}', [LeaderController::class, 'photo']);
+Route::get('photos/partners/{centre}', [PartnerPageController::class, 'logo']);
 Route::get('photos/founder', [InfoController::class, 'photo']);
 Route::get('photos/testimonies/{testimony}', [PhotoController::class, 'testimony']);
 Route::middleware(['auth', 'active'])->group(function () {

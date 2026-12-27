@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { act, ask, say, useForm, usePage } from '../store';
 import { cut } from '../picture';
 import { t, tr } from '../i18n';
@@ -10,6 +11,9 @@ const blank = { id: null, name: '', role_sw: '', role_en: '', bio_sw: '', bio_en
 const form = useForm(blank); const open = ref(false); const now = ref(null); const busy = ref(false);
 const seen = computed(() => form.data.image ?? (form.data.no_photo ? null : now.value));
 const edit = (l) => { form.reset(l ? { ...blank, id: l.id, name: l.name, role_sw: l.role_sw, role_en: l.role_en, bio_sw: l.bio_sw ?? '', bio_en: l.bio_en ?? '', shown: l.shown } : { ...blank }); now.value = l?.photo ?? null; open.value = true; };
+// The button on the public page opens the form at once.
+const route = useRoute(); const router = useRouter();
+onMounted(() => { if (route.query.leader === 'new') { edit(); router.replace({ query: {} }); } });
 const choose = async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; busy.value = true; try { form.data.image = await cut(file, 600, 750); form.data.no_photo = false; } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); } finally { busy.value = false; } };
 const save = async () => { if (await (form.data.id ? form.send('PUT', `settings/leaders/${form.data.id}`) : form.send('POST', 'settings/leaders'))) { open.value = false; page.reload(); } };
 const run = async (...x) => { await act(...x); page.reload(); };

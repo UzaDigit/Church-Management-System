@@ -73,6 +73,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Public page shortcuts: `SiteNav.vue` lists section ids; one that is not on the page is hidden.
 - About page `/about`: `config/info.php` or the `info` setting (`InfoController`, `InfoSettings.vue`); founder photo in the `founder_photo` setting.
 - Leaders on the public page: `leaders` table, `LeaderController`, `LeaderSettings.vue`, `PublicLeaders.vue`. They are not system users or permissions.
+- Partner churches on the public page: columns of `centres`, `PartnerPageController`, `PublicPartners.vue`, `PartnerProfiles.vue`. Shown only when `on_public_page` is true.
 - Places: `public/places/<region>.json` holds district, ward and street (see its README.txt). `PlaceFields.vue` lets someone write a name that is missing, so the server checks only that the fields are filled.
 - Registration has three steps: account, about you, and salvation (the meaning first, then the question). The salvation answer has its own rules in `AuthController` and only the member gives it.
 - Member details: the questions are in `config/about.php`, the answers in `member_details` (one column each). The screens (`AboutFields.vue`, `AboutList.vue`), the checks (`MemberDetail::rules`), the figures and the Excel file read that list. Only the member, administrators and those who may manage members see them.

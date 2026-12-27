@@ -1,12 +1,12 @@
 <script setup>
-import { usePage } from '../store';
+import { me, usePage } from '../store';
 import { t, tr } from '../i18n';
 const page = usePage('public/leaders', { leaders: [] });
 const first = (n) => n.replace(/^((Eng|Dr|Rev|Mr|Mrs|Ms|Pr|Mwl|Mch|Askofu|Bishop|Archbishop|Pastor)\.?\s+)+/i, '').split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 </script>
 
 <template>
-    <section v-if="page.data.leaders.length" id="leaders" class="leaders"><div class="container-xl"><h2>{{ t('Our leaders', 'Viongozi wetu') }}</h2>
+    <section v-if="page.data.leaders.length" id="leaders" class="leaders"><div class="container-xl"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4"><h2 class="mb-0">{{ t('Our leaders', 'Viongozi wetu') }}</h2><RouterLink v-if="me?.role === 'admin'" class="btn btn-sm btn-primary" to="/app/site?leader=new">{{ t('Add a leader', 'Ongeza kiongozi') }}</RouterLink></div>
         <ul><li v-for="l in page.data.leaders" :key="l.id"><img v-if="l.photo" :src="l.photo" :alt="l.name" loading="lazy" width="600" height="750"><div v-else class="none" aria-hidden="true">{{ first(l.name) }}</div><div><h3>{{ l.name }}</h3><p class="role">{{ tr(l, 'role') }}</p><p v-if="tr(l, 'bio')" class="words bio">{{ tr(l, 'bio') }}</p></div></li></ul></div></section>
 </template>
 

@@ -9,6 +9,7 @@ use App\Models\PartnerApplication;
 use App\Models\User;
 use App\Services\Emails;
 use App\Support\Phone;
+use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -27,9 +28,12 @@ class PartnerController extends Controller
             'region' => 'required|string|max:60', 'district' => 'required|string|max:80', 'ward' => 'required|string|max:120', 'website' => 'nullable|url:http,https|max:190',
             'pastor' => 'required|string|max:120', 'pastor_phone' => 'required|string|max:30', 'contact_name' => 'required|string|max:120', 'contact_role' => 'required|string|max:80', 'contact_phone' => 'required|string|max:30', 'contact_email' => 'nullable|email|max:190',
             'students' => 'required|integer|min:1|max:100000', 'seats' => 'required|integer|min:1|max:100000', 'facilitators' => 'required|integer|min:0|max:1000', 'equipment' => 'present|array', 'equipment.*' => ['distinct', Rule::in(PartnerApplication::EQUIPMENT)],
-            'days' => 'required|string|max:120', 'start_on' => 'required|date_format:Y-m-d|after_or_equal:today', 'reason' => 'required|string|max:2000', 'heard' => 'nullable|string|max:160', 'authorised' => 'accepted', 'agree' => 'accepted',
+            'days' => 'required|string|max:120', 'start_on' => 'required|date_format:Y-m-d|after_or_equal:today', 'reason' => 'required|string|max:2000', 'heard' => 'nullable|string|max:160', 'authorised' => 'accepted', 'agree' => 'accepted', 'logo' => 'nullable|string|max:300000', 'may_show' => 'boolean',
         ]);
         unset($data['authorised'], $data['agree']);
+        if (filled($data['logo'] ?? null)) {
+            $data['logo'] = Picture::jpeg($data['logo']) ?? $this->refuse('logo', __('This picture cannot be used. Choose another one.'));
+        }
         foreach (['pastor_phone', 'contact_phone'] as $field) {
             $data[$field] = Phone::normalize($data[$field]);
             Phone::valid($data[$field]) || $this->refuse($field, __('Check the phone number.'));
@@ -48,23 +52,32 @@ class PartnerController extends Controller
     public function index()
     {
         return ['rows' => PartnerApplication::with('decider:id,name')->orderByRaw("status <> 'pending'")->latest('id')->limit(300)->get()
-            ->map(fn (PartnerApplication $p) => collect($p->getAttributes())->except(['equipment', 'decided_by', 'updated_at'])->all() + ['equipment' => $p->equipment, 'decider' => $p->decider?->name, 'date' => $p->created_at->toDateString(), 'decided' => $p->decided_at?->toDateString()])];
+            ->map(fn (PartnerApplication $p) => collect($p->getAttributes())->except(['logo', 'equipment', 'decided_by', 'updated_at'])->all() + ['has_logo' => (bool) $p->logo, 'equipment' => $p->equipment, 'decider' => $p->decider?->name, 'date' => $p->created_at->toDateString(), 'decided' => $p->decided_at?->toDateString()])];
     }
 
     /** Creates the centre, so members can choose it when they register. */
     public function approve(Request $request, PartnerApplication $partner, Emails $emails)
     {
-        $data = $request->validate(['centre' => 'required|string|max:120', 'is_open' => 'required|boolean', 'note' => 'nullable|string|max:500']);
+        $data = $request->validate(['centre' => 'required|string|max:120', 'is_open' => 'required|boolean', 'note' => 'nullable|string|max:500', 'show' => 'boolean']);
         DB::transaction(function () use ($request, $partner, $data) {
             $row = PartnerApplication::lockForUpdate()->findOrFail($partner->id);
             abort_unless($row->status === 'pending', 409, __('Already handled.'));
-            $centre = Centre::create(['name' => $data['centre'], 'church' => $row->church, 'region' => $row->region, 'contact' => mb_strimwidth($row->contact_name.', '.$row->contact_phone, 0, 160), 'is_open' => $data['is_open']]);
+            $centre = Centre::create(['name' => $data['centre'], 'church' => $row->church, 'region' => $row->region, 'contact' => mb_strimwidth($row->contact_name.', '.$row->contact_phone, 0, 160), 'is_open' => $data['is_open'],
+                'on_public_page' => $data['show'] ?? false, 'logo' => $row->logo, 'logo_version' => $row->logo ? now()->getTimestampMs() : null, 'place' => mb_strimwidth($row->district.', '.$row->region, 0, 160), 'partner_since' => now()->toDateString(), 'church_members' => $row->members, 'website' => $row->website]);
             $row->update(['status' => 'approved', 'note' => $data['note'] ?? null, 'centre_id' => $centre->id, 'decided_by' => $request->user()->id, 'decided_at' => now()]);
         });
         AuditEntry::record('Approved partner church', $partner->church);
         $this->answer($emails, $partner, "Your church, {$partner->church}, is now a KDTC partner centre. We will contact you about the next steps.", "Kanisa lako, {$partner->church}, limekubaliwa kuwa kituo mshirika cha KDTC. Tutawasiliana nawe kuhusu hatua zinazofuata.", $data['note'] ?? null);
 
         return $this->done(__('Approved. The centre was added.'));
+    }
+
+    /** The logo that came with the application. */
+    public function logo(PartnerApplication $partner)
+    {
+        abort_unless($partner->logo, 404);
+
+        return response(base64_decode($partner->logo), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=300']);
     }
 
     public function decline(Request $request, PartnerApplication $partner, Emails $emails)
