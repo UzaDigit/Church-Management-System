@@ -7,10 +7,14 @@ use App\Models\Leader;
 use App\Models\Setting;
 use App\Support\Picture;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** The "About KDTC" page: config/info.php, or the administrator's own words, and the founder's photo. */
 class InfoController extends Controller
 {
+    /** The same names as CHOICES in resources/js/icons.js. */
+    private const ICONS = ['book', 'people', 'school', 'media', 'heart', 'world', 'work', 'business', 'music', 'counsel', 'purpose', 'announce', 'idea', 'home'];
+
     private const LISTS = ['approach', 'work', 'training'];
 
     public function show()
@@ -34,7 +38,7 @@ class InfoController extends Controller
                 $rules += [$key => 'required|array:sw,en', "$key.sw" => "required|string|max:$max", "$key.en" => "required|string|max:$max"];
             }
             foreach (self::LISTS as $key) {
-                $rules += [$key => 'present|array|max:20', "$key.*" => 'array:name,text', "$key.*.name" => 'required|array:sw,en', "$key.*.name.*" => 'required|string|max:120', "$key.*.text" => 'required|array:sw,en', "$key.*.text.*" => 'required|string|max:600'];
+                $rules += [$key => 'present|array|max:20', "$key.*" => 'array:icon,name,text', "$key.*.icon" => ['nullable', Rule::in(self::ICONS)], "$key.*.name" => 'required|array:sw,en', "$key.*.name.*" => 'required|string|max:120', "$key.*.text" => 'required|array:sw,en', "$key.*.text.*" => 'required|string|max:600'];
             }
             Setting::updateOrCreate(['key' => 'info'], ['value' => $request->validate($rules)]);
         }

@@ -33,7 +33,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
     </div></div><TentScene class="hero-art" /></section>
 
-    <section id="who" class="band who"><div class="container-xl"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma habari yetu') }}</RouterLink></div></section>
+    <section id="who" class="band who"><div class="container-xl"><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></section>
     <PublicLeaders />
     <PublicServices />
     <PublicNumbers />
