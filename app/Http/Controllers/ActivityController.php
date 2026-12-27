@@ -37,7 +37,8 @@ class ActivityController extends Controller
         foreach (array_filter(['title', 'details', 'about'], fn ($f) => $f !== 'about' || array_key_exists('about', $data)) as $field) {
             $text = $data[$field] ?? null;
             if (! in_array($text, [$activity->{$field.'_sw'}, $activity->{$field.'_en'}], true)) {
-                $row += [$field.'_sw' => $text, $field.'_en' => $text];
+                // A description written in both languages: only the one being read is changed.
+                $row += $field === 'about' && $text !== null && $activity->about_sw !== $activity->about_en ? ['about_'.app()->getLocale() => $text] : [$field.'_sw' => $text, $field.'_en' => $text];
             }
         }
         $activity->update($row);
@@ -61,7 +62,7 @@ class ActivityController extends Controller
     private function check(Request $request): array
     {
         $data = $request->validate(['title' => 'required|string|max:190', 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
-            'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean', 'about' => 'nullable|string|max:3000'] + ProgrammeController::RULES);
+            'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean', 'about' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
         $data = ProgrammeController::phone($data);
         abort_unless($request->user()->managesActivitiesOf((int) $data['department_id']), 403);
         if ($data['month_only'] ?? false) {

@@ -9,6 +9,7 @@ import FrontSettings from '../components/FrontSettings.vue';
 import InfoSettings from '../components/InfoSettings.vue';
 import LeaderSettings from '../components/LeaderSettings.vue';
 import OfficeHours from '../components/OfficeHours.vue';
+import ProgrammeSettings from '../components/ProgrammeSettings.vue';
 import NumberSettings from '../components/NumberSettings.vue';
 /** What visitors read: contacts at the foot, the two policies, and the numbers. */
 const page = usePage('settings/site', { contact: {}, legal: {} });
@@ -40,6 +41,7 @@ const restore = async (n) => { if (await ask(t('Bring back the text that came wi
             <form v-if="open === n" class="d-grid gap-3 mt-3" @submit.prevent="saveLegal(n)"><p class="small mb-0">{{ t('Paste or edit the text in both languages. Begin a heading with "## " and a list item with "- ".', 'Bandika au hariri maandishi kwa lugha zote mbili. Anza kichwa cha habari kwa "## " na kipengele cha orodha kwa "- ".') }}</p><div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in [['sw', 'Kiswahili'], ['en', 'English']]" :key="k" type="button" class="btn btn-sm" :class="lang === k ? 'btn-dark' : 'btn-outline-primary'" @click="lang = k">{{ l }}</button><button type="button" class="btn btn-sm btn-outline-primary" @click="seeing = !seeing">{{ seeing ? t('Edit', 'Hariri') : t('Preview', 'Ona litakavyoonekana') }}</button></div>
                 <LegalText v-if="seeing" :text="legal[n].data[lang]" /><FormField v-else :key="lang" :name="lang" type="textarea" rows="16" :form="legal[n]" :label="lang === 'sw' ? 'Kiswahili' : 'English'" maxlength="40000" required /><p v-if="legal[n].problem || legal[n].errors.sw || legal[n].errors.en" class="text-danger mb-0">{{ legal[n].problem || legal[n].errors.sw || legal[n].errors.en }}</p>
                 <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="legal[n].sending">{{ t('Save', 'Hifadhi') }}</button><button v-if="page.data.legal[n].own" type="button" class="btn btn-outline-danger" @click="restore(n)">{{ t('Bring back the draft', 'Rudisha rasimu') }}</button></div></form></div></div>
+        <ProgrammeSettings />
         <LeaderSettings />
         <FrontSettings />
         <InfoSettings />

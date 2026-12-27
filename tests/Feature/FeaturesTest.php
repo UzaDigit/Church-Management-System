@@ -813,6 +813,20 @@ class FeaturesTest extends TestCase
         $this->assertTrue($class->fresh()->is_open);   // opened again by a person
     }
 
+    public function test_admin_writes_long_words_for_programmes(): void
+    {
+        $w = \App\Models\WeeklySession::running()->first();
+        $a = Activity::upcoming()->where('is_public', true)->whereNull('weekly_session_id')->first();
+        $long = str_repeat('Neno la Mungu. ', 700);
+        $this->actingAs($this->person('member'))->putJson("/api/programmes/weekly/{$w->id}", ['about_sw' => 'x'])->assertForbidden();
+        $this->actingAs($this->person('admin'));
+        $this->putJson("/api/programmes/weekly/{$w->id}", ['about_sw' => $long, 'about_en' => null, 'coordinator' => 'Neema'])->assertOk();
+        $this->assertSame([trim($long), trim($long), $w->start_time], array_values($w->fresh()->only(['about_sw', 'about_en', 'start_time'])));
+        $this->putJson("/api/programmes/activity/{$a->id}", ['about_sw' => "## Kichwa\n- moja", 'about_en' => 'Words', 'details_sw' => 'Fupi', 'details_en' => 'Short'])->assertOk();
+        $this->assertSame(['Words', 'Fupi', $a->starts_on], array_values($a->fresh()->only(['about_en', 'details_sw', 'starts_on'])));
+        $this->putJson("/api/programmes/activity/{$a->id}", ['about_sw' => str_repeat('a', 12001)])->assertJsonValidationErrors('about_sw');
+    }
+
     public function test_programmes_have_a_page_and_visitors_sign_up_through_membership(): void
     {
         $admin = $this->person('admin');

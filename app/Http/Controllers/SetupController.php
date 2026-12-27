@@ -48,7 +48,7 @@ class SetupController extends Controller
 
     public function saveWeekly(Request $request, WeeklySchedule $schedule, ?WeeklySession $session = null)
     {
-        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE, 'about_sw' => 'nullable|string|max:3000', 'about_en' => 'nullable|string|max:3000'] + ProgrammeController::RULES);
+        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE, 'about_sw' => ProgrammeController::ABOUT, 'about_en' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
         $picture = ProgrammeController::checked($data);
         $remove = $data['no_image'] ?? false;
         $data = array_diff_key(ProgrammeController::phone($data), ['image' => 1, 'no_image' => 1]);

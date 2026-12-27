@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\AuditEntry;
 use App\Models\WeeklySession;
 use App\Support\Phone;
 use App\Support\Picture;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 /** Programmes on the public page: what each one is, its picture, who coordinates it, and signing up. */
 class ProgrammeController extends Controller
 {
+    public const ABOUT = 'nullable|string|max:12000';
+
     public const RULES = ['coordinator' => 'nullable|string|max:120', 'coordinator_phone' => 'nullable|string|max:30', 'image' => 'nullable|string|max:300000', 'no_image' => 'boolean'];
 
     public function index(Request $request)
@@ -25,6 +28,25 @@ class ProgrammeController extends Controller
             'special' => Activity::upcoming()->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
                 ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $a->meeting_url !== null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
         ];
+    }
+
+    /** The words, picture and coordinator, from the public page or "Website and policies". Day and time are not touched here. */
+    public function update(Request $request, string $kind, int $id)
+    {
+        $x = $kind === 'weekly' ? WeeklySession::where('is_open', true)->findOrFail($id) : Activity::where('cancelled', false)->whereNull('weekly_session_id')->findOrFail($id);
+        $data = self::phone($request->validate(['about_sw' => self::ABOUT, 'about_en' => self::ABOUT] + ($kind === 'weekly' ? [] : ['details_sw' => 'nullable|string|max:2000', 'details_en' => 'nullable|string|max:2000']) + self::RULES));
+        $picture = self::checked($data);
+        // One language left empty: the other is shown in both.
+        foreach (['about', 'details'] as $f) {
+            if (array_key_exists($f.'_sw', $data) && array_key_exists($f.'_en', $data)) {
+                [$data[$f.'_sw'], $data[$f.'_en']] = [$data[$f.'_sw'] ?? $data[$f.'_en'], $data[$f.'_en'] ?? $data[$f.'_sw']];
+            }
+        }
+        $x->update(array_diff_key($data, ['image' => 1, 'no_image' => 1]));
+        self::keep($x, $kind, $picture, $data['no_image'] ?? false);
+        AuditEntry::record('Changed the words of a programme', $x->title_sw);
+
+        return $this->done(__('Saved'));
     }
 
     private static function words(Activity|WeeklySession $x, string $kind): array

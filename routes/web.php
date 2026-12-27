@@ -230,6 +230,7 @@ Route::prefix('api')->group(function () {
             Route::delete('settings/leaders/{leader}', [LeaderController::class, 'destroy']);
             Route::put('settings/info', [InfoController::class, 'save']);
             Route::post('settings/founder-photo', [InfoController::class, 'savePhoto']);
+            Route::put('programmes/{kind}/{id}', [ProgrammeController::class, 'update'])->whereIn('kind', ['weekly', 'activity'])->whereNumber('id');
             Route::put('settings/front', [SiteController::class, 'saveFront']);
             Route::put('settings/about', [SiteController::class, 'saveAbout']);
             Route::put('settings/contact', [SiteController::class, 'saveContact']);

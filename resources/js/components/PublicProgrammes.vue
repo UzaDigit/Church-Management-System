@@ -3,8 +3,13 @@ import { computed, ref } from 'vue';
 import { act, me, store, usePage } from '../store';
 import { clock, date, dayName, t, tr } from '../i18n';
 import Icon from './Icon.vue';
+import LegalText from './LegalText.vue';
+import ProgrammeEditor from './ProgrammeEditor.vue';
 /** Weekly sessions and special programmes: a picture, what it is, who coordinates it, and signing up. */
 const page = usePage('public/programmes', { weekly: [], special: [] });
+const editing = ref(null); const saved = async () => { editing.value = null; await page.reload(); };
+// The card shows the first words only, without the marks for headings and lists.
+const plain = (x) => (x ?? '').replace(/^\s*(## |- )/gm, '');
 const open = ref(null); const gate = ref(null);
 const active = computed(() => me.value?.status === 'active');
 const day = (p) => (p.weekday === undefined ? date(p.starts_on, p.month_only) + (p.ends_on ? ` – ${date(p.ends_on)}` : '') : `${t('Every', 'Kila')} ${dayName(p.weekday)}`);
@@ -24,11 +29,12 @@ const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page
 <template>
     <section v-if="groups.length" id="programmes" class="band"><div class="container-xl"><div v-for="[id, title, rows] in groups" :id="id === 'special' ? id : undefined" :key="id" class="group"><h2>{{ title }}</h2>
         <div class="cards"><article v-for="(p, n) in rows" :key="p.id"><button type="button" class="shot" :class="'c' + (n % 4)" :aria-label="t('Read about ', 'Soma kuhusu ') + tr(p, 'title')" @click="open = p"><img v-if="p.picture" :src="p.picture" alt="" loading="lazy"><span v-else class="big"><b>{{ big(p)[0] }}</b><span>{{ big(p)[1] }}</span></span></button>
-            <div class="body"><p class="when">{{ when(p) }}</p><h3>{{ tr(p, 'title') }}</h3><p v-if="tr(p, 'details') || tr(p, 'about')" class="text">{{ tr(p, 'details') || tr(p, 'about') }}</p>
+            <div class="body"><p class="when">{{ when(p) }}</p><h3>{{ tr(p, 'title') }}</h3><p v-if="tr(p, 'details') || tr(p, 'about')" class="text">{{ tr(p, 'details') || plain(tr(p, 'about')) }}</p>
                 <div v-if="p.coordinator" class="who"><span>{{ t('Coordinator: ', 'Mratibu: ') }}<b>{{ p.coordinator }}</b></span><template v-if="p.coordinator_phone"><a :href="`tel:${p.coordinator_phone}`" :aria-label="t('Call ', 'Piga simu ') + p.coordinator"><Icon name="phone" :size="18" /></a><a class="wa" :href="wa(p)" target="_blank" rel="noopener" :aria-label="'WhatsApp ' + p.coordinator"><Icon name="whatsapp" :size="20" /></a></template></div>
-                <div class="acts"><button v-if="p.sign" type="button" class="btn" :class="p.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(p)">{{ p.going ? '✓ ' + t('Signed up', 'Umejisajili') : t('Sign up', 'Jisajili') }}</button><button type="button" class="btn btn-link" @click="open = p">{{ t('Read more', 'Soma zaidi') }}</button></div></div></article></div></div></div>
+                <div class="acts"><button v-if="p.sign" type="button" class="btn" :class="p.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(p)">{{ p.going ? '✓ ' + t('Signed up', 'Umejisajili') : t('Sign up', 'Jisajili') }}</button><button type="button" class="btn btn-link" @click="open = p">{{ t('Read more', 'Soma zaidi') }}</button></div><button v-if="me?.role === 'admin'" type="button" class="btn btn-sm btn-outline-primary mt-2" @click="editing = p">{{ t('Change the words and picture', 'Badili maneno na picha') }}</button></div></article></div></div></div>
 
-        <AppModal v-if="open" :title="tr(open, 'title')" @close="open = null"><img v-if="open.picture" :src="open.picture" alt="" class="w-100 rounded mb-3"><p class="fw-bold mb-2">{{ when(open) }}</p><p v-if="tr(open, 'details')" class="mb-2">{{ tr(open, 'details') }}</p><p class="words">{{ tr(open, 'about') }}</p>
+        <ProgrammeEditor v-if="editing" :programme="editing" @close="editing = null" @saved="saved" />
+        <AppModal v-if="open" :title="tr(open, 'title')" @close="open = null"><img v-if="open.picture" :src="open.picture" alt="" class="w-100 rounded mb-3"><p class="fw-bold mb-2">{{ when(open) }}</p><p v-if="tr(open, 'details')" class="mb-2">{{ tr(open, 'details') }}</p><LegalText :text="tr(open, 'about')" />
             <div v-if="open.coordinator" class="coord"><div>{{ t('Coordinator', 'Mratibu') }}<b class="d-block fs-5">{{ open.coordinator }}</b></div><div v-if="open.coordinator_phone" class="d-flex gap-2"><a class="btn btn-primary btn-sm" :href="`tel:${open.coordinator_phone}`"><Icon name="phone" /> {{ t('Call', 'Piga simu') }}</a><a class="btn btn-primary btn-sm wa" :href="wa(open)" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a></div></div>
             <button v-if="open.sign" type="button" class="btn w-100 mt-3" :class="open.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(open)">{{ open.going ? t('Take my name off', 'Ondoa jina langu') : open.weekday === undefined ? t('Sign up for this programme', 'Jisajili kwenye programu hii') : t('Sign up for ', 'Jisajili kwa ') + date(open.next_on) }}</button></AppModal>
 
