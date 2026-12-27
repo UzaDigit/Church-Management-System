@@ -7,6 +7,7 @@ use App\Models\AuditEntry;
 use App\Models\Certificate;
 use App\Models\Setting;
 use App\Services\Certificates;
+use App\Services\Emails;
 use App\Services\Mailer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -76,6 +77,7 @@ class CertificateController extends Controller
             $pdf->make($certificate->name, $certificate->number, $certificate->awarded_on), $certificate->fileName());
         abort_if($problem !== null, 502, (string) $problem);
         $certificate->update(['emailed_at' => now()]);
+        app(Emails::class)->certificateSent($certificate->user);
         AuditEntry::record('Emailed certificate', $certificate->number.', '.$certificate->name);
 
         return ['message' => __('Sent to :to', ['to' => $certificate->user->email])];

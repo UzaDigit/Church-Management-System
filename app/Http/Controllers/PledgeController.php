@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pledge;
+use App\Models\Notice;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +27,8 @@ class PledgeController extends Controller
             $this->refuse('fund_id', __('You already have an open pledge for this fund.'));
         }
         Pledge::create($data + ['user_id' => $request->user()->id, 'pledged_on' => now()->toDateString()]);
+        $what = $request->user()->name.', TZS '.number_format($data['amount']);
+        Notice::send(User::office('finance_handle'), "New pledge: $what, by {$data['due_on']}", "Ahadi mpya: $what, hadi {$data['due_on']}", 'finance', 'pledge_new');
 
         return $this->done(__('Pledge saved. Thank you.'));
     }

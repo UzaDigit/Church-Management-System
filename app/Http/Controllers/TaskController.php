@@ -27,7 +27,7 @@ class TaskController extends Controller
             $this->refuse('assigned_to', __('Choose someone from this department.'));
         }
         $task = Task::create($data + ['created_by' => $request->user()->id]);
-        Notice::send($task->assigned_to, 'New task: '.$task->title, 'Kazi mpya: '.$task->title, 'tasks');
+        Notice::send($task->assigned_to, 'New task: '.$task->title, 'Kazi mpya: '.$task->title, 'tasks', 'task');
 
         return $this->done(__('Saved'));
     }
@@ -38,7 +38,7 @@ class TaskController extends Controller
         $done = $request->validate(['done' => 'required|boolean'])['done'];
         $task->update(['done_on' => $done ? now()->toDateString() : null]);
         if ($done) {
-            Notice::send($task->created_by, 'Task finished: '.$task->title, 'Kazi imekamilika: '.$task->title, 'tasks');
+            Notice::send($task->created_by, 'Task finished: '.$task->title, 'Kazi imekamilika: '.$task->title, 'tasks', 'task');
         }
 
         return $this->done(__('Saved'));

@@ -61,6 +61,10 @@ export async function api(method, url, body) {
     }
 }
 
+// Coming back to the app after a while brings fresh data, and shows whether a newer version is out.
+let seen = Date.now();
+document.addEventListener('visibilitychange', () => { if (document.hidden) seen = Date.now(); else if (store.state && Date.now() - seen > 60000) load().catch(() => {}); });
+
 export const load = async () => { store.state = (await request('GET', 'state')).state; };
 
 /** Reads one page's own data; call reload() after a change. */

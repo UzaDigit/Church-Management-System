@@ -33,7 +33,8 @@ class StateBuilder
     public function for(?User $user): array
     {
         $this->schedule->ensure();
-        $state = ['demo' => config('kdtc.demo'), 'public' => $this->publicPage(), 'me' => null];
+        // The browser compares 'build' to know that a newer version of the app is out.
+        $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'public' => $this->publicPage(), 'me' => null];
 
         if (! $user) {
             return $state;
@@ -46,7 +47,7 @@ class StateBuilder
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
-        ], 'must_change_password' => $user->must_change_password];
+        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;

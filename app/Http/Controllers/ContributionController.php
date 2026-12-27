@@ -38,7 +38,8 @@ class ContributionController extends Controller
             $this->refuse('reference', __('Add the transaction reference.'));
         }
         $this->checkCalling($data, $request->user());
-        Contribution::create($data + ['user_id' => $request->user()->id, 'status' => 'pending']);
+        $row = Contribution::create($data + ['user_id' => $request->user()->id, 'status' => 'pending']);
+        $this->tellOffice($row, $request->user()->name, 'to confirm', 'unasubiri kuthibitishwa');
 
         return $this->done(__('Sent to the treasurer to confirm'));
     }
@@ -53,6 +54,9 @@ class ContributionController extends Controller
         $this->checkCalling($data, User::find($data['user_id'] ?? 0));
         $row = DB::transaction(fn () => Contribution::create($data + ['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]));
         $this->tellCalling($row);
+        $amount = 'TZS '.number_format($row->amount);
+        Notice::send($row->user_id, "Your contribution of $amount was received, receipt {$row->receipt_no}", "Mchango wako wa $amount umepokelewa, risiti {$row->receipt_no}", 'my-contributions', 'contribution_answer');
+        $this->tellOffice($row, $row->user?->name ?? $row->payer_name, 'recorded, receipt '.$row->receipt_no, 'umeandikwa, risiti '.$row->receipt_no);
         AuditEntry::record('Recorded contribution', $row->receipt_no.', TZS '.number_format($row->amount));
 
         return $this->done(__('Saved, receipt :no', ['no' => $row->receipt_no]));
@@ -67,7 +71,7 @@ class ContributionController extends Controller
             $row->update(['status' => 'confirmed', 'receipt_no' => $receipts->next(), 'handled_by' => $request->user()->id]);
             $contribution->setRawAttributes($row->getAttributes(), true);
         });
-        Notice::send($contribution->user_id, 'Contribution confirmed, receipt '.$contribution->receipt_no, 'Mchango umethibitishwa, risiti '.$contribution->receipt_no, 'my-contributions');
+        Notice::send($contribution->user_id, 'Contribution of TZS '.number_format($contribution->amount).' confirmed, receipt '.$contribution->receipt_no, 'Mchango wa TZS '.number_format($contribution->amount).' umethibitishwa, risiti '.$contribution->receipt_no, 'my-contributions', 'contribution_answer');
         $this->tellCalling($contribution);
         AuditEntry::record('Confirmed contribution', $contribution->receipt_no.', TZS '.number_format($contribution->amount));
 
@@ -78,7 +82,7 @@ class ContributionController extends Controller
     {
         abort_unless($contribution->status === 'pending', 409, __('Already handled.'));
         $contribution->update(['status' => 'rejected', 'handled_by' => auth()->id()]);
-        Notice::send($contribution->user_id, 'A contribution was not confirmed. Check the reference: '.$contribution->reference, 'Mchango haukuthibitishwa. Kagua namba ya muamala: '.$contribution->reference, 'my-contributions');
+        Notice::send($contribution->user_id, 'A contribution was not confirmed. Check the reference: '.$contribution->reference, 'Mchango haukuthibitishwa. Kagua namba ya muamala: '.$contribution->reference, 'my-contributions', 'contribution_answer');
         AuditEntry::record('Declined contribution', 'TZS '.number_format($contribution->amount));
 
         return $this->done(__('Declined'));
@@ -94,6 +98,7 @@ class ContributionController extends Controller
             abort_if($fund->balance() < $row->amount, 409, __('This money was already spent, so it cannot be voided.'));
             $row->update(['status' => 'voided', 'handled_by' => auth()->id()]);
         });
+        Notice::send([$contribution->user_id, ...User::office(null)], 'Contribution voided, receipt '.$contribution->receipt_no, 'Mchango umefutwa kwenye hesabu, risiti '.$contribution->receipt_no, 'my-contributions', 'contribution_answer');
         AuditEntry::record('Voided contribution', $contribution->receipt_no);
 
         return $this->done(__('Voided'));
@@ -118,10 +123,17 @@ class ContributionController extends Controller
         $data['fund_id'] = $gift->setting()['fund_id'];
     }
 
+    /** Administrators and whoever handles the money. */
+    private function tellOffice(Contribution $c, ?string $from, string $en, string $sw): void
+    {
+        $what = 'TZS '.number_format($c->amount).', '.$from.' ('.trim($c->method.' '.$c->reference).')';
+        Notice::send(User::office('finance_handle'), "New contribution: $what, $en", "Mchango mpya: $what, $sw", 'finance', 'contribution_new');
+    }
+
     private function tellCalling(Contribution $c): void
     {
         if ($c->purpose === CallingGift::PURPOSE) {
-            Notice::send($c->user_id, 'Thank you for your gift. Your calling result is open.', 'Asante kwa sadaka yako. Matokeo ya wito wako yamefunguliwa.', 'calling');
+            Notice::send($c->user_id, 'Thank you for your gift. Your calling result is open.', 'Asante kwa sadaka yako. Matokeo ya wito wako yamefunguliwa.', 'calling', 'calling');
         }
     }
 

@@ -46,7 +46,7 @@ class GrowthController extends Controller
         // Nobody is reminded twice in a week.
         $done = Notice::where('text_sw', $sw)->where('created_at', '>', now()->subDays(7))->pluck('user_id');
         $ids = $analysis->due()->diff($done)->reject(fn ($id) => $id === $request->user()->id);
-        $ids->each(fn ($id) => Notice::send($id, 'It is time for your self-check. It takes about three minutes.', $sw, 'growth'));
+        Notice::send($ids, 'It is time for your self-check. It takes about three minutes.', $sw, 'growth', 'growth');
 
         return $this->done($ids->isEmpty() ? __('Everyone was reminded this week.') : __(':count people were reminded.', ['count' => $ids->count()]));
     }

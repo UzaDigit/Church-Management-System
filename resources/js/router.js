@@ -40,6 +40,7 @@ const router = createRouter({
                 page('overview', 'overview', () => import('./pages/Overview.vue'), 'admin'),
                 page('members', 'members', () => import('./pages/Members.vue'), 'members'),
                 page('certificates', 'certificates', () => import('./pages/Certificates.vue'), 'admin'),
+                page('emails', 'emails', () => import('./pages/Emails.vue'), 'admin'),
                 page('leadership', 'leadership', () => import('./pages/Leadership.vue'), 'admin'),
                 page('departments', 'departments', () => import('./pages/Departments.vue'), 'staff'),
                 page('finance', 'finance', () => import('./pages/Finance.vue'), 'seeFinance'),
@@ -53,7 +54,11 @@ const router = createRouter({
 });
 
 // The server checks every request itself; this only sends people to a screen they can use.
-router.beforeEach((to) => {
+let build;
+router.beforeEach((to, from) => {
+    // A newer version was released while the app was open: load it on the way to the next page.
+    build ??= store.state?.build;
+    if (build && store.state?.build && store.state.build !== build && from.matched.length && to.path !== from.path) { window.location.assign(to.fullPath); return false; }
     const me = store.state?.me;
     if (to.matched.some((r) => r.meta.auth) && !me) return { name: 'login' };
     if (to.meta.guest && me) return { name: 'home' };

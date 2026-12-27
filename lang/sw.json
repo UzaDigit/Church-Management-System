@@ -123,5 +123,8 @@
     "Sent to :to": "Imetumwa kwa :to",
     "Add your own email in My profile first.": "Weka kwanza barua pepe yako kwenye Wasifu wangu.",
     "The email service did not answer. Try again.": "Huduma ya barua pepe haikujibu. Jaribu tena.",
-    "The email service refused: :why": "Huduma ya barua pepe imekataa: :why"
+    "The email service refused: :why": "Huduma ya barua pepe imekataa: :why",
+    "Set email notifications": "Alipanga taarifa za barua pepe",
+    "off": "zimezimwa",
+    ":n emails were sent.": "Barua pepe :n zimetumwa."
 }

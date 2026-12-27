@@ -94,7 +94,7 @@ class CallingController extends Controller
         abort_unless($request->user()->isAdmin(), 403);
         $member->update(['calling_open' => true]);
         AuditEntry::record('Opened calling result for', $member->name);
-        Notice::send($member->id, 'Your calling result is open.', 'Matokeo ya wito wako yamefunguliwa.', 'calling');
+        Notice::send($member->id, 'Your calling result is open.', 'Matokeo ya wito wako yamefunguliwa.', 'calling', 'calling');
 
         return $this->done(__('Saved'));
     }

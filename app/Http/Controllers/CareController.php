@@ -31,7 +31,7 @@ class CareController extends Controller
     {
         abort_unless($request->user()->managesCare(), 403);
         $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => 'required|in:absent,new,visit,encourage,other', 'note' => 'nullable|string|max:1000', 'assigned_to' => 'nullable|exists:users,id']) + ['created_by' => $request->user()->id]);
-        Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care');
+        Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
 
         return $this->done(__('Saved'));
     }

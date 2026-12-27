@@ -75,7 +75,7 @@ class ClassController extends Controller
         $before = $class?->teacher_id;
         $class = $class?->exists ? tap($class)->update($data) : StudyClass::create($data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
-            Notice::send($class->teacher_id, 'You teach the class: '.$class->name, 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes');
+            Notice::send($class->teacher_id, 'You teach the class: '.$class->name, 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes', 'class_teacher');
         }
         if ($class->wasChanged('is_open')) {
             $this->graduate($class);
@@ -89,9 +89,7 @@ class ClassController extends Controller
         abort_unless($request->user()->managesClasses(), 403);
         $ids = User::active()->whereIn('id', $request->validate(['ids' => 'present|array|max:2000', 'ids.*' => 'integer'])['ids'])->pluck('id');
         $changes = $class->students()->sync($ids);
-        foreach ($changes['attached'] as $id) {
-            Notice::send($id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes');
-        }
+        Notice::send($changes['attached'], 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
 
         return $this->done(__('Saved'));
     }
@@ -102,7 +100,9 @@ class ClassController extends Controller
         $me = $request->user();
         if ($request->validate(['in' => 'required|boolean'])['in']) {
             abort_unless($class->is_open && $class->enrolling, 409, __('This class is not taking new students.'));
-            $class->students()->syncWithoutDetaching([$me->id]);
+            if ($class->students()->syncWithoutDetaching([$me->id])['attached']) {
+                Notice::send([$class->teacher_id, ...User::allowed('classes')->pluck('id')], $me->name.' joined the class: '.$class->name, $me->name.' amejiunga na darasa: '.$class->name, 'classes', 'class_joined');
+            }
 
             return $this->done(__('You have joined the class. Your name is on the attendance list.'));
         }
@@ -129,7 +129,7 @@ class ClassController extends Controller
         $before = $row->teacher_id;
         $row->update($changes);
         if ($row->teacher_id && $row->teacher_id !== $before) {
-            Notice::send($row->teacher_id, "You will teach week $week of ".$class->name.' on '.$row->held_on, "Utafundisha wiki ya $week ya ".$class->name.', tarehe '.$row->held_on, 'classes');
+            Notice::send($row->teacher_id, "You will teach week $week of ".$class->name.' on '.$row->held_on, "Utafundisha wiki ya $week ya ".$class->name.', tarehe '.$row->held_on, 'classes', 'class_teacher');
         }
         if ($request->has('resources')) {
             $row->resources()->sync([...$data['resources'], ...$row->resources()->where('for_class', true)->pluck('resources.id')]);
@@ -168,9 +168,7 @@ class ClassController extends Controller
         AuditEntry::record($active ? 'Opened class week' : 'Closed class week', $class->name.', '.$week);
         if ($active) {
             $lesson = Lesson::where('week', $week)->first();
-            foreach ($class->students()->pluck('users.id') as $id) {
-                Notice::send($id, "Week $week is open: ".($row->title ?? $lesson?->title_en), "Wiki ya $week imefunguliwa: ".($row->title ?? $lesson?->title_sw), 'classes');
-            }
+            Notice::send($class->students()->pluck('users.id'), "Week $week is open: ".($row->title ?? $lesson?->title_en), "Wiki ya $week imefunguliwa: ".($row->title ?? $lesson?->title_sw), 'classes', 'class_week');
             if ($week === StudyClass::WEEKS) {
                 $this->graduate($class);
             }

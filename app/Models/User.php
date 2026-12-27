@@ -13,7 +13,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean'];
+        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean', 'wants_email' => 'boolean'];
     }
 
     public function department() { return $this->belongsTo(Department::class); }
@@ -62,6 +62,12 @@ class User extends Authenticatable
         [$own, $builtIn] = Leadership::list()->filter(fn ($l) => in_array($permission, $l->allows(), true))->partition(fn ($l) => $l->key === null);
 
         return static::active()->where('role', '!=', 'admin')->where(fn ($q) => $q->whereIn('leadership_id', $own->pluck('id'))->orWhere(fn ($q) => $q->whereNull('leadership_id')->whereIn('role', $builtIn->pluck('key'))));
+    }
+
+    /** Ids of administrators, with those whose category has the permission. */
+    public static function office(?string $permission): array
+    {
+        return [...static::active()->where('role', 'admin')->pluck('id'), ...($permission ? static::allowed($permission)->pluck('id') : [])];
     }
 
     /** Whoever was given the money work does it. Until someone is, an administrator does. */

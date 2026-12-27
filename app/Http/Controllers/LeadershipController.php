@@ -31,6 +31,7 @@ class LeadershipController extends Controller
         $data['permissions'] = array_values(array_intersect(Leadership::keys(), $data['permissions']));
         $leadership?->exists ? $leadership->update($data) : Leadership::create($data);
         AuditEntry::record('Set permissions of', $data['name_sw']);
+        Notice::send(User::office(null), 'Permissions were changed: '.$data['name_en'], 'Ruhusa zimebadilishwa: '.$data['name_sw'], 'leadership', 'leadership');
 
         return $this->done(__('Saved'));
     }
@@ -43,6 +44,18 @@ class LeadershipController extends Controller
         $leadership->delete();
 
         return $this->done(__('Removed'));
+    }
+
+    /** The person, and the other administrators, when the position is new. */
+    public static function tell(User $member, ?Leadership $new, ?int $before): void
+    {
+        if ($before === $new?->id) {
+            return;
+        }
+        if ($new) {
+            Notice::send($member->id, 'You have been appointed: '.$new->name_en, 'Umeteuliwa kuwa: '.$new->name_sw, 'home', 'leadership');
+        }
+        Notice::send(array_diff(User::office(null), [$member->id]), $member->name.($new ? ' was appointed: '.$new->name_en : ' is no longer a leader'), $member->name.($new ? ' ameteuliwa kuwa: '.$new->name_sw : ' si kiongozi tena'), 'leadership', 'leadership');
     }
 
     /** Gives a member a leadership position, changes it, or takes it away (leadership_id empty). */
@@ -58,9 +71,7 @@ class LeadershipController extends Controller
         $member->placeIn($new)->fill(collect($data)->only(['department_id', 'position'])->all())->save();
         if ($before !== $new?->id) {
             AuditEntry::record($new ? 'Appointed' : 'Ended leadership of', $member->name.($new ? ': '.$new->name_sw : ''));
-            if ($new) {
-                Notice::send($member->id, 'You have been appointed: '.$new->name_en, 'Umeteuliwa kuwa: '.$new->name_sw, 'home');
-            }
+            self::tell($member, $new, $before);
         }
 
         return $this->done(__('Saved'));

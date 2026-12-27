@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Contribution;
 use App\Models\Expense;
+use App\Models\Notice;
 use App\Models\User;
 use App\Support\Phone;
 use Illuminate\Http\Request;
@@ -45,6 +46,7 @@ class AuthController extends Controller
         $user = User::create($data + ['role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
         Auth::login($user, true);
         $request->session()->regenerate();
+        Notice::send(User::office('members'), "New member waiting for approval: {$user->name}, {$user->region}, {$user->phone}", "Mwanachama mpya anasubiri kuidhinishwa: {$user->name}, {$user->region}, {$user->phone}", 'members', 'member_new');
 
         return $this->done();
     }
@@ -60,7 +62,7 @@ class AuthController extends Controller
 
     public function profile(Request $request)
     {
-        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190', 'wants_email' => 'boolean']);
         $data['phone'] = self::uniquePhone($data['phone'], $request->user()->id);
         $request->user()->update($data);
 
@@ -75,6 +77,8 @@ class AuthController extends Controller
         self::endSessions($user, $request->session()->getId());
         Auth::login($user, true);
         $request->session()->regenerate();
+
+        Notice::send($user->id, 'Your password was changed. If it was not you, tell KDTC at once.', 'Nenosiri lako limebadilishwa. Kama si wewe, wajulishe KDTC mara moja.', 'profile', 'password', self: true);
 
         return $this->done(__('Password changed'));
     }
@@ -94,6 +98,7 @@ class AuthController extends Controller
             Expense::where('user_id', $user->id)->where('status', 'requested')->update(['status' => 'rejected', 'reason' => __('Former member')]);
             $user->delete();
         });
+        Notice::send(User::office('members'), 'A member deleted their account: '.$user->name, 'Mwanachama amefuta akaunti yake: '.$user->name, 'members', 'member_left');
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

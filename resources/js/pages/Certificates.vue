@@ -4,6 +4,7 @@ import { api, me, say, useForm, usePage } from '../store';
 import { copy, sharePdf } from '../share';
 import { date, t } from '../i18n';
 import CertificateCard from '../components/CertificateCard.vue';
+import MailSettings from '../components/MailSettings.vue';
 import Certificate from '../components/Certificate.vue';
 const page = usePage('certificates', { rows: [], year: 0, last: 0, mail: {}, sample: null, signed: true });
 const q = ref(''); const unsent = ref(false); const viewing = ref(null); const example = ref(false); const sending = ref(null); const progress = ref(null); const failures = ref([]);
@@ -24,10 +25,9 @@ async function all() {
 }
 const naming = ref(null); const name = useForm({ name: '' }); const rename = (r) => { name.reset({ name: r.name }); naming.value = r; };
 const saveName = async () => { if (await name.send('PUT', `certificates/${naming.value.id}`)) { naming.value = null; page.reload(); } };
-const setting = ref(''); const first = useForm({ last: 0 }); const mail = useForm({ key: '', from: '', name: 'KDTC' });
-const openSetting = (k) => { first.reset({ last: page.data.last }); mail.reset({ key: '', from: page.data.mail.from ?? '', name: page.data.mail.name ?? 'KDTC' }); setting.value = k; };
+const setting = ref(''); const first = useForm({ last: 0 });
+const openSetting = (k) => { first.reset({ last: page.data.last }); setting.value = k; };
 const saveFirst = async () => { if (await first.send('PUT', 'certificates/start')) { setting.value = ''; page.reload(); } };
-const saveMail = async () => { if (await mail.send('PUT', 'certificates/mail')) { setting.value = ''; page.reload(); } };
 const testing = ref(false); const test = async () => { testing.value = true; try { say((await api('POST', 'certificates/test')).message); } catch (e) { say(e.message); } finally { testing.value = false; } };
 const nextNumber = computed(() => `KDTC/${page.data.year}/PDJ/${String(page.data.last + 1).padStart(3, '0')}`);
 </script>
@@ -64,8 +64,7 @@ const nextNumber = computed(() => `KDTC/${page.data.year}/PDJ/${String(page.data
         <Certificate v-if="viewing" :item="viewing" @close="viewing = null" />
         <AppModal v-if="naming" :title="t('Name on the certificate', 'Jina kwenye cheti')" @close="naming = null"><form class="d-grid gap-3" @submit.prevent="saveName"><FormField name="name" :form="name" :label="t('Full name', 'Jina kamili')" maxlength="120" required :hint="t('The number stays the same. Send it again after correcting.', 'Namba haibadiliki. Tuma tena baada ya kusahihisha.')" /><button class="btn btn-primary" :disabled="name.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
         <AppModal v-if="setting === 'number'" :title="t('Certificate numbers', 'Namba za vyeti')" @close="setting = ''"><form class="d-grid gap-3" @submit.prevent="saveFirst"><p class="mb-0">{{ t(`If KDTC has already given certificates on paper in ${page.data.year}, write the last number. The system continues from there. Numbers start again from 001 each year.`, `Kama KDTC tayari imetoa vyeti vya karatasi mwaka ${page.data.year}, andika namba ya mwisho. Mfumo utaendelea kutoka hapo. Kila mwaka namba zinaanza tena 001.`) }}</p><FormField name="last" type="number" min="0" :form="first" :label="t('Last number given', 'Namba ya mwisho iliyotolewa')" required /><button class="btn btn-primary" :disabled="first.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
-        <AppModal v-if="setting === 'mail'" :title="t('Email service', 'Huduma ya barua pepe')" @close="setting = ''"><form class="d-grid gap-3" autocomplete="off" @submit.prevent="saveMail"><ol class="mb-0 ps-3"><li>{{ t('Open a free account at brevo.com.', 'Fungua akaunti ya bure brevo.com.') }}</li><li>{{ t('Add and confirm the address KDTC will send from (Senders).', 'Ongeza na thibitisha anwani ambayo KDTC itatumia kutuma (Senders).') }}</li><li>{{ t('Create an API key (SMTP & API, then API keys) and paste it here.', 'Tengeneza API key (SMTP & API, kisha API keys) na uibandike hapa.') }}</li></ol>
-            <FormField name="key" type="password" autocomplete="new-password" :form="mail" :label="t('API key', 'API key')" :hint="page.data.mail.ready ? t('Already saved. Leave empty to keep it.', 'Imeshahifadhiwa. Acha wazi kuibakiza.') : t('It is stored locked and is never shown again.', 'Inahifadhiwa kwa kufungwa na haionyeshwi tena.')" /><FormField name="from" type="email" :form="mail" :label="t('Send from', 'Barua pepe ya mtumaji')" required /><FormField name="name" :form="mail" :label="t('Sender name', 'Jina la mtumaji')" required /><p v-if="mail.problem" class="text-danger mb-0">{{ mail.problem }}</p><button class="btn btn-primary" :disabled="mail.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
+        <MailSettings v-if="setting === 'mail'" :mail="page.data.mail" @close="setting = ''" @saved="setting = ''; page.reload()" />
     </div>
 </template>
 

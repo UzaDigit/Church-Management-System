@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PrayerRequest;
+use App\Models\Notice;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class PrayerController extends Controller
@@ -10,6 +12,8 @@ class PrayerController extends Controller
     public function store(Request $request)
     {
         PrayerRequest::create($request->validate(['body' => 'required|string|max:2000', 'visibility' => 'required|in:team,all']) + ['user_id' => $request->user()->id]);
+        // Only that there is one; a prayer request can be private.
+        Notice::send(User::active()->with('department')->get()->filter(fn (User $u) => $u->seesTeamPrayers())->pluck('id'), 'A new prayer request was added.', 'Kuna ombi jipya la maombi.', 'prayer', 'prayer');
 
         return $this->done(__('Sent'));
     }

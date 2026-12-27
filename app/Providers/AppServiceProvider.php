@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Emails;
 use App\Support\Phone;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -13,8 +14,16 @@ use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // One for each request: notices wait in it until the answer is ready.
+        $this->app->singleton(Emails::class);
+    }
+
     public function boot(): void
     {
+        $this->app->terminating(fn () => $this->app->make(Emails::class)->flush());
+
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }

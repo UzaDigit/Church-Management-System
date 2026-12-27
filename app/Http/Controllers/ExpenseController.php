@@ -22,9 +22,7 @@ class ExpenseController extends Controller
         $data['fund_id'] = Project::find($data['project_id'])->fund_id;
         $expense = Expense::create($data + ['user_id' => $request->user()->id, 'requested_on' => now()->toDateString(), 'status' => 'requested']);
         $approvers = $request->user()->isAdmin() ? User::otherApprovers($request->user()->id) : User::approvers();
-        foreach ($approvers->pluck('id') as $id) {
-            Notice::send($id, 'Expense waiting for approval: '.$expense->description, 'Matumizi yanasubiri idhini: '.$expense->description, 'expenses');
-        }
+        Notice::send($approvers->pluck('id'), 'Expense waiting for approval: '.$this->label($expense), 'Matumizi yanasubiri idhini: '.$this->label($expense), 'expenses', 'expense_new');
 
         return $this->done(__('Sent for approval'));
     }
@@ -33,11 +31,9 @@ class ExpenseController extends Controller
     {
         abort_unless($request->user()->mayApprove($expense), 403, __('You cannot approve this request.'));
         $expense->update(['status' => 'approved', 'approved_by' => $request->user()->id]);
-        Notice::send($expense->user_id, 'Expense approved: '.$expense->description, 'Matumizi yameidhinishwa: '.$expense->description, 'expenses');
+        Notice::send($expense->user_id, 'Expense approved: '.$this->label($expense), 'Matumizi yameidhinishwa: '.$this->label($expense), 'expenses', 'expense_answer');
         AuditEntry::record($expense->user_id === $request->user()->id ? 'Approved own expense' : 'Approved expense', $this->label($expense));
-        foreach (User::allowed('finance_handle')->pluck('id') as $id) {
-            Notice::send($id, 'Expense to pay: '.$expense->description, 'Matumizi ya kulipa: '.$expense->description, 'expenses');
-        }
+        Notice::send(User::allowed('finance_handle')->pluck('id'), 'Expense to pay: '.$this->label($expense), 'Matumizi ya kulipa: '.$this->label($expense), 'expenses', 'expense_pay');
 
         return $this->done(__('Approved. The treasurer can now pay.'));
     }
@@ -47,7 +43,7 @@ class ExpenseController extends Controller
         abort_unless($request->user()->mayApprove($expense), 403, __('You cannot approve this request.'));
         $data = $request->validate(['reason' => 'required|string|max:190']);
         $expense->update($data + ['status' => 'rejected', 'approved_by' => $request->user()->id]);
-        Notice::send($expense->user_id, 'Expense declined: '.$expense->description, 'Matumizi yamekataliwa: '.$expense->description, 'expenses');
+        Notice::send($expense->user_id, 'Expense declined: '.$this->label($expense).'. '.$data['reason'], 'Matumizi yamekataliwa: '.$this->label($expense).'. '.$data['reason'], 'expenses', 'expense_answer');
         AuditEntry::record('Declined expense', $this->label($expense));
 
         return $this->done(__('Declined'));
@@ -64,7 +60,8 @@ class ExpenseController extends Controller
             abort_if($fund->balance() < $row->amount, 409, __('This fund does not have enough money. Choose another fund.'));
             $row->update(['fund_id' => $fundId, 'status' => 'paid', 'paid_on' => now()->toDateString(), 'paid_by' => $request->user()->id]);
         });
-        Notice::send($expense->user_id, 'Expense paid: '.$expense->description, 'Matumizi yamelipwa: '.$expense->description, 'expenses');
+        // Money that leaves KDTC is told to administrators too.
+        Notice::send([$expense->user_id, ...User::office(null)], 'Expense paid: '.$this->label($expense), 'Matumizi yamelipwa: '.$this->label($expense), 'expenses', 'expense_answer');
         AuditEntry::record('Paid expense', $this->label($expense));
 
         return $this->done(__('Marked as paid'));

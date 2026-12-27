@@ -1,0 +1,47 @@
+<?php
+
+/**
+ * Everything the system tells people about. All of it appears inside the app; the administrator chooses what also goes by email,
+ * and to which groups (Email notifications page). 'to' = groups that can get it, 'email' = ticked at the start.
+ * The first events are the most important: when the daily limit is near, they go first.
+ */
+$all = ['admin', 'treasurer', 'leader', 'member'];
+$office = ['admin', 'treasurer', 'leader'];
+
+return [
+    'limit' => 250,   // emails in a day at the start; Brevo's free plan allows 300, and certificates need room too
+    'groups' => ['admin' => ['sw' => 'Wasimamizi', 'en' => 'Administrators'], 'treasurer' => ['sw' => 'Mhazini', 'en' => 'Treasurer'], 'leader' => ['sw' => 'Viongozi', 'en' => 'Leaders'], 'member' => ['sw' => 'Wanachama', 'en' => 'Members']],
+    'sections' => ['security' => ['sw' => 'Usalama', 'en' => 'Security'], 'money' => ['sw' => 'Fedha', 'en' => 'Money'], 'people' => ['sw' => 'Wanachama', 'en' => 'Members'], 'classes' => ['sw' => 'Madarasa', 'en' => 'Classes'], 'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry']],
+    'events' => [
+        'password' => ['in' => 'security', 'sw' => 'Nenosiri limebadilishwa', 'en' => 'Password changed or reset', 'to' => $all, 'email' => $all],
+        'leadership' => ['in' => 'security', 'sw' => 'Uteuzi wa kiongozi au ruhusa kubadilika', 'en' => 'A leader appointed, or permissions changed', 'to' => $all, 'email' => $all],
+
+        'contribution_new' => ['in' => 'money', 'sw' => 'Mchango mpya', 'en' => 'New contribution', 'to' => $office, 'email' => ['admin', 'treasurer']],
+        'contribution_answer' => ['in' => 'money', 'sw' => 'Risiti: mchango umethibitishwa, umekataliwa au umefutwa', 'en' => 'Receipt: contribution confirmed, declined or voided', 'to' => $all, 'email' => $all],
+        'expense_new' => ['in' => 'money', 'sw' => 'Matumizi yanasubiri idhini', 'en' => 'Expense waiting for approval', 'to' => $office, 'email' => $office],
+        'expense_pay' => ['in' => 'money', 'sw' => 'Matumizi ya kulipa', 'en' => 'Expense to pay', 'to' => $office, 'email' => $office],
+        'expense_answer' => ['in' => 'money', 'sw' => 'Matumizi yameidhinishwa, yamekataliwa au yamelipwa', 'en' => 'Expense approved, declined or paid', 'to' => $office, 'email' => $office],
+        'pledge_new' => ['in' => 'money', 'sw' => 'Ahadi mpya ya mchango', 'en' => 'New pledge', 'to' => $office, 'email' => []],
+        'report' => ['in' => 'money', 'sw' => 'Ripoti ya KDTC imekamilishwa', 'en' => 'KDTC report completed', 'to' => $office, 'email' => ['admin', 'treasurer']],
+
+        'member_new' => ['in' => 'people', 'sw' => 'Mwanachama mpya amejisajili', 'en' => 'New member registered', 'to' => $office, 'email' => ['admin', 'leader']],
+        'member_approved' => ['in' => 'people', 'sw' => 'Uanachama umeidhinishwa', 'en' => 'Membership approved', 'to' => ['member'], 'email' => ['member']],
+        'member_left' => ['in' => 'people', 'sw' => 'Mwanachama amefuta akaunti yake', 'en' => 'A member deleted their account', 'to' => $office, 'email' => ['admin']],
+        'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],
+
+        'graduate' => ['in' => 'classes', 'sw' => 'Kuhitimu na cheti kuwa tayari', 'en' => 'Graduation, certificate ready', 'to' => $all, 'email' => $all],
+        'class_teacher' => ['in' => 'classes', 'sw' => 'Umepangiwa kufundisha', 'en' => 'You were given a class to teach', 'to' => $all, 'email' => $all],
+        'class_joined' => ['in' => 'classes', 'sw' => 'Mwanachama amejiunga na darasa', 'en' => 'A member joined a class', 'to' => $all, 'email' => []],
+        'class_week' => ['in' => 'classes', 'sw' => 'Wiki mpya ya darasa imefunguliwa', 'en' => 'A new class week is open', 'to' => $all, 'email' => []],
+
+        'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limeahirishwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],
+        'announcement' => ['in' => 'ministry', 'sw' => 'Tangazo jipya', 'en' => 'New announcement', 'to' => $all, 'email' => []],
+        'activity_new' => ['in' => 'ministry', 'sw' => 'Tukio jipya kwenye kalenda', 'en' => 'New event on the calendar', 'to' => $all, 'email' => []],
+        'prayer' => ['in' => 'ministry', 'sw' => 'Ombi jipya la maombi (maneno yake hayatumwi)', 'en' => 'New prayer request (its words are never sent)', 'to' => $all, 'email' => []],
+        'testimony_new' => ['in' => 'ministry', 'sw' => 'Ushuhuda unasubiri idhini', 'en' => 'Testimony waiting for approval', 'to' => $office, 'email' => ['admin']],
+        'testimony_answer' => ['in' => 'ministry', 'sw' => 'Jibu la ushuhuda', 'en' => 'Answer about a testimony', 'to' => $all, 'email' => []],
+        'task' => ['in' => 'ministry', 'sw' => 'Kazi mpya, au kazi imekamilika', 'en' => 'New task, or a task finished', 'to' => $all, 'email' => $office],
+        'calling' => ['in' => 'ministry', 'sw' => 'Matokeo ya wito yamefunguliwa', 'en' => 'Calling result opened', 'to' => $all, 'email' => []],
+        'growth' => ['in' => 'ministry', 'sw' => 'Kumbusho la kujitathmini', 'en' => 'Self-check reminder', 'to' => $all, 'email' => []],
+    ],
+];

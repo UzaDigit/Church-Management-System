@@ -44,9 +44,11 @@ class MemberController extends Controller
         abort_if($member->status === 'pending', 409, __('Approve this member first.'));
 
         $weeks = (int) $data['weeks_completed'];
+        $before = $member->leadership()?->id;
         unset($data['weeks_completed'], $data['role'], $data['leadership_id']);
         $member->placeIn($category)->fill($data);
         $member->setWeeks($weeks);
+        LeadershipController::tell($member, $category, $before);
         if ($data['status'] === 'suspended') {
             AuthController::endSessions($member);
         }
@@ -60,13 +62,13 @@ class MemberController extends Controller
         abort_unless($member->status === 'pending', 409, __('Already handled.'));
         $member->update(['status' => 'active', 'joined_on' => now()->toDateString()]);
         AuditEntry::record('Approved member', $member->name);
-        Notice::send($member->id, 'Welcome to KDTC. Your membership is active.', 'Karibu KDTC. Uanachama wako umeidhinishwa.', 'home');
+        Notice::send($member->id, 'Welcome to KDTC. Your membership is active.', 'Karibu KDTC. Uanachama wako umeidhinishwa.', 'home', 'member_approved');
 
         // The class they asked for on the public page.
         $class = $member->wants_class_id ? StudyClass::where('is_open', true)->where('enrolling', true)->find($member->wants_class_id) : null;
         if ($class) {
             $class->students()->syncWithoutDetaching([$member->id]);
-            Notice::send($member->id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes');
+            Notice::send($member->id, 'You joined the class: '.$class->name, 'Umeongezwa kwenye darasa: '.$class->name, 'classes', 'class_joined');
         }
         $member->update(['wants_class_id' => null]);
 
@@ -90,6 +92,7 @@ class MemberController extends Controller
         $member->update(['password' => $temporary, 'must_change_password' => true]);
         AuthController::endSessions($member);
         AuditEntry::record('Reset password for', $member->name);
+        Notice::send($member->id, 'Your password was reset by an administrator, who will give you a temporary one.', 'Msimamizi amebadili nenosiri lako, atakupa la muda.', 'profile', 'password');
 
         return $this->done('', ['temporary_password' => $temporary]);
     }

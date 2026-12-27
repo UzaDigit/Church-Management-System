@@ -7,6 +7,8 @@ use App\Models\AuditEntry;
 use App\Models\PeriodReport;
 use App\Services\FinancialStatement;
 use App\Services\OrganisationReport;
+use App\Models\Notice;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 /** Administrators and the treasurer read it; administrators write, complete and reopen it. */
@@ -64,6 +66,7 @@ class OrganisationReportController extends Controller
         abort_if($row->completed_on, 409, __('Already handled.'));
         $row->fill(['figures' => $figures, 'completed_on' => now()->toDateString(), 'completed_by' => $request->user()->name])->save();
         AuditEntry::record('Completed KDTC report', $this->label($key));
+        Notice::send([...User::office('finance_see'), ...User::allowed('report')->pluck('id')], 'KDTC report completed: '.$this->label($key), 'Ripoti ya KDTC imekamilishwa: '.$this->label($key), 'kdtc-report', 'report');
 
         return $this->done(__('Report completed'));
     }

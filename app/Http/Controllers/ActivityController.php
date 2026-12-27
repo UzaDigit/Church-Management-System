@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Models\Notice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -12,8 +13,11 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $data = $this->check($request);
-        Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null]
+        $activity = Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null]
             + collect($data)->except(['title', 'details'])->all());
+        if ($activity->starts_on >= now()->toDateString()) {
+            Notice::send(User::active()->pluck('id'), 'New event: '.$activity->title_en.', '.$this->day($activity), 'Tukio jipya: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_new');
+        }
 
         return $this->done(__('Activity added'));
     }
@@ -33,8 +37,19 @@ class ActivityController extends Controller
             }
         }
         $activity->update($row);
+        if ($activity->wasChanged(['starts_on', 'start_time', 'month_only']) && $activity->starts_on >= now()->toDateString()) {
+            Notice::send($this->coming($activity), 'Date or time changed: '.$activity->title_en.', now '.$this->day($activity), 'Tarehe au saa imebadilika: '.$activity->title_sw.', sasa '.$this->day($activity), 'activities', 'activity_cancelled');
+        }
 
         return $this->done(__('Saved'));
+    }
+
+    /** Those who said they will come. */
+    private function coming(Activity $activity) { return $activity->people()->wherePivot('going', true)->pluck('users.id'); }
+
+    private function day(Activity $a): string
+    {
+        return $a->month_only ? date('m/Y', strtotime($a->starts_on)) : date('d/m/Y', strtotime($a->starts_on)).($a->start_time ? ' '.substr($a->start_time, 0, 5) : '');
     }
 
     private function check(Request $request): array
@@ -56,6 +71,9 @@ class ActivityController extends Controller
         abort_unless($request->user()->managesActivitiesOf($activity->department_id), 403);
         // Cancelled, not deleted, so the weekly schedule does not create it again.
         $activity->update(['cancelled' => true]);
+        if (($activity->ends_on ?? $activity->starts_on) >= now()->toDateString()) {
+            Notice::send($this->coming($activity), 'Event cancelled: '.$activity->title_en.', '.$this->day($activity), 'Tukio limeahirishwa: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_cancelled');
+        }
 
         return $this->done(__('Removed'));
     }
