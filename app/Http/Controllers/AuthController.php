@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Contribution;
 use App\Models\Expense;
+use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\User;
 use App\Support\Phone;
@@ -39,11 +40,17 @@ class AuthController extends Controller
             'name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190',
             'region' => 'required|string|max:60', 'church' => 'required|string|max:190',
             'department_id' => 'nullable|exists:departments,id', 'centre_id' => 'nullable|exists:centres,id', 'wants_class_id' => ['nullable', Rule::exists('study_classes', 'id')->where('is_open', true)->where('enrolling', true)], 'password' => ['required', 'string', 'max:200', Password::defaults()], 'agree' => 'accepted',
-        ]);
-        unset($data['agree']);
+        ] + MemberDetail::rules(true));
+        $about = array_intersect_key($data, config('about'));
+        $data = array_diff_key($data, $about, ['agree' => 1]);
         $data['phone'] = self::uniquePhone($data['phone']);
 
-        $user = User::create($data + ['terms_accepted_at' => now(), 'role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
+        $user = DB::transaction(function () use ($data, $about) {
+            $user = User::create($data + ['terms_accepted_at' => now(), 'role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
+            MemberDetail::keep($user->id, $about);
+
+            return $user;
+        });
         Auth::login($user, true);
         $request->session()->regenerate();
         Notice::send(User::office('members'), "New member waiting for approval: {$user->name}, {$user->region}, {$user->phone}", "Mwanachama mpya anasubiri kuidhinishwa: {$user->name}, {$user->region}, {$user->phone}", 'members', 'member_new');
@@ -67,6 +74,14 @@ class AuthController extends Controller
         $request->user()->update($data);
 
         return $this->done(__('Saved'));
+    }
+
+    /** The member's own answers about themselves. */
+    public function about(Request $request)
+    {
+        MemberDetail::keep($request->user()->id, $request->validate(MemberDetail::rules(true)));
+
+        return $this->done(__('Saved. Thank you, this helps KDTC to serve you.'));
     }
 
     public function password(Request $request)

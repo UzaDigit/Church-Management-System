@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { department, me, useForm } from '../store';
 import { REGIONS } from '../labels';
 import { date, t, tr } from '../i18n';
+import AboutCard from '../components/AboutCard.vue';
 import PhotoPicker from '../components/PhotoPicker.vue';
 import PasswordForm from '../components/PasswordForm.vue';
 const form = useForm({ name: me.value.name, phone: me.value.phone, email: me.value.email, region: me.value.region, church: me.value.church, wants_email: me.value.wants_email });
@@ -18,6 +19,7 @@ const leave = useForm({ current_password: '' });
             <div class="row g-3"><div class="col-sm-6"><FormField name="phone" type="tel" :form="form" :label="t('Phone (used to log in)', 'Simu (ya kuingilia)')" required /></div><div class="col-sm-6"><FormField name="email" type="email" :form="form" :label="t('Email', 'Barua pepe')" :hint="t('Receipts, notices and your certificate are sent here.', 'Risiti, taarifa na cheti chako vitatumwa hapa.')" /></div><div class="col-sm-6"><FormField name="region" :form="form" empty="–" :label="t('Region', 'Mkoa')" :options="REGIONS.map((r) => ({ value: r, label: r }))" /></div><div class="col-sm-6"><FormField name="church" :form="form" :label="t('Your church', 'Kanisa lako')" /></div></div>
             <FormField name="wants_email" type="checkbox" :form="form" :label="t('Send me notices by email', 'Nitumie taarifa kwa barua pepe')" />
             <p class="text-secondary mb-0">{{ t('Department', 'Idara') }}: <b>{{ me.department_id ? tr(department(me.department_id)) : '–' }}</b> · {{ t('Joined', 'Ulijiunga') }} {{ date(me.joined_on) }}</p><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></div></form></div></div>
+        <AboutCard />
         <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Password', 'Nenosiri') }}</h2><PasswordForm /></div></div>
         <div v-if="me.role !== 'admin'"><button class="btn btn-outline-danger" @click="leaving = true">{{ t('Delete my account', 'Futa akaunti yangu') }}</button></div>
         <AppModal v-if="leaving" :title="t('Delete my account', 'Futa akaunti yangu')" @close="leaving = false"><form class="d-grid gap-3" @submit.prevent="leave.send('DELETE', 'account')"><p class="mb-0">{{ t('Your details, testimonies and prayer requests are removed for good. Contribution amounts stay in KDTC accounts without your name.', 'Taarifa zako, shuhuda na maombi vitafutwa kabisa. Kiasi cha michango kitabaki kwenye hesabu za KDTC bila jina lako.') }}</p><FormField name="current_password" type="password" :form="leave" :label="t('Password', 'Nenosiri')" required /><p v-if="leave.problem" class="text-danger mb-0">{{ leave.problem }}</p><button class="btn btn-outline-danger" :disabled="leave.sending">{{ t('Delete for good', 'Futa kabisa') }}</button></form></AppModal>

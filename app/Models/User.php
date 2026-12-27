@@ -18,6 +18,8 @@ class User extends Authenticatable
 
     public function department() { return $this->belongsTo(Department::class); }
 
+    public function details() { return $this->hasOne(MemberDetail::class); }
+
     public function centre() { return $this->belongsTo(Centre::class); }
 
     public function contributions() { return $this->hasMany(Contribution::class); }

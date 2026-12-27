@@ -51,6 +51,7 @@ Route::prefix('api')->group(function () {
     });
 
     Route::middleware(['auth', 'active'])->group(function () {
+        Route::put('about', [AuthController::class, 'about']);
         Route::put('profile', [AuthController::class, 'profile']);
         Route::delete('account', [AuthController::class, 'destroy'])->middleware('throttle:10,15');
 
@@ -153,6 +154,8 @@ Route::prefix('api')->group(function () {
         });
 
         Route::middleware('can:members')->group(function () {
+            Route::get('members/details', [MemberController::class, 'details']);
+            Route::put('members/{member}/details', [MemberController::class, 'saveDetails']);
             Route::post('members', [MemberController::class, 'store']);
             Route::put('members/{member}', [MemberController::class, 'update']);
             Route::post('members/{member}/approve', [MemberController::class, 'approve']);

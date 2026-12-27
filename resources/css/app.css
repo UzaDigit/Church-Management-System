@@ -39,7 +39,7 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; overflow: hidden; }
 .kpis > div { padding: 1rem 1.1rem; box-shadow: -1px -1px 0 #3F5A62; } .kpis b { display: block; font-size: 1.55rem; font-weight: 900; line-height: 1.15; } .kpis span { font-size: .95rem; color: var(--k-soft); }
 @media (max-width: 640px) {
-    .stack thead { display: none; } .stack tr { display: grid; padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
+    .stack { --bs-table-bg: transparent; } .stack thead { display: none; } .stack tr { display: grid; padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
     .stack td { border: 0; padding: .15rem 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); } .stack td::before { content: attr(data-label); color: var(--bs-secondary-color); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -54,3 +54,4 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
     body.modal-open > *:not(.modal) { display: none !important; } .modal { position: static !important; } .modal-dialog { max-width: none; margin: 0; } .modal-header, .modal-backdrop { display: none !important; } .modal-content { border: 0; }
 }
 section[id], [id="special"] { scroll-margin-top: 70px; }
+.table { --bs-table-bg: transparent; }

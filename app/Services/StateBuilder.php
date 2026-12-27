@@ -49,7 +49,7 @@ class StateBuilder
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(),
             'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'),
-        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email];
+        ], 'must_change_password' => $user->must_change_password, 'wants_email' => $user->wants_email, 'about' => $user->details?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;
@@ -120,6 +120,7 @@ class StateBuilder
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
             'contact' => SiteController::contact(),
+            'about' => config('about'),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),
             'centres' => Centre::where('is_open', true)->orderBy('name')->get(['id', 'name', 'church', 'region']),
         ];

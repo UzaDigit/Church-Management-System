@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\Leadership;
+use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\StudyClass;
 use App\Models\User;
@@ -52,6 +53,22 @@ class MemberController extends Controller
         if ($data['status'] === 'suspended') {
             AuthController::endSessions($member);
         }
+        AuditEntry::record('Updated member', $member->name);
+
+        return $this->done(__('Saved'));
+    }
+
+    /** Everyone's answers, for the details, the filters and the figures on the members page. */
+    public function details()
+    {
+        return ['details' => (object) MemberDetail::get()->mapWithKeys(fn (MemberDetail $d) => [$d->user_id => $d->present()])->all()];
+    }
+
+    /** For a member who told them in person or on paper. */
+    public function saveDetails(Request $request, User $member)
+    {
+        abort_unless($request->user()->managesAccountOf($member), 403);
+        MemberDetail::keep($member->id, $request->validate(MemberDetail::rules(false)));
         AuditEntry::record('Updated member', $member->name);
 
         return $this->done(__('Saved'));

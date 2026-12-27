@@ -53,13 +53,13 @@ class MembershipTest extends TestCase
     public function test_registration_waits_for_approval(): void
     {
         $form = ['name' => 'Asha', 'phone' => '0712 345 678', 'region' => 'Mbeya', 'church' => 'X', 'password' => 'my-password', 'agree' => true, 'role' => 'admin', 'status' => 'active'];
-        $this->postJson('/api/register', $form)->assertOk()->assertJsonPath('state.me.status', 'pending')->assertJsonPath('state.me.role', 'member')->assertJsonMissingPath('state.testimonies');
+        $this->postJson('/api/register', ['gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + $form)->assertOk()->assertJsonPath('state.me.status', 'pending')->assertJsonPath('state.me.role', 'member')->assertJsonMissingPath('state.testimonies');
         $asha = User::where('phone', '+255712345678')->firstOrFail();
         $this->give($asha)->assertForbidden();
         $this->actingAs($this->person('admin'))->postJson("/api/members/{$asha->id}/approve")->assertOk();
         $this->give($asha->fresh())->assertOk();
         auth()->logout();
-        $this->postJson('/api/register', $form)->assertJsonValidationErrors('phone');
+        $this->postJson('/api/register', ['gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'] + $form)->assertJsonValidationErrors('phone');
     }
 
     public function test_login_checks_password_and_suspension(): void

@@ -2,16 +2,18 @@ This policy explains what information Kingdom Discipleship Training Centre (KDTC
 
 ## 1. Information we collect
 - When you register: name, phone, email (optional), region, your church, the department you want to serve in, and your centre.
+- Details that help us serve you: gender, age group, marital status, education and type of work. If you wish, also your skills, children, where you live, salvation and baptism, your needs and your next of kin.
 - When you use the system: your photo (if you add one), attendance, classes, certificate, contributions and transaction references, pledges, testimonies, prayer requests, tasks and follow-up.
 - If you choose to take an assessment: your answers and results for spiritual growth and the Calling Discovery.
 - When a church applies for partnership: details of the church, its pastor and a contact person.
 - On your device: cookies that keep you logged in, and one that counts a device that visited the site without identifying you. We use no advertising cookies.
 
 ## 2. Sensitive information
-Membership of KDTC, prayers, testimonies and assessments show your religious belief. Contributions are financial information. The law treats these as sensitive, so we use them with the consent you give when you register. You can withdraw it by deleting your account or contacting us.
+Membership of KDTC, prayers, testimonies and assessments show your religious belief. Contributions are financial information. We also ask your gender and marital status. The law treats these as sensitive, so we use them with the consent you give when you register. You can withdraw it by deleting your account or contacting us.
 
 ## 3. What we use it for
 - managing membership, classes, attendance and certificates;
+- preparing teaching, groups and help that suit you;
 - recording contributions, issuing receipts and preparing financial reports;
 - pastoral follow-up and prayer;
 - sending you notices in the app and by email;
@@ -22,6 +24,7 @@ We do not sell your information.
 
 ## 4. Who sees what
 - Leaders see only what the work they were given requires. The administrator sets these permissions.
+- Personal details (such as age, marital status and work) are seen by you, administrators and those given the work of managing members.
 - Your contributions are seen by you, administrators and those given the finance work.
 - Spiritual growth results are seen by leaders or your teacher only if you agreed.
 - Calling results are seen by you, administrators and leaders given that permission. What you write about your life experiences is seen by administrators only.
