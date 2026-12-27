@@ -8,6 +8,7 @@ import InstallApp from '../components/InstallApp.vue';
 import SiteFooter from '../components/SiteFooter.vue';
 import SiteNav from '../components/SiteNav.vue';
 import PublicServices from '../components/PublicServices.vue';
+import PublicTestimonies from '../components/PublicTestimonies.vue';
 import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
@@ -43,9 +44,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     </div></div></section>
 
     <section id="testimonies" class="band dark"><div class="container-xl">
-        <div class="d-flex flex-wrap justify-content-between gap-3"><h2>{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
-        <div class="tes"><article v-for="(x, i) in page.testimonies" :key="i"><h3 class="h4">{{ x.title }}</h3><p class="words mb-2">{{ x.body }}</p><footer class="d-flex align-items-center gap-2"><Avatar v-if="x.photo" :src="x.photo" :name="x.name" :size="56" /><span>{{ x.name ?? t('A KDTC member', 'Mwana-KDTC') }} · {{ date(x.date) }}</span></footer></article></div>
-        <p v-if="!page.testimonies.length" class="mb-0">{{ t('Testimonies from members will appear here.', 'Shuhuda za wanachama zitaonekana hapa.') }}</p>
+        <div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><h2 class="mb-0">{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
+        <PublicTestimonies />
     </div></section>
 
     <section v-if="page.campaign" id="campaign" class="band gold"><div class="container-xl">
@@ -68,7 +68,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 .band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); }
 .week { border-top: 3px solid var(--k-gold); padding: .6rem 0 1.2rem; } .week b { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
 .prog { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--bs-border-color); } .prog > b { color: var(--k-act); }
-.tes { columns: 300px; column-gap: 28px; } .tes article { break-inside: avoid; border-top: 2px solid #8FB5AF; padding: 1.1rem 0 1.4rem; } .tes footer { color: var(--k-soft); }
 .raised { font-size: clamp(38px, 6vw, 68px); font-weight: 900; line-height: 1; } .meter { background: #c98f28; height: 22px; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-deep); }
 .dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; } .partner { background: #d5e4dd; } .partner p { font-size: 1.2rem; max-width: 40em; }
 </style>

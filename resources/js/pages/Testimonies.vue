@@ -21,7 +21,7 @@ onMounted(() => { if (route.query.new) edit(); });
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Testimonies', 'Shuhuda') }}</h1><button class="btn btn-primary" @click="edit()">{{ t('Share a testimony', 'Toa ushuhuda') }}</button></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Testimonies', 'Shuhuda') }}</h1><div class="d-flex flex-wrap gap-2"><RouterLink v-if="can.testimonies" class="btn btn-outline-primary" to="/?mfano=1#testimonies">{{ t('See an example', 'Ona mfano') }}</RouterLink><button class="btn btn-primary" @click="edit()">{{ t('Share a testimony', 'Toa ushuhuda') }}</button></div></div>
         <p v-if="!groups.length" class="text-secondary">{{ t('No testimonies yet. Be the first to share.', 'Bado hakuna shuhuda. Uwe wa kwanza kushuhudia.') }}</p>
         <div v-for="g in groups" :key="g.key" class="card"><div class="card-body"><h2 class="card-title mb-3">{{ g.title }}</h2>
             <div v-for="x in g.rows" :key="x.id" class="list-row">
