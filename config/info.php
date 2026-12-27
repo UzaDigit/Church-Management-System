@@ -25,7 +25,7 @@ return [
         $i('heart', 'Miradi ya kuwezesha jamii', 'Community empowerment projects', 'Kuonyesha upendo kwa vitendo na hekima ya Ufalme.', 'Reflecting practical love and Kingdom wisdom.'),
         $i('world', 'Umisheni wa uinjilisti', 'Global evangelism missions', 'Kuupanua Ufalme wa Mungu katika mataifa.', "Expanding God's Kingdom across nations."),
     ],
-    'when' => ['sw' => 'Mafunzo haya hutolewa kulingana na maombi na kalenda yetu ya mwaka. Kanisa au kikundi chako kinaweza kuomba mada.', 'en' => 'These trainings are given on request and according to our annual calendar. Your church or group can ask for a topic.'],
+    'when' => ['sw' => 'Mafunzo haya hutolewa kulingana na maombi na kalenda yetu ya mwaka. Yanaombwa na kanisa au taasisi ya kidini pekee, si mtu binafsi.', 'en' => 'These trainings are given on request and according to our annual calendar. Only a church or a faith-based organisation can request them, not an individual.'],
     // Why each topic is taught.
     'training' => [
         $i('book', 'Mafundisho na mafunzo ya Biblia', 'Structured teachings and Bible training', 'Mkristo hawezi kukua bila msingi. Tunafundisha wokovu, maisha ya Ufalme na ukomavu wa Kikristo ili imani yako isimame juu ya Neno, si juu ya mazoea.', 'No Christian grows without a foundation. We teach salvation, Kingdom living and Christian maturity so that your faith stands on the Word and not on habit.'),
