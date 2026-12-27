@@ -28,4 +28,4 @@ const save = async () => { tidy(form.data); if (await form.send('PUT', `members/
     </AppModal>
 </template>
 
-<style scoped>dl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin: 0; } dt, dd { margin: 0; padding: .5rem 0; border-top: 1px solid var(--bs-border-color); } dt { font-weight: 500; color: #4B656C; padding-right: 1rem; } dd { font-weight: 700; overflow-wrap: anywhere; }</style>
+<style scoped>dl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin: 0; } dt, dd { margin: 0; padding: .5rem 0; border-top: 1px solid var(--bs-border-color); } dt { font-weight: 500; color: var(--t-dim); padding-right: 1rem; } dd { font-weight: 700; overflow-wrap: anywhere; }</style>

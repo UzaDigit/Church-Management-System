@@ -10,4 +10,4 @@ const initials = computed(() => (props.name ?? '?').replace(/^(Eng|Dr|Rev|Mr|Mrs
     <span class="avatar" :style="{ width: size + 'px', height: size + 'px', fontSize: size * 0.38 + 'px' }"><img v-if="src && !failed" :src="src" :alt="name" loading="lazy" @error="failed = true"><template v-else>{{ initials }}</template></span>
 </template>
 
-<style scoped>.avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--k-gold); color: var(--k-deep); font-weight: 800; } img { width: 100%; height: 100%; object-fit: cover; }</style>
+<style scoped>.avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--k-gold); color: var(--k-ink); font-weight: 800; } img { width: 100%; height: 100%; object-fit: cover; }</style>

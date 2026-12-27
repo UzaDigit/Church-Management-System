@@ -64,6 +64,6 @@ const diff = (r) => { const d = Math.round((r.now - r.then) * 10) / 10; return d
 </template>
 
 <style scoped>
-.track { position: relative; height: 12px; border-radius: 0 4px 4px 0; background: #ecebdd; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } .track u { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--k-deep); outline: 2px solid #fffdf7; }
+.track { position: relative; height: 12px; border-radius: 0 4px 4px 0; background: var(--c-track); } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } .track u { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--k-deep); outline: 2px solid #fffdf7; }
 .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .scale .btn { padding: .3rem .1rem; font-size: .82rem; line-height: 1.1; min-height: 48px; }
 </style>

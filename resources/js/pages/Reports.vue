@@ -11,7 +11,7 @@ import LineChart from '../components/LineChart.vue';
 import SortTable from '../components/SortTable.vue';
 import TrendCard from '../components/TrendCard.vue';
 /** Advanced analytics. App\Services\Analytics gives one section at a time, always with the same length of time before it. */
-const BLUE = '#3565c9'; const PLUM = '#b23a78'; const GREY = '#8b9a94';
+const BLUE = 'var(--g-blue)'; const PLUM = 'var(--g-plum)'; const GREY = 'var(--g-grey)';
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const now = new Date(); const back = (n) => iso(new Date(now.getFullYear(), now.getMonth() - n, 1));
 const presets = computed(() => [[t('3 months', 'Miezi 3'), back(2)], [t('6 months', 'Miezi 6'), back(5)], [t('12 months', 'Miezi 12'), back(11)], [t('This year', 'Mwaka huu'), `${now.getFullYear()}-01-01`]]);
@@ -139,8 +139,8 @@ const print = () => window.print();
 </template>
 
 <style scoped>
-.grid4 { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(46%, 210px), 1fr)); } .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); align-items: start; } .card { min-width: 0; } .card-title { margin-bottom: .15rem; line-height: 1.2; } .hint { color: #4b656c; margin-bottom: 1rem; }
-.tabs { display: flex; gap: .2rem; overflow-x: auto; border-bottom: 2px solid var(--bs-border-color); scrollbar-width: none; } .tabs button { flex: none; min-height: 46px; padding: .4rem .9rem; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; font-weight: 700; color: #4b656c; } .tabs .on { color: var(--k-deep); border-color: var(--k-gold); }
-.says { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; } .says li { display: flex; gap: .7rem; align-items: flex-start; font-size: 1.08rem; line-height: 1.4; } .says b { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: .95rem; } .good b { background: #d5ead9; color: #17603f; } .mid b { background: #fbeac4; color: #6b4a00; } .bad b { background: #f6d9d3; color: #8f2a1d; }
+.grid4 { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(46%, 210px), 1fr)); } .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); align-items: start; } .card { min-width: 0; } .card-title { margin-bottom: .15rem; line-height: 1.2; } .hint { color: var(--t-dim); margin-bottom: 1rem; }
+.tabs { display: flex; gap: .2rem; overflow-x: auto; border-bottom: 2px solid var(--bs-border-color); scrollbar-width: none; } .tabs button { flex: none; min-height: 46px; padding: .4rem .9rem; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; font-weight: 700; color: var(--t-dim); } .tabs .on { color: var(--t-deep); border-color: var(--k-gold); }
+.says { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; } .says li { display: flex; gap: .7rem; align-items: flex-start; font-size: 1.08rem; line-height: 1.4; } .says b { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: .95rem; } .good b { background: var(--c-ok); color: var(--t-good); } .mid b { background: var(--c-note); color: var(--t-warn); } .bad b { background: var(--c-no); color: var(--t-bad); }
 @media (max-width: 575px) { .grid4 { gap: .6rem; } } @media print { .grid2 { display: block; } .grid2 > *, .card { margin-bottom: 1rem; break-inside: avoid; } }
 </style>

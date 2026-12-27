@@ -20,4 +20,4 @@ const prayed = () => { form.data.saved = 'yes'; form.data.saved_when = today().s
         <form v-else class="d-grid gap-3" @submit.prevent="send"><SalvationQuestion :form="form" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Send my answer', 'Tuma jibu langu') }}</button></div></form></div></div>
 </template>
 
-<style scoped>.pray { background: #fbeac4; border-radius: .5rem; padding: 1rem; }</style>
+<style scoped>.pray { background: var(--c-note); border-radius: .5rem; padding: 1rem; }</style>

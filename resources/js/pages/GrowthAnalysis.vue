@@ -64,5 +64,5 @@ const remind = async () => { if (await act('POST', 'growth/remind')) page.reload
 
 <style scoped>
 .split { display: flex; gap: 2px; height: 14px; } .split i { flex-basis: 0; } .split i:last-child { border-radius: 0 4px 4px 0; } .key { display: inline-flex; align-items: center; gap: .4rem; } .key i { width: 12px; height: 12px; border-radius: 2px; }
-.track { height: 10px; border-radius: 0 4px 4px 0; background: #ecebdd; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } ul { padding-left: 1.2rem; }
+.track { height: 10px; border-radius: 0 4px 4px 0; background: var(--c-track); } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } ul { padding-left: 1.2rem; }
 </style>

@@ -68,4 +68,4 @@ const nextNumber = computed(() => `KDTC/${page.data.year}/PDJ/${String(page.data
     </div>
 </template>
 
-<style scoped>.note { background: #fbeac4; border-radius: .5rem; padding: .75rem 1rem; } .link { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .6rem .8rem; overflow-wrap: anywhere; } .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .steps i { background: var(--k-gold); border-radius: 4px; text-align: center; font-style: normal; font-weight: 800; padding: .25rem 0; }</style>
+<style scoped>.note { background: var(--c-note); border-radius: .5rem; padding: .75rem 1rem; } .link { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .6rem .8rem; overflow-wrap: anywhere; } .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .steps i { background: var(--k-gold); color: var(--k-ink); border-radius: 4px; text-align: center; font-style: normal; font-weight: 800; padding: .25rem 0; }</style>

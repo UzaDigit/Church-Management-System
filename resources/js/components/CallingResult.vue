@@ -36,7 +36,7 @@ const groups = computed(() => [['heart', t('Heart', 'Moyo na mzigo')], ['abiliti
 </template>
 
 <style scoped>
-.track { height: 12px; border-radius: 0 4px 4px 0; background: #ecebdd; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } ul { padding-left: 1.2rem; }
-.watch { background: #fbeac4; border-radius: .5rem; padding: .85rem 1rem; } .days { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.25rem; }
+.track { height: 12px; border-radius: 0 4px 4px 0; background: var(--c-track); } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; } ul { padding-left: 1.2rem; }
+.watch { background: var(--c-note); border-radius: .5rem; padding: .85rem 1rem; } .days { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.25rem; }
 @media print { .result, .card, .row { display: block !important; } .result > * { margin-bottom: .7rem; } .row > div { break-inside: avoid; margin-bottom: .7rem; } .h-100 { height: auto !important; } .track i, .track, .watch, .days { print-color-adjust: exact; -webkit-print-color-adjust: exact; } section { break-inside: avoid; } .d-grid.gap-4 { gap: .7rem !important; } .card-body { padding: .7rem 1rem; } .days { padding: .8rem 1rem; } .mb-3 { margin-bottom: .5rem !important; } li, p { line-height: 1.35; } p { margin-bottom: .4rem; } }
 </style>

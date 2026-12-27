@@ -23,7 +23,7 @@ const flip = (i) => { open.value = open.value.includes(i) ? open.value.filter((x
 
 <style scoped>
 .tes { display: grid; gap: 1.25rem; align-items: start; } @media (min-width: 768px) { .tes { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .few { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-article { background: var(--k-cream); color: var(--k-deep); border-radius: .8rem; padding: 1.3rem; } header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; } header b { display: block; font-size: 1.2rem; line-height: 1.2; } header span { color: #55686a; }
-.words { font-size: 1.1rem; line-height: 1.5; margin: 0; } .cut { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; } button { border: 0; background: none; color: var(--k-act); font-weight: 800; padding: .7rem 0 0; min-height: 44px; text-decoration: underline; }
-.note { background: var(--k-gold); color: var(--k-deep); border-radius: .5rem; padding: .7rem 1rem; } .note a { color: inherit; font-weight: 800; }
+article { background: var(--c-card); color: var(--t-deep); border-radius: .8rem; padding: 1.3rem; } header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; } header b { display: block; font-size: 1.2rem; line-height: 1.2; } header span { color: var(--t-dim); }
+.words { font-size: 1.1rem; line-height: 1.5; margin: 0; } .cut { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; } button { border: 0; background: none; color: var(--t-act); font-weight: 800; padding: .7rem 0 0; min-height: 44px; text-decoration: underline; }
+.note { background: var(--k-gold); color: var(--k-ink); border-radius: .5rem; padding: .7rem 1rem; } .note a { color: inherit; font-weight: 800; }
 </style>

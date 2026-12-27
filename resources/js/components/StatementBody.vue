@@ -33,7 +33,7 @@ const words = computed(() => { const d = props.s.income - props.s.spent; const b
 </template>
 
 <style scoped>
-thead th { background: var(--k-teal); color: var(--k-cream); print-color-adjust: exact; -webkit-print-color-adjust: exact; } tfoot th { border-top: 2px solid var(--k-teal); } .result th { background: #fbeac4; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .table { margin-bottom: 1.6rem; --bs-table-bg: transparent; } .sum td { border-top: 2px solid var(--k-teal); font-weight: 700; }
+thead th { background: var(--k-teal); color: var(--k-cream); print-color-adjust: exact; -webkit-print-color-adjust: exact; } tfoot th { border-top: 2px solid var(--t-act); } .result th { background: var(--c-note); print-color-adjust: exact; -webkit-print-color-adjust: exact; } .table { margin-bottom: 1.6rem; --bs-table-bg: transparent; } .sum td { border-top: 2px solid var(--t-act); font-weight: 700; }
 @media (min-width: 641px) { .amt { text-align: right; } }
 @media (max-width: 575px) { .table { font-size: .95rem; } .table td, .table th { padding: .45rem .35rem; } }
 @media print { .keep, tr { break-inside: avoid; } }

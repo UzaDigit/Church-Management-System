@@ -40,4 +40,4 @@ const save = async () => {
         <button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
 </template>
 
-<style scoped>.seen { background: #f4f1e6; border-radius: .6rem; padding: 1rem 1.1rem; min-height: 9rem; overflow-wrap: anywhere; }</style>
+<style scoped>.seen { background: var(--c-soft); border-radius: .6rem; padding: 1rem 1.1rem; min-height: 9rem; overflow-wrap: anywhere; }</style>

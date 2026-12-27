@@ -24,7 +24,7 @@ const services = computed(() => Object.entries(page.value.front.services).filter
 
 <style scoped>
 .services { padding: clamp(36px, 5vw, 72px) 0; } h2 { font-size: clamp(34px, 4.4vw, 54px); margin-bottom: 1.25rem; } .place { border-left: 4px solid var(--k-gold); padding: .1rem 0 .1rem 1rem; margin-bottom: 1.4rem; } .place h3 { font-size: 1.3rem; margin-bottom: .3rem; } .place p { margin: 0 0 .25rem; }
-ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 2.5rem; } li a { display: flex; flex-direction: column; height: 100%; padding: 1.1rem 0 1.2rem; border-top: 2px solid var(--k-teal); color: inherit; text-decoration: none; }
-.name { font-size: 1.5rem; font-weight: 900; line-height: 1.1; } .text { margin-top: .3rem; } .where { color: #4B656C; font-size: .95rem; } .act { margin-top: auto; padding-top: .6rem; color: var(--k-act); font-weight: 800; } a:hover .act { text-decoration: underline; }
+ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 2.5rem; } li a { display: flex; flex-direction: column; height: 100%; padding: 1.1rem 0 1.2rem; border-top: 2px solid var(--t-act); color: inherit; text-decoration: none; }
+.name { font-size: 1.5rem; font-weight: 900; line-height: 1.1; } .text { margin-top: .3rem; } .where { color: var(--t-dim); font-size: .95rem; } .act { margin-top: auto; padding-top: .6rem; color: var(--t-act); font-weight: 800; } a:hover .act { text-decoration: underline; }
 @media (min-width: 992px) { .container-xl { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 4rem; } }
 </style>

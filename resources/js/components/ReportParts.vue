@@ -17,5 +17,5 @@ const same = (list) => list.length === model.value.length && list.every((k) => m
 </template>
 
 <style scoped>
-.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: .5rem; } label { display: flex; align-items: center; gap: .7rem; min-height: 46px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; cursor: pointer; line-height: 1.25; } label.on { border-color: var(--k-act); background: #e4eae0; font-weight: 700; } input { flex: none; margin: 0; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: .5rem; } label { display: flex; align-items: center; gap: .7rem; min-height: 46px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; cursor: pointer; line-height: 1.25; } label.on { border-color: var(--t-act); background: var(--c-soft); font-weight: 700; } input { flex: none; margin: 0; }
 </style>

@@ -80,7 +80,7 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
 </template>
 
 <style scoped>
-.sample { background: var(--k-gold); color: var(--k-deep); border-radius: .5rem; padding: .85rem 1rem; } .teaser { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.5rem 1.25rem; }
+.sample { background: var(--k-gold); color: var(--k-ink); border-radius: .5rem; padding: .85rem 1rem; } .teaser { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.5rem 1.25rem; }
 .plain:focus { outline: 0; } .chip { min-height: 44px; }
 .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .scale .btn { flex-direction: column; justify-content: flex-start; padding: .4rem .1rem; line-height: 1.1; min-height: 68px; } .scale b { font-size: 1.2rem; } .scale span { font-size: .78rem; font-weight: 500; }
 @media print { .calling { display: block !important; } .calling > * { margin-bottom: .7rem; } .sample { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

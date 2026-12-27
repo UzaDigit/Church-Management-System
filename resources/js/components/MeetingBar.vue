@@ -13,4 +13,4 @@ const rows = computed(() => (store.state.meetings ?? []).filter((m) => m.meeting
     <div v-if="rows.length" class="d-grid gap-2 mb-3 d-print-none" role="status"><div v-for="m in rows" :key="m.key" class="bar" :class="{ live: m.meeting.live }"><div><b>{{ tr(m, 'title') }}</b><div class="small">{{ m.meeting.live ? (m.meeting.online ? t('On now. Join now.', 'Linaendelea sasa. Jiunge.') : t('On now.', 'Linaendelea sasa.')) : t('Begins soon.', 'Linaanza hivi karibuni.') }}</div></div><MeetingLink :meeting="m.meeting" big @due="load" /></div></div>
 </template>
 
-<style scoped>.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; padding: .8rem 1rem; border-radius: .7rem; background: #fdf0cf; border: 1px solid var(--k-gold); } .live { background: var(--k-teal); color: var(--k-cream); }</style>
+<style scoped>.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; padding: .8rem 1rem; border-radius: .7rem; background: var(--c-note); border: 1px solid var(--k-gold); } .live { background: var(--k-teal); color: var(--k-cream); }</style>

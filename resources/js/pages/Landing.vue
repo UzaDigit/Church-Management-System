@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { me, store } from '../store';
 import { money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
+import ThemeSwitch from '../components/ThemeSwitch.vue';
 import TentScene from '../components/TentScene.vue';
 import InstallApp from '../components/InstallApp.vue';
 import SiteFooter from '../components/SiteFooter.vue';
@@ -22,7 +23,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 <template>
     <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-2 gap-sm-3 py-2">
         <img src="/logo.png" alt="KDTC" width="48" height="48"><b class="site-name">Kingdom Discipleship Training Centre</b>
-        <LangSwitch /><RouterLink class="btn btn-sm btn-gold rounded-pill px-3" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
+        <ThemeSwitch /><LangSwitch /><RouterLink class="btn btn-sm btn-gold rounded-pill px-3" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
     </div><SiteNav /></header>
 
     <section class="hero"><div class="container-xl hero-in"><div class="hero-text">
@@ -64,7 +65,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 .hero-in { position: relative; z-index: 1; } .hero-text { padding: clamp(28px, 6vw, 84px) 0 12px; } .hero h1 { font-size: clamp(42px, 5vw, 76px); line-height: .98; } .hero p { font-size: 1.25rem; line-height: 1.4; max-width: 34em; color: #dfe9e3; margin: 1rem 0 1.4rem; }
 .hero-art { display: block; width: 100%; height: auto; margin-top: -10px; }
 @media (min-width: 992px) { .hero { min-height: 600px; } .hero-text { width: 46%; padding-bottom: 170px; } .hero-art { position: absolute; inset: 0; height: 100%; margin: 0; } }
-.band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); }
+.band { padding: clamp(36px, 5vw, 72px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; } .dark { background: var(--k-teal); color: var(--k-cream); } .gold { background: var(--k-gold); color: var(--k-ink); }
 .raised { font-size: clamp(38px, 6vw, 68px); font-weight: 900; line-height: 1; } .meter { background: #c98f28; height: 22px; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-deep); }
 .dept { border-top: 1px solid var(--bs-border-color); padding: .8rem 0; font-size: 1.2rem; font-weight: 700; }
 </style>

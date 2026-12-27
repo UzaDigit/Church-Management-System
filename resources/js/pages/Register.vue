@@ -52,4 +52,4 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
     </AuthLayout>
 </template>
 
-<style scoped>.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .steps i { height: 8px; border-radius: 4px; background: #e6ebe1; } .steps .on { background: var(--k-gold); }</style>
+<style scoped>.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .steps i { height: 8px; border-radius: 4px; background: var(--c-soft); } .steps .on { background: var(--k-gold); color: var(--k-ink); }</style>

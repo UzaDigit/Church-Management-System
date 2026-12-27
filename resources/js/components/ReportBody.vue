@@ -82,13 +82,13 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
 </template>
 
 <style scoped>
-.report { background: #fffdf7; border: 1px solid var(--bs-border-color); border-radius: .75rem; overflow: hidden; }
+.report { background: var(--c-card); border: 1px solid var(--bs-border-color); border-radius: .75rem; overflow: hidden; }
 .cover { background: var(--k-teal); color: var(--k-cream); padding: clamp(2.2rem, 7vw, 5rem) 1.4rem; text-align: center; border-bottom: 8px solid var(--k-gold); print-color-adjust: exact; -webkit-print-color-adjust: exact; } .cover .org { font-size: 1.25rem; font-weight: 700; margin-top: 1rem; } .cover h2 { font-size: clamp(2.2rem, 7vw, 3.6rem); margin: .8rem 0; }
 .inside { padding: clamp(1.1rem, 4vw, 2.6rem); } section { margin-bottom: 2.4rem; } h3 { font-size: 1.65rem; padding-bottom: .4rem; margin-bottom: .9rem; border-bottom: 3px solid var(--k-gold); } h4 { font-size: 1.15rem; margin-bottom: .7rem; }
 .item { padding: .7rem 0; border-top: 1px solid var(--bs-border-color); } .item:first-of-type { border-top: 0; } .table { --bs-table-bg: transparent; }
-.track { height: 12px; margin: .35rem 0; border-radius: 0 4px 4px 0; background: #ecebdd; overflow: hidden; } .track i { display: block; height: 100%; }
-.signed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 210px), 1fr)); gap: 1.6rem 2rem; margin-top: 2.5rem; break-inside: avoid; } .ink { height: 86px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--k-deep); margin-bottom: .35rem; } .ink img { max-width: 100%; max-height: 84px; } .signed small { display: block; color: #4B656C; }
-.signs { margin-top: 4rem; } .signs span { display: block; border-top: 1px solid var(--k-deep); margin-bottom: .3rem; max-width: 260px; }
-@media print { .report { border: 0; background: #fff; border-radius: 0; } .inside { padding: 0; } .cover { min-height: 228mm; display: flex; flex-direction: column; align-items: center; justify-content: center; break-after: page; } .keep, .item, .signs, tr { break-inside: avoid; } h3, h4 { break-after: avoid; } .new-page { break-before: page; } }
+.track { height: 12px; margin: .35rem 0; border-radius: 0 4px 4px 0; background: var(--c-track); overflow: hidden; } .track i { display: block; height: 100%; }
+.signed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 210px), 1fr)); gap: 1.6rem 2rem; margin-top: 2.5rem; break-inside: avoid; } .ink { padding: 0 .5rem; border-radius: .3rem .3rem 0 0; background: #fff; height: 86px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--t-act); margin-bottom: .35rem; } .ink img { max-width: 100%; max-height: 84px; } .signed small { display: block; color: var(--t-dim); }
+.signs { margin-top: 4rem; } .signs span { display: block; border-top: 1px solid var(--t-act); margin-bottom: .3rem; max-width: 260px; }
+@media print { .report { border: 0; background: var(--c-raise); border-radius: 0; } .inside { padding: 0; } .cover { min-height: 228mm; display: flex; flex-direction: column; align-items: center; justify-content: center; break-after: page; } .keep, .item, .signs, tr { break-inside: avoid; } h3, h4 { break-after: avoid; } .new-page { break-before: page; } }
 .pair { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: .8rem 1.5rem; margin-bottom: 1.2rem; } .kpis b { overflow-wrap: anywhere; }
 </style>

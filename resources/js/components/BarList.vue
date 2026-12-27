@@ -21,4 +21,4 @@ const show = (v) => (props.money ? 'TZS ' : '') + v.toLocaleString('en-US');
     </div>
 </template>
 
-<style scoped>.track { height: 12px; border-radius: 0 4px 4px 0; background: #ecebdd; overflow: hidden; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; }</style>
+<style scoped>.track { height: 12px; border-radius: 0 4px 4px 0; background: var(--c-track); overflow: hidden; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; }</style>

@@ -19,10 +19,10 @@ const first = (n) => n.replace(/^((Eng|Dr|Rev|Mr|Mrs|Ms|Pr|Mwl|Mch|Askofu|Bishop
 </template>
 
 <style scoped>
-.leaders { padding: clamp(36px, 5vw, 72px) 0; background: #e4eae0; } .team { background: none; } .team + .team { padding-top: 0; } h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; }
+.leaders { padding: clamp(36px, 5vw, 72px) 0; background: var(--c-soft); } .team { background: none; } .team + .team { padding-top: 0; } h2 { font-size: clamp(32px, 4vw, 46px); margin-bottom: 1.25rem; }
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.8rem 2rem; } li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 1.1rem; align-items: start; }
 img, .none { width: 100%; aspect-ratio: 4 / 5; height: auto; object-fit: cover; border-radius: .7rem; display: block; } .none { display: flex; align-items: center; justify-content: center; background: var(--k-teal); color: var(--k-gold); font-size: 2.4rem; font-weight: 900; }
-h3 { font-size: 1.4rem; line-height: 1.15; margin: 0; } .role { color: var(--k-act); font-weight: 800; margin: .15rem 0 .5rem; } .bio { margin: 0; line-height: 1.45; }
+h3 { font-size: 1.4rem; line-height: 1.15; margin: 0; } .role { color: var(--t-act); font-weight: 800; margin: .15rem 0 .5rem; } .bio { margin: 0; line-height: 1.45; }
 .head { display: grid; gap: 1.2rem; } .head h3 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); } .head .role { font-size: 1.2rem; } .head .bio { font-size: 1.2rem; max-width: 36em; margin-bottom: 1rem; } .head .none { font-size: 5rem; } .head img, .head .none { max-width: 340px; }
 @media (min-width: 700px) { ul { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } li { grid-template-columns: minmax(0, 1fr); align-content: start; } li .none { font-size: 4.5rem; } .head { grid-template-columns: 340px minmax(0, 1fr); gap: 3rem; align-items: center; } }
 </style>

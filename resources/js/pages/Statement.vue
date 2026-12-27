@@ -30,6 +30,6 @@ const title = computed(() => periodName(s.value.type, s.value.year, s.value.numb
 
 <style scoped>
 .paper header { border-bottom: 3px solid var(--k-gold); } .paper h2 { font-size: 1.6rem; }
-.signs { margin-top: 3.5rem; } .signs span { display: block; border-top: 1px solid var(--k-deep); margin-bottom: .3rem; max-width: 260px; }
+.signs { margin-top: 3.5rem; } .signs span { display: block; border-top: 1px solid var(--t-act); margin-bottom: .3rem; max-width: 260px; }
 @media print { .paper { border: 0; break-inside: auto; } .signs { break-inside: avoid; } }
 </style>

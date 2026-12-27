@@ -34,4 +34,4 @@ const remove = async (l) => { if (await ask(t(`Remove ${l.name} from this list?`
             <FormField name="shown" type="checkbox" :form="form" :label="t('Show on the public page. This person has agreed to it.', 'Aonekane kwenye ukurasa wa umma. Mwenyewe amekubali.')" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending || busy">{{ t('Save', 'Hifadhi') }}</button></form></AppModal></div></div>
 </template>
 
-<style scoped>.team { flex: 1; display: flex; gap: .6rem; align-items: center; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; font-weight: 700; cursor: pointer; } .team.on { border-color: var(--k-act); background: #e9f1ec; } .team input { flex: none; margin: 0; }</style>
+<style scoped>.team { flex: 1; display: flex; gap: .6rem; align-items: center; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; font-weight: 700; cursor: pointer; } .team.on { border-color: var(--t-act); background: var(--c-soft); } .team input { flex: none; margin: 0; }</style>

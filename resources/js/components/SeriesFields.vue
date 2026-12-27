@@ -24,5 +24,5 @@ watch(() => [props.form.data.series_title, props.form.data.part], suggest);
 </template>
 
 <style scoped>
-.two label { display: flex; gap: .7rem; padding: .7rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; cursor: pointer; } .two label.on { border-color: var(--k-act); background: #e9f1ec; } .two input { flex: none; margin-top: .2rem; } .two small { display: block; color: #4B656C; } @media (min-width: 576px) { .two { grid-template-columns: 1fr 1fr; } }
+.two label { display: flex; gap: .7rem; padding: .7rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; cursor: pointer; } .two label.on { border-color: var(--t-act); background: var(--c-soft); } .two input { flex: none; margin-top: .2rem; } .two small { display: block; color: var(--t-dim); } @media (min-width: 576px) { .two { grid-template-columns: 1fr 1fr; } }
 </style>

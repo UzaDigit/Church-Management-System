@@ -21,4 +21,4 @@ const must = (q) => q.need && !props.optional;
         <button v-if="rest.length && shown.length < all.length" type="button" class="btn btn-outline-primary" @click="more = true">{{ t('More questions (optional)', 'Maswali mengine (si lazima)') }}</button></div>
 </template>
 
-<style scoped>.many { position: relative; } .guard { position: absolute; left: 1rem; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; } .pick { min-height: 42px; padding: .3rem .9rem; border: 1px solid #1F6B61; border-radius: 21px; background: none; color: #1F6B61; font-weight: 700; } .pick.on { background: #1F6B61; color: #fff; }</style>
+<style scoped>.many { position: relative; } .guard { position: absolute; left: 1rem; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; } .pick { min-height: 42px; padding: .3rem .9rem; border: 1px solid var(--t-act); border-radius: 21px; background: none; color: var(--t-act); font-weight: 700; } .pick.on { background: #1F6B61; color: #fff; }</style>

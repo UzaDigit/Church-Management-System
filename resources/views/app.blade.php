@@ -8,6 +8,7 @@
     <title>KDTC</title>
     <link rel="icon" href="/favicon.png">
     <link rel="apple-touch-icon" href="/icons/apple-touch.png">
+    <script src="/theme.js?v=1"></script>
     <link rel="manifest" href="/manifest.webmanifest">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

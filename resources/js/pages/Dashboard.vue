@@ -34,6 +34,6 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
 </template>
 
 <style scoped>
-.tell { background: #fbeac4; }
-.weeks { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .weeks span { text-align: center; padding: .5rem 0; border-radius: 5px; background: #e6ebe1; font-weight: 800; } .weeks .done { background: var(--k-gold); }
+.tell { background: var(--c-note); }
+.weeks { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .weeks span { text-align: center; padding: .5rem 0; border-radius: 5px; background: var(--c-soft); font-weight: 800; } .weeks .done { background: var(--k-gold); color: var(--k-ink); }
 </style>

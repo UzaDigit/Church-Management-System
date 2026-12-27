@@ -51,4 +51,4 @@ const depts = computed(() => store.state.departments.map((d) => ({ value: d.id, 
     </div>
 </template>
 
-<style scoped>.person { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 64px; padding: .6rem 0; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } .who { flex: 1; min-width: 0; line-height: 1.25; } .who b, .who span { display: block; } .see { color: var(--k-act); font-weight: 800; } .person:hover .see { text-decoration: underline; }</style>
+<style scoped>.person { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 64px; padding: .6rem 0; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } .who { flex: 1; min-width: 0; line-height: 1.25; } .who b, .who span { display: block; } .see { color: var(--t-act); font-weight: 800; } .person:hover .see { text-decoration: underline; }</style>

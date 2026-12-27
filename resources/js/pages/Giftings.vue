@@ -53,5 +53,5 @@ const move = async () => { const u = store.state.members.find((x) => x.id === wh
     </div>
 </template>
 
-<style scoped>.sample { background: var(--k-gold); color: var(--k-deep); border-radius: .5rem; padding: .85rem 1rem; }
-.bar { display: block; width: 100%; padding: .45rem .5rem; border: 2px solid transparent; border-radius: .5rem; background: none; color: inherit; text-align: left; } .bar.on { border-color: var(--k-act); background: #e9f0ea; } .track { display: block; height: 10px; border-radius: 0 4px 4px 0; background: #ecebdd; } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; }</style>
+<style scoped>.sample { background: var(--k-gold); color: var(--k-ink); border-radius: .5rem; padding: .85rem 1rem; }
+.bar { display: block; width: 100%; padding: .45rem .5rem; border: 2px solid transparent; border-radius: .5rem; background: none; color: inherit; text-align: left; } .bar.on { border-color: var(--t-act); background: var(--c-soft); } .track { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--c-track); } .track i { display: block; height: 100%; border-radius: 0 4px 4px 0; }</style>

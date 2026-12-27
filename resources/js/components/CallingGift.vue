@@ -26,4 +26,4 @@ const send = async () => { if (await form.send('POST', 'contributions')) emit('s
     </div></section>
 </template>
 
-<style scoped>.wait { background: #fbeac4; border-radius: .5rem; padding: .85rem 1rem; }</style>
+<style scoped>.wait { background: var(--c-note); border-radius: .5rem; padding: .85rem 1rem; }</style>

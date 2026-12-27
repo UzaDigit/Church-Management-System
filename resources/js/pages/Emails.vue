@@ -63,8 +63,8 @@ const share = computed(() => Math.min(100, Math.round((page.data.today / Math.ma
 </template>
 
 <style scoped>
-.meter { height: 10px; background: #e6ebe1; border-radius: 5px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-gold); }
-.event { display: grid; gap: .4rem; padding: .7rem 0; border-top: 1px solid var(--bs-border-color); } .chip { min-height: 40px; padding: .25rem .8rem; border: 1px solid #1F6B61; border-radius: 20px; background: none; color: #1F6B61; font-weight: 700; } .chip.on { background: #1F6B61; color: #fff; }
-.save { display: flex; gap: .5rem; } .save.show { position: sticky; bottom: 66px; z-index: 5; background: #fffdf7; padding: .6rem 0; border-top: 1px solid var(--bs-border-color); }
+.meter { height: 10px; background: var(--c-soft); border-radius: 5px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--k-gold); }
+.event { display: grid; gap: .4rem; padding: .7rem 0; border-top: 1px solid var(--bs-border-color); } .chip { min-height: 40px; padding: .25rem .8rem; border: 1px solid var(--t-act); border-radius: 20px; background: none; color: var(--t-act); font-weight: 700; } .chip.on { background: #1F6B61; color: #fff; }
+.save { display: flex; gap: .5rem; } .save.show { position: sticky; bottom: 66px; z-index: 5; background: var(--c-card); padding: .6rem 0; border-top: 1px solid var(--bs-border-color); }
 @media (min-width: 768px) { .event { grid-template-columns: 1fr auto; align-items: center; } } @media (min-width: 992px) { .save.show { bottom: 0; } }
 </style>

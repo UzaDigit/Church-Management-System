@@ -58,4 +58,4 @@ const send = async () => { for (const k of ['founded', 'website', 'contact_email
     </AuthLayout>
 </template>
 
-<style scoped>.pair { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); } .pair label { display: flex; gap: .7rem; align-items: center; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; font-weight: 700; cursor: pointer; } .pair .on { border-color: var(--k-act); background: #e9f1ec; } .pair input { flex: none; margin: 0; } .hp { position: absolute; left: -9999px; height: 0; overflow: hidden; }</style>
+<style scoped>.pair { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); } .pair label { display: flex; gap: .7rem; align-items: center; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; font-weight: 700; cursor: pointer; } .pair .on { border-color: var(--t-act); background: var(--c-soft); } .pair input { flex: none; margin: 0; } .hp { position: absolute; left: -9999px; height: 0; overflow: hidden; }</style>

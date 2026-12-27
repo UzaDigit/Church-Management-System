@@ -52,7 +52,7 @@ async function add(p) {
 </template>
 
 <style scoped>
-.turn { width: 52px; font-size: 1.6rem; line-height: 1; padding: 0; } .note { background: #fbeac4; border-radius: .5rem; padding: .7rem 1rem; }
-.person { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 60px; padding: .6rem .5rem; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } .person.on { background: #e9f0ea; } .person:disabled { opacity: .8; }
-.box { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid #8a9ba0; border-radius: .5rem; background: #fff; } .on .box { background: var(--k-act); border-color: var(--k-act); } .box svg { width: 24px; }
+.turn { width: 52px; font-size: 1.6rem; line-height: 1; padding: 0; } .note { background: var(--c-note); border-radius: .5rem; padding: .7rem 1rem; }
+.person { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 60px; padding: .6rem .5rem; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } .person.on { background: var(--c-soft); } .person:disabled { opacity: .8; }
+.box { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid #8a9ba0; border-radius: .5rem; background: var(--c-raise); } .on .box { background: var(--k-act); border-color: var(--t-act); } .box svg { width: 24px; }
 </style>

@@ -64,4 +64,4 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
     </div>
 </template>
 
-<style scoped>.note { background: #fbeac4; border-radius: .5rem; padding: .75rem 1rem; } ul { padding-left: 1.2rem; }</style>
+<style scoped>.note { background: var(--c-note); border-radius: .5rem; padding: .75rem 1rem; } ul { padding-left: 1.2rem; }</style>

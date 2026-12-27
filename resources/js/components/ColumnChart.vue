@@ -38,8 +38,8 @@ const full = (v) => props.unit + v.toLocaleString('en-US');
 .key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
 .plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; height: 230px; padding: 8px 0 26px; }
 .axis { display: flex; flex-direction: column; justify-content: space-between; margin: -9px 0; font-size: .85rem; color: var(--bs-secondary-color); text-align: right; }
-.area { position: relative; display: flex; } .area u { position: absolute; inset-inline: 0; border-top: 1px solid #e3e1d2; }
+.area { position: relative; display: flex; } .area u { position: absolute; inset-inline: 0; border-top: 1px solid var(--c-line); }
 .col-g { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 0 2px; border: 0; background: none; height: 100%; }
 .col-g b { flex: 0 1 22px; min-width: 2px; border-radius: 4px 4px 0 0; } .lab { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: .82rem; color: var(--bs-secondary-color); white-space: nowrap; }
-.tip { position: absolute; top: 0; z-index: 3; pointer-events: none; background: #fff; border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 6px 10px; font-size: .9rem; white-space: nowrap; box-shadow: 0 4px 14px #142e3626; }
+.tip { position: absolute; top: 0; z-index: 3; pointer-events: none; background: var(--c-raise); border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 6px 10px; font-size: .9rem; white-space: nowrap; box-shadow: 0 4px 14px #142e3626; }
 </style>
