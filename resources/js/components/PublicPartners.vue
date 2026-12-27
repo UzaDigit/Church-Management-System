@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { me, store, usePage } from '../store';
 import { UMBRELLAS } from '../labels';
 import { t, tr } from '../i18n';
-import HelpLine from './HelpLine.vue';
 import Icon from './Icon.vue';
 /** Churches and faith-based organisations already working with KDTC, then what each kind gains and how to apply. */
 const page = usePage('public/partners', { partners: [], total: {} });
@@ -31,7 +30,6 @@ const first = (x) => x.split(/\s+/).filter((w) => w.length > 2).slice(0, 2).map(
             <div class="acts"><RouterLink class="btn btn-gold btn-lg" :to="`/partner?kind=${w.kind}`">{{ t('Apply for partnership', 'Omba ushirika') }}</RouterLink><RouterLink class="btn btn-outline-light btn-lg" :to="`/partner?topic=&kind=${w.kind}`">{{ t('Request a training', 'Omba mafunzo') }}</RouterLink></div></article></div>
 
         <ol class="steps" :aria-label="t('How it begins', 'Inaanzaje')"><li v-for="s in STEPS" :key="s[0]"><b>{{ s[0] }}</b><span>{{ s[1] }}</span></li></ol>
-        <HelpLine topic="partners" :label="t('Do you have a question first?', 'Una swali kwanza?')" :words="t('Shalom, I have a question about working with KDTC as a church or organisation.', 'Shalom, nina swali kuhusu kanisa au taasisi yetu kushirikiana na KDTC.')" />
     </div></section>
 </template>
 
@@ -43,6 +41,6 @@ dl { display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; margin: 0; padding: .8re
 .ways { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); } .ways article { display: flex; flex-direction: column; border-radius: 1rem; padding: clamp(1.4rem, 3vw, 2.2rem); color: var(--k-cream); background: var(--k-teal); } .ways .organisation { background: var(--k-act); } .mark { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--k-gold); color: var(--k-ink); margin-bottom: 1rem; } .ways h3 { font-size: clamp(1.7rem, 3vw, 2.1rem); }
 .ways ul { display: grid; gap: .65rem; margin: .2rem 0 1.6rem; } .ways li { display: flex; gap: .7rem; font-size: 1.08rem; line-height: 1.4; } .ways li .icon { color: var(--k-gold); margin-top: .1rem; } .acts { margin-top: auto; display: flex; flex-wrap: wrap; gap: .6rem; } .acts .btn { flex: 1 1 190px; }
 .steps { counter-reset: s; display: grid; gap: 1.2rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 1.8rem 0; } .steps li { counter-increment: s; position: relative; padding-left: 3.4rem; } .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; border: 3px solid var(--t-act); font-weight: 900; font-size: 1.2rem; } .steps b { display: block; font-size: 1.25rem; line-height: 1.2; }
-@media (min-width: 992px) { .who.few { grid-template-columns: 1fr 1fr; } .who.few > li:only-child { grid-column: 1 / -1; } .ways article { padding: 1.7rem 1.9rem; } .steps { margin: 1.5rem 0 1.2rem; } }
+@media (min-width: 992px) { .who.few { grid-template-columns: 1fr 1fr; } .who.few > li:only-child { grid-column: 1 / -1; } .ways article { padding: 1.7rem 1.9rem; } .steps { margin: 1.5rem 0 0; } }
 @media (max-width: 575px) { .acts .btn { flex: 1 1 0; padding-inline: .4rem; font-size: 1.05rem; min-width: 0; } .ways article { padding: 1.3rem 1.2rem; } }
 </style>
