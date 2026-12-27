@@ -13,13 +13,13 @@ const route = useRoute(); const router = useRouter();
 const { groups, pages } = useMenu();
 const leads = computed(() => groups.value.some((g) => g.lead));
 const zone = ref('mine'); const part = computed(() => groups.value.filter((g) => !!g.lead === (zone.value === 'lead')));
-const waiting = (lead) => groups.value.filter((g) => !!g.lead === lead).reduce((sum, g) => sum + g.items.reduce((n, i) => n + (i.to === 'notices' ? 0 : i.n), 0), 0);   // the bell already counts the notices
+const waiting = (lead) => groups.value.filter((g) => !!g.lead === lead).reduce((sum, g) => sum + g.items.reduce((n, i) => n + i.n, 0), 0);
 const ZONES = computed(() => [['mine', t('Mine', 'Yangu'), waiting(false)], ['lead', t('Leadership', 'Uongozi'), waiting(true)]]);
 // One's own pages are few, so their groups start open; leadership shows the group in use.
 const open = ref({ start: true, faith: true, family: true }); const flip = (k) => { open.value = { ...open.value, [k]: !open.value[k] }; };
 const list = ref(null);
 watch(() => route.name, (name) => {
-    const g = groups.value.find((x) => x.items.some((i) => i.to === name)); if (!g || (name === 'notices' && leads.value)) return;
+    const g = groups.value.find((x) => x.items.some((i) => i.to === name)); if (!g) return;
     zone.value = g.lead ? 'lead' : 'mine';
     open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['start', 'faith', 'family'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
     nextTick(() => list.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }));
