@@ -54,13 +54,17 @@ class Growth
         $latest = $checks->map->last()->filter(fn ($c) => $c->taken_on >= $on->copy()->subDays(180)->toDateString());
         $twice = $checks->filter(fn ($g) => $g->count() > 1);
         $least = config('growth.smallest_group');
+        // One to four private checks could be worked out from the average once the others are known, so they are left out.
+        $safe = fn (Collection $people, $open) => ($hidden = $people->reject($open)->count()) && $hidden < $least ? $people->filter($open) : $people;
+        $now = $safe($latest, fn ($c) => $c->for_leaders);
+        $twice = $safe($twice, fn ($g) => $g->first()->for_leaders && $g->last()->for_leaders);
         $average = fn (Collection $list) => $list->count() < $least ? null : collect(array_keys(config('growth.areas')))
             ->mapWithKeys(fn ($a) => [$a => round($list->map(fn ($c) => $c->areas()[$a])->filter()->avg() ?? 0, 1)]);
 
         return [
             'members' => $users->count(), 'took_part' => $latest->count(), 'least' => $least,
             'steps' => collect(self::STEPS)->mapWithKeys(fn ($s) => [$s => $steps->where($s, true)->count()]),
-            'now' => $average($latest->values()),
+            'now' => $average($now->values()),
             // The same people at their first and latest check, so the change is real and not a change of people.
             'compared' => $twice->count(), 'first' => $average($twice->map->first()->values()), 'last' => $average($twice->map->last()->values()),
         ];

@@ -19,6 +19,7 @@ const mine = computed(() => [
 const lead = computed(() => [
     can.value.admin && { to: 'overview', label: t('Overview', 'Muhtasari') },
     can.value.admin && { to: 'members', label: t('Members', 'Wanachama'), n: count(store.state.members, (u) => u.status === 'pending') },
+    can.value.admin && { to: 'growth-analysis', label: t('Growth analysis', 'Uchambuzi wa ukuaji') },
     can.value.staff && { to: 'departments', label: can.value.admin ? t('Departments', 'Idara') : t('My department', 'Idara yangu'), short: t('Department', 'Idara') },
     can.value.seeFinance && { to: 'finance', label: t('All contributions', 'Michango yote'), short: t('Finance', 'Fedha'), n: store.state.pending_contributions?.length },
     can.value.staff && { to: 'expenses', label: t('Expenses', 'Matumizi'), n: count(store.state.expenses, (e) => e.can_approve || e.can_pay) },

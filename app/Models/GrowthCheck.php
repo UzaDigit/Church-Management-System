@@ -12,7 +12,7 @@ class GrowthCheck extends Model
 
     protected function casts(): array
     {
-        return ['answers' => 'array', 'shared' => 'boolean'];
+        return ['answers' => 'array', 'shared' => 'boolean', 'for_leaders' => 'boolean'];
     }
 
     public function user() { return $this->belongsTo(User::class); }

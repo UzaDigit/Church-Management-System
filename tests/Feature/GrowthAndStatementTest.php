@@ -68,9 +68,9 @@ class GrowthAndStatementTest extends TestCase
         $student = $this->person('member', ['name' => 'Asha']);
         StudyClass::create(['name' => 'D1', 'teacher_id' => $teacher->id, 'starts_on' => '2026-06-01'])->students()->attach($student->id);
 
-        $this->actingAs($student)->postJson('/api/growth', ['answers' => ['word_1' => 3], 'shared' => false])->assertStatus(422);
+        $this->actingAs($student)->postJson('/api/growth', ['answers' => ['word_1' => 3], 'shared' => false, 'for_leaders' => false])->assertStatus(422);
         $this->assertSame(1, $this->getJson('/api/state')->json('state.counts.growth'));
-        $this->postJson('/api/growth', ['answers' => $this->answers(3) + ['evil' => 5], 'next_step' => 'my secret step', 'shared' => false])->assertOk()->assertJsonPath('state.counts.growth', 0);
+        $this->postJson('/api/growth', ['answers' => $this->answers(3) + ['evil' => 5], 'next_step' => 'my secret step', 'shared' => false, 'for_leaders' => false])->assertOk()->assertJsonPath('state.counts.growth', 0);
         $this->assertArrayNotHasKey('evil', GrowthCheck::first()->answers);
         $this->assertStringNotContainsString('my secret step', $this->actingAs($teacher)->getJson('/api/growth')->getContent());
         $view = $this->actingAs($admin)->getJson('/api/growth');
@@ -79,7 +79,7 @@ class GrowthAndStatementTest extends TestCase
         $this->assertNull($this->actingAs($student)->getJson('/api/growth')->json('overview'));
 
         // the second one in the same month replaces the first, and now it is shared with the teacher only
-        $this->postJson('/api/growth', ['answers' => $this->answers(4), 'next_step' => 'my secret step', 'shared' => true])->assertOk();
+        $this->postJson('/api/growth', ['answers' => $this->answers(4), 'next_step' => 'my secret step', 'shared' => true, 'for_leaders' => false])->assertOk();
         $this->assertSame(1, GrowthCheck::count());
         $this->actingAs($teacher)->getJson('/api/growth')->assertJsonPath('shared.0.name', 'Asha')->assertJsonPath('shared.0.areas.word', 4);
         $this->assertStringNotContainsString('my secret step', $this->actingAs($admin)->getJson('/api/growth')->getContent());
@@ -97,5 +97,42 @@ class GrowthAndStatementTest extends TestCase
         $o = $this->actingAs($admin)->getJson('/api/growth')->json('overview');
         $this->assertEquals([5, 2, 4, 4], [$o['compared'], $o['first']['word'], $o['last']['word'], $o['now']['prayer']]);
         $this->assertSame(6, $o['steps']['joined']);
+    }
+
+    public function test_administrator_analyses_only_those_who_agreed(): void
+    {
+        [$admin, $leader] = [$this->person('admin'), $this->person('leader')];
+        [$asha, $juma, $neema] = [$this->person('member', ['name' => 'Asha', 'department_id' => 1]), $this->person('member', ['name' => 'Juma', 'department_id' => 1]), $this->person('member', ['name' => 'Neema'])];
+        GrowthCheck::create(['user_id' => $asha->id, 'taken_on' => now()->subDays(100)->toDateString(), 'answers' => $this->answers(5)]);
+        $this->actingAs($asha)->postJson('/api/growth', ['answers' => $this->answers(3), 'shared' => false])->assertJsonValidationErrors('for_leaders');
+        $this->postJson('/api/growth', ['answers' => ['prayer_1' => 1, 'prayer_2' => 2] + $this->answers(3), 'next_step' => 'Kuomba', 'shared' => false, 'for_leaders' => true])->assertOk();
+        $this->getJson('/api/growth')->assertJsonPath('advice.prayer.verse.en', '1 Thessalonians 5:17')->assertJsonMissingPath('advice.prayer.leader');
+        $this->actingAs($juma)->postJson('/api/growth', ['answers' => $this->answers(1), 'next_step' => 'Siri', 'shared' => false, 'for_leaders' => false])->assertOk();
+
+        $this->getJson('/api/growth/analysis')->assertForbidden();
+        $this->actingAs($leader)->getJson('/api/growth/analysis')->assertForbidden();
+        $a = $this->actingAs($admin)->getJson('/api/growth/analysis')->assertOk();
+        $a->assertJsonCount(1, 'people')->assertJsonPath('people.0.name', 'Asha')->assertJsonPath('people.0.attention', true)->assertJsonPath('people.0.low_items', ['prayer_1', 'prayer_2'])
+            ->assertJsonPath('people.0.change', null)->assertJsonPath('area_results.0.key', 'prayer')->assertJsonPath('private', ['Juma'])->assertJsonPath('groups.0.answered', 1);
+        $this->assertStringNotContainsString('Siri', $a->getContent());
+        $this->assertContains('Neema', $a->json('missing'));
+
+        $this->postJson('/api/growth/remind')->assertOk();
+        $this->postJson('/api/growth/remind')->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $neema->id)->count());
+        $this->assertSame(0, \App\Models\Notice::where('user_id', $asha->id)->count());
+
+        $id = GrowthCheck::where('user_id', $asha->id)->latest('id')->value('id');
+        $this->putJson("/api/growth/$id", ['for_leaders' => true])->assertNotFound();
+        $this->actingAs($asha)->putJson("/api/growth/$id", ['for_leaders' => false])->assertOk();
+        $this->actingAs($admin)->getJson('/api/growth/analysis')->assertJsonCount(0, 'people');
+    }
+
+    public function test_an_average_never_reveals_one_private_person(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            GrowthCheck::create(['user_id' => $this->person()->id, 'taken_on' => now()->toDateString(), 'answers' => $this->answers($i ? 4 : 1), 'for_leaders' => $i > 0]);
+        }
+        $this->assertEquals(4, $this->actingAs($this->person('admin'))->getJson('/api/growth')->json('overview.now.word'));
     }
 }

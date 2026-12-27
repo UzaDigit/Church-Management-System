@@ -1,33 +1,40 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { act, ask, useForm, usePage } from '../store';
+import { act, ask, can, useForm, usePage } from '../store';
 import { date, t, tr } from '../i18n';
 import { IN } from '../charts';
 import { STEPS } from '../labels';
-const page = usePage('growth', { areas: [], mine: [], shared: [], steps: {}, overview: null });
+import GrowthSummary from '../components/GrowthSummary.vue';
+const page = usePage('growth', { areas: [], advice: {}, mine: [], shared: [], steps: {}, overview: null });
 const open = ref(false);
-const form = useForm({ answers: {}, next_step: '', shared: false });
+const blank = () => ({ answers: {}, next_step: '', shared: false, for_leaders: null });
+const form = useForm(blank()); const finished = ref(false);
 const scale = computed(() => [t('Never', 'Kamwe'), t('Rarely', 'Mara chache'), t('Sometimes', 'Wakati mwingine'), t('Often', 'Mara nyingi'), t('Always', 'Daima')]);
 const total = computed(() => page.data.areas.reduce((s, a) => s + a.items.length, 0));
-const send = async () => { if (Object.keys(form.data.answers).length < total.value) { form.problem = t('Please answer every statement.', 'Tafadhali jibu kila sentensi.'); return; } if (await form.send('POST', 'growth')) { open.value = false; page.reload(); } };
+const send = async () => { if (Object.keys(form.data.answers).length < total.value) { form.problem = t('Please answer every statement.', 'Tafadhali jibu kila sentensi.'); return; } if (form.data.for_leaders === null) { form.problem = t('Choose who may see your results.', 'Chagua nani aone matokeo yako.'); return; } if (await form.send('POST', 'growth')) { open.value = false; await page.reload(); finished.value = true; } };
 const mine = computed(() => page.data.mine); const last = computed(() => mine.value.at(-1)); const first = computed(() => mine.value[0]);
 const rows = (now, then) => page.data.areas.map((a) => ({ key: a.key, name: tr(a), now: now?.[a.key], then: then?.[a.key] }));
 const o = computed(() => page.data.overview);
+const before = computed(() => mine.value.at(-2));
+const show = async (yes) => { if (await act('PUT', `growth/${last.value.id}`, { for_leaders: yes })) page.reload(); };
 const remove = async () => { if (await ask(t('Delete your latest self-check?', 'Ufute tathmini yako ya mwisho?'))) { await act('DELETE', `growth/${last.value.id}`); page.reload(); } };
 const diff = (r) => { const d = Math.round((r.now - r.then) * 10) / 10; return d > 0 ? `+${d}` : String(d); };
 </script>
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Spiritual growth', 'Ukuaji wa kiroho') }}</h1><button class="btn btn-primary" @click="form.reset({ answers: {}, next_step: '', shared: false }); open = true">{{ t('Take the self-check', 'Jitathmini') }}</button></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Spiritual growth', 'Ukuaji wa kiroho') }}</h1><button class="btn btn-primary" @click="form.reset(blank()); open = true">{{ t('Take the self-check', 'Jitathmini') }}</button></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
-        <p class="mb-0">{{ t('This is a mirror for you, not an exam. Compare yourself with where you were, never with someone else. Leaders do not see your answers.', 'Hiki ni kioo chako, si mtihani. Jilinganishe na ulipokuwa, si na mtu mwingine. Viongozi hawaoni majibu yako.') }}</p>
+        <p class="mb-0">{{ t('This is a mirror for you, not an exam. Compare yourself with where you were, never with someone else. You choose whether the KDTC administrator sees your results.', 'Hiki ni kioo chako, si mtihani. Jilinganishe na ulipokuwa, si na mtu mwingine. Wewe unachagua kama msimamizi mkuu wa KDTC aone matokeo yako.') }}</p>
+
+        <RouterLink v-if="can.admin" class="btn btn-outline-primary justify-self-start" :to="{ name: 'growth-analysis' }">{{ t('Open the analysis of members', 'Fungua uchambuzi wa wanachama') }}</RouterLink>
+        <div v-if="last" class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('My summary and what to do', 'Muhtasari wangu na la kufanya') }}</h2><GrowthSummary :check="last" :before="before" :areas="page.data.areas" :advice="page.data.advice" /></div></div>
 
         <div class="row g-4">
             <div class="col-xl-6"><div class="card h-100"><div class="card-body"><h2 class="card-title mb-1">{{ t('My self-check', 'Tathmini yangu') }}</h2>
                 <template v-if="last"><p class="small text-secondary">{{ date(last.taken_on) }}<template v-if="mine.length > 1"> · {{ t('mark shows your first, ', 'alama inaonyesha ya kwanza, ') }}{{ date(first.taken_on) }}</template> · {{ t('out of 5', 'kati ya 5') }}</p>
                     <div v-for="r in rows(last.areas, mine.length > 1 ? first.areas : null)" :key="r.key" class="mb-3"><div class="d-flex justify-content-between"><span>{{ r.name }}</span><span><b class="num">{{ r.now }}</b><span v-if="r.then" class="small text-secondary"> ({{ diff(r) }})</span></span></div><div class="track"><i :style="{ width: (r.now / 5) * 100 + '%', background: IN }"></i><u v-if="r.then" :style="{ left: (r.then / 5) * 100 + '%' }"></u></div></div>
-                    <p v-if="last.next_step" class="words"><b>{{ t('My next step:', 'Hatua yangu inayofuata:') }}</b> {{ last.next_step }}</p>
+                    <p class="small mb-2">{{ last.for_leaders ? t('The KDTC administrator can see these results.', 'Msimamizi mkuu wa KDTC anaweza kuona matokeo haya.') : t('Only you see these results, unless you shared them with your class teacher.', 'Ni wewe tu unayeona matokeo haya, isipokuwa kama umemshirikisha mwalimu wa darasa lako.') }} <button class="btn btn-link p-0 align-baseline" @click="show(!last.for_leaders)">{{ last.for_leaders ? t('Make private', 'Weka faragha') : t('Let the administrator see and help me', 'Mruhusu msimamizi aone na kunisaidia') }}</button></p>
                     <p v-if="page.data.due" class="fw-bold mb-2">{{ t('Three months have passed. Take it again to see your growth.', 'Miezi mitatu imepita. Jitathmini tena uone ulivyokua.') }}</p><button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Delete this one', 'Futa hii') }}</button></template>
                 <p v-else-if="page.ready" class="text-secondary mb-0">{{ t('It takes about three minutes. Repeat it every three months to see how you are growing.', 'Inachukua kama dakika tatu. Rudia kila miezi mitatu uone unavyokua.') }}</p></div></div></div>
             <div class="col-xl-6"><div class="card h-100"><div class="card-body"><h2 class="card-title mb-3">{{ t('Steps on my journey', 'Hatua za safari yangu') }}</h2><div v-for="(label, k) in STEPS" :key="k" class="list-row"><span>{{ label() }}</span><span class="badge" :class="page.data.steps[k] ? 'b-ok' : 'b-plain'">{{ page.data.steps[k] ? t('Yes', 'Ndiyo') : t('Not yet', 'Bado') }}</span></div></div></div></div>
@@ -48,8 +55,11 @@ const diff = (r) => { const d = Math.round((r.now - r.then) * 10) / 10; return d
             <fieldset v-for="a in page.data.areas" :key="a.key"><legend class="h5">{{ tr(a) }}</legend><div v-for="i in a.items" :key="i.key" class="mb-3"><div :id="'q' + i.key" class="mb-2">{{ tr(i, 'text') }}</div><div class="scale" role="radiogroup" :aria-labelledby="'q' + i.key"><template v-for="(word, n) in scale" :key="n"><input :id="i.key + n" v-model="form.data.answers[i.key]" type="radio" class="btn-check" :name="i.key" :value="n + 1"><label :for="i.key + n" class="btn btn-outline-primary">{{ word }}</label></template></div></div></fieldset>
             <FormField name="next_step" type="textarea" :form="form" :label="t('One step I will take in the next three months (optional)', 'Hatua moja nitakayochukua miezi mitatu ijayo (si lazima)')" maxlength="500" />
             <FormField v-if="page.data.has_teacher" name="shared" type="checkbox" :form="form" :label="t('Let my class teacher see this, so they can encourage and pray with me', 'Mruhusu mwalimu wa darasa langu aone hii, ili anitie moyo na kuomba nami')" />
-            <p class="small text-secondary mb-0">{{ t('Answer honestly. KDTC leaders see only the average of the group.', 'Jibu kwa ukweli. Viongozi wa KDTC wanaona wastani wa kundi tu.') }}</p><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button>
+            <fieldset><legend class="h5">{{ t('Who may see your results?', 'Nani aone matokeo yako?') }}</legend><p class="small mb-2">{{ t('If you agree, the KDTC administrator sees your name, your answers and your next step, so they can advise and pray with you. You can change this at any time.', 'Ukikubali, msimamizi mkuu wa KDTC ataona jina lako, majibu yako na hatua yako inayofuata, ili akushauri na kuomba nawe. Unaweza kubadilisha wakati wowote.') }}</p>
+                <div v-for="[v, l] in [[true, t('Yes, the administrator may see them and help me', 'Ndiyo, msimamizi aone na kunisaidia')], [false, t('No, keep them private', 'Hapana, yabaki faragha')]]" :key="String(v)" class="form-check py-1"><input :id="'see' + v" v-model="form.data.for_leaders" type="radio" name="see" class="form-check-input" :value="v"><label :for="'see' + v" class="form-check-label">{{ l }}</label></div></fieldset>
+            <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button>
         </form></AppModal>
+        <AppModal v-if="finished && last" :title="t('Your summary', 'Muhtasari wako')" @close="finished = false"><GrowthSummary :check="last" :before="before" :areas="page.data.areas" :advice="page.data.advice" @click="$event.target.closest('a') && (finished = false)" /></AppModal>
     </div>
 </template>
 

@@ -72,6 +72,9 @@ Route::prefix('api')->group(function () {
         Route::delete('pledges/{pledge}', [PledgeController::class, 'destroy']);
 
         Route::get('growth', [GrowthController::class, 'index']);
+        Route::get('growth/analysis', [GrowthController::class, 'analysis']);
+        Route::post('growth/remind', [GrowthController::class, 'remind']);
+        Route::put('growth/{check}', [GrowthController::class, 'share']);
         Route::post('growth', [GrowthController::class, 'store']);
         Route::delete('growth/{check}', [GrowthController::class, 'destroy']);
 
