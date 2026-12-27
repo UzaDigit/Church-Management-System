@@ -14,6 +14,7 @@ use App\Http\Controllers\BibleController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\ChoiceController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\DepartmentReportController;
@@ -271,6 +272,8 @@ Route::prefix('api')->group(function () {
             Route::put('leadership/{leadership}', [LeadershipController::class, 'save']);
             Route::delete('leadership/{leadership}', [LeadershipController::class, 'destroy']);
             Route::put('members/{member}/leadership', [LeadershipController::class, 'appoint']);
+            Route::post('setup/{kind}/{id}/switch', [SetupController::class, 'switch'])->whereIn('kind', ['funds', 'projects', 'centres'])->whereNumber('id');
+            Route::delete('setup/{kind}/{id}', [SetupController::class, 'remove'])->whereIn('kind', ['funds', 'projects', 'centres', 'departments'])->whereNumber('id');
             Route::post('departments', [SetupController::class, 'saveDepartment']);
             Route::put('departments/{department}', [SetupController::class, 'saveDepartment']);
             Route::post('accounts', [AccountController::class, 'save']);
@@ -287,6 +290,10 @@ Route::prefix('api')->group(function () {
             Route::delete('kdtc-report/shares/{share}', [ReportShareController::class, 'destroy']);
             Route::post('kdtc-report/complete', [OrganisationReportController::class, 'complete']);
             Route::post('kdtc-report/reopen', [OrganisationReportController::class, 'reopen']);
+            Route::get('settings/choices', [ChoiceController::class, 'index']);
+            Route::put('settings/choices/{list}', [ChoiceController::class, 'save'])->whereAlpha('list');
+            Route::put('settings/rules', [ChoiceController::class, 'rules']);
+            Route::put('settings/lessons', [ChoiceController::class, 'lessons']);
             Route::get('settings/site', [SiteController::class, 'show']);
             Route::get('settings/leaders', [LeaderController::class, 'all']);
             Route::post('settings/leaders', [LeaderController::class, 'store']);

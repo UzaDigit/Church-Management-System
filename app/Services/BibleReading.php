@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
 use App\Models\BiblePlan;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -14,10 +15,6 @@ use Illuminate\Support\Facades\DB;
  */
 class BibleReading
 {
-    private const RESTING = 14;   // days without reading before someone counts as stopped
-
-    private const LATE = 3;       // days behind the calendar before someone counts as behind
-
     /** @return array<int, array<int, int>> the chapters of each day, from the day the calendar began */
     public function calendar(BiblePlan $plan, Collection $reads): array
     {
@@ -70,13 +67,13 @@ class BibleReading
             // The pace of the last four weeks, or since the beginning when that is shorter.
             $span = min(28, max(1, (int) Carbon::parse($p->first_on)->diffInDays($today) + 1));
             $pace = (int) ($r->lately ?? 0) / $span;
-            $resting = (int) Carbon::parse($last ?? $p->started_on)->diffInDays($today) >= self::RESTING;
+            $resting = (int) Carbon::parse($last ?? $p->started_on)->diffInDays($today) >= Operating::get('bible_stopped');
 
             return [
                 'since' => $p->first_on, 'started_on' => $p->started_on, 'days' => $p->days, 'ends_on' => Carbon::parse($p->started_on)->addDays($p->days - 1)->toDateString(), 'times' => $p->times, 'finished_on' => $p->finished_on,
                 'read' => $read, 'old' => $readOld, 'new' => $read - $readOld, 'left' => $all - $read, 'percent' => floor($read / $all * 1000) / 10,
                 'late' => $late, 'last_on' => $last, 'pace' => round($pace, 1), 'expected_on' => $read < $all && $pace > 0 ? now()->addDays(min(36500, (int) ceil(($all - $read) / $pace)))->toDateString() : null,
-                'status' => $read >= $all ? 'finished' : ($resting ? 'stopped' : ($late >= self::LATE ? 'behind' : 'on_time')),
+                'status' => $read >= $all ? 'finished' : ($resting ? 'stopped' : ($late >= Operating::get('bible_late') ? 'behind' : 'on_time')),
             ];
         });
     }

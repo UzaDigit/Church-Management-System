@@ -1,0 +1,31 @@
+<?php
+
+/**
+ * The lists people choose from, which an administrator may change in System setup (App\Support\Choices). These are the starting ones.
+ * in = where the setup page shows it; used = the columns that hold the key (json: a list of keys); fixed = the system itself uses it, so it can
+ * be renamed but not switched off. A key is stored in the records: never change one that is here.
+ */
+return [
+    'natures' => ['in' => 'money', 'sw' => 'Aina za miradi', 'en' => 'Kinds of projects', 'used' => ['projects.nature'], 'fixed' => ['other'], 'items' => [
+        'operations' => ['Uendeshaji', 'Operations'], 'building' => ['Ujenzi', 'Building'], 'event' => ['Tukio', 'Event'], 'training' => ['Mafunzo', 'Training'],
+        'outreach' => ['Huduma na vituo', 'Outreach'], 'welfare' => ['Ustawi', 'Welfare'], 'other' => ['Nyingine', 'Other']]],
+    // Here the key is also what is written on receipts and in the Excel files.
+    'methods' => ['in' => 'money', 'sw' => 'Njia za malipo', 'en' => 'Ways of paying', 'used' => ['contributions.method', 'accounts.method'], 'fixed' => ['Cash', 'Bank'], 'named' => true, 'items' => [
+        'M-Pesa' => ['M-Pesa', 'M-Pesa'], 'Airtel Money' => ['Airtel Money', 'Airtel Money'], 'Mixx by Yas' => ['Mixx by Yas', 'Mixx by Yas'], 'HaloPesa' => ['HaloPesa', 'HaloPesa'], 'Bank' => ['Benki', 'Bank'], 'Cash' => ['Taslimu', 'Cash']]],
+    'conditions' => ['in' => 'money', 'sw' => 'Hali za mali', 'en' => 'Conditions of property', 'used' => ['assets.condition'], 'fixed' => ['good', 'repair', 'broken'], 'items' => [
+        'good' => ['Nzuri', 'Good'], 'repair' => ['Inahitaji matengenezo', 'Needs repair'], 'broken' => ['Imeharibika', 'Broken']]],
+    'care' => ['in' => 'people', 'sw' => 'Sababu za ufuatiliaji', 'en' => 'Reasons for follow-up', 'used' => ['follow_ups.reason'], 'fixed' => ['absent', 'salvation', 'encourage'], 'items' => [
+        'absent' => ['Hajahudhuria', 'Has been absent'], 'new' => ['Mwanachama mpya', 'New member'], 'salvation' => ['Wokovu', 'Salvation'], 'visit' => ['Kutembelewa', 'Visit'], 'encourage' => ['Kutiwa moyo', 'Encouragement'], 'other' => ['Nyingine', 'Other']]],
+    'testimonies' => ['in' => 'people', 'sw' => 'Mada za shuhuda', 'en' => 'Subjects of testimonies', 'used' => ['testimonies.category'], 'fixed' => [], 'items' => [
+        'purpose' => ['Kusudi', 'Purpose'], 'growth' => ['Ukuaji wa kiroho', 'Spiritual growth'], 'family' => ['Familia', 'Family'], 'healing' => ['Uponyaji', 'Healing'], 'provision' => ['Riziki', 'Provision'], 'salvation' => ['Wokovu', 'Salvation']]],
+    'umbrellas' => ['in' => 'partners', 'sw' => 'Jumuiya za makanisa na taasisi', 'en' => 'Bodies churches and organisations are under', 'used' => ['partner_applications.umbrella', 'centres.umbrella'], 'fixed' => ['other', 'none'], 'items' => [
+        'cct' => ['CCT: Jumuiya ya Kikristo Tanzania', 'CCT: Christian Council of Tanzania'], 'cpct' => ['CPCT: Baraza la Makanisa ya Kipentekoste Tanzania', 'CPCT: Council of Pentecostal Churches of Tanzania'],
+        'tec' => ['TEC: Baraza la Maaskofu Katoliki Tanzania', 'TEC: Tanzania Episcopal Conference (Catholic)'], 'sda' => ['Kanisa la Waadventista Wasabato', 'Seventh-day Adventist Church'],
+        'bakwata' => ['BAKWATA: Baraza Kuu la Waislamu Tanzania', 'BAKWATA: National Muslim Council of Tanzania'], 'other' => ['Umoja mwingine', 'Another body'], 'none' => ['Hatuko chini ya umoja wowote', 'Not under any body']]],
+    'equipment' => ['in' => 'partners', 'sw' => 'Vifaa vya mahali pa mafunzo', 'en' => 'Equipment at a place of training', 'used' => ['partner_applications.equipment'], 'json' => true, 'fixed' => [], 'items' => [
+        'projector' => ['Projekta au skrini', 'Projector or screen'], 'sound' => ['Vyombo vya sauti', 'Sound system'], 'internet' => ['Intaneti', 'Internet'], 'power' => ['Umeme', 'Electricity'], 'chairs' => ['Viti vya kutosha', 'Enough chairs']]],
+    // The items of these three are in config/calling.php.
+    'heart' => ['in' => 'teaching', 'sw' => 'Wito: moyo na mzigo', 'en' => 'Calling: heart', 'used' => ['calling_assessments.heart_tags'], 'json' => true, 'fixed' => []],
+    'abilities' => ['in' => 'teaching', 'sw' => 'Wito: ujuzi', 'en' => 'Calling: abilities', 'used' => ['calling_assessments.ability_tags'], 'json' => true, 'fixed' => []],
+    'experiences' => ['in' => 'teaching', 'sw' => 'Wito: uliyopitia', 'en' => 'Calling: experiences', 'used' => ['calling_assessments.experience_tags'], 'json' => true, 'fixed' => []],
+];

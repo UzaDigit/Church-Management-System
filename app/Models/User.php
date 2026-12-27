@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Operating;
 use App\Services\Certificates;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -128,13 +129,14 @@ class User extends Authenticatable
     public function seesGiftings(): bool { return $this->may('giftings_all') || ($this->may('giftings') && $this->department_id !== null); }
 
     /**
-     * Sets how many of the ten classes were taken, and remembers the day of graduation. Seven are enough (config kdtc.graduate_weeks),
+     * Sets how many of the ten classes were taken, and remembers the day of graduation. Seven are enough (config/operating.php),
      * but someone in a class still under way graduates when its last week opens, unless all ten are done before.
      */
     public function setWeeks(int $weeks): void
     {
         $this->weeks_completed = $weeks;
-        $enough = $weeks >= config('kdtc.graduate_weeks');
+        // A graduate stays one, also when more weeks are needed later; only a correction to fewer weeks takes it away.
+        $enough = $weeks >= Operating::get('graduate_weeks') || ($this->completed_on !== null && $weeks >= (int) $this->getOriginal('weeks_completed'));
         $ready = $weeks >= StudyClass::WEEKS || ($enough && ! StudyClass::underWay()->whereHas('students', fn ($q) => $q->whereKey($this->id))->exists());
         $this->completed_on = $enough ? ($this->completed_on ?? ($ready ? now()->toDateString() : null)) : null;
         $this->save();

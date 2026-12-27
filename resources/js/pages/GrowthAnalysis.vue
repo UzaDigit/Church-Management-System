@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { act, department, store, useForm, usePage } from '../store';
 import HowScored from '../components/HowScored.vue';
-import { STEPS } from '../labels';
+import { STEPS, rule } from '../labels';
 import { date, t, tr } from '../i18n';
 import { lang, LEVEL_COLORS, LEVELS, level, ranked } from '../growth';
 const page = usePage('growth/analysis', { areas: [], advice: {}, people: [], groups: [], area_results: [], private: [], missing: [], overall: null, due: 0, members: 0 });
@@ -11,11 +11,11 @@ const form = useForm({ user_id: null, reason: 'encourage', note: '', assigned_to
 const d = computed(() => page.data); const area = (k) => tr(d.value.areas.find((a) => a.key === k));
 const tabs = computed(() => [['group', t('Whole group', 'Kundi zima')], ['people', t('Person by person', 'Mtu mmoja mmoja')], ['parts', t('Departments and classes', 'Idara na madarasa')]]);
 const waiting = computed(() => d.value.people.filter((p) => p.attention));
-const weakest = computed(() => d.value.area_results.filter((a) => a.average < 4).slice(0, 3));
+const weakest = computed(() => d.value.area_results.filter((a) => level(a.average) !== 'strong').slice(0, 3));
 const people = computed(() => d.value.people.filter((p) => (!only.value || p.attention) && p.name.toLowerCase().includes(q.value.toLowerCase())));
-const help = (p) => ranked(p.areas, d.value.areas).filter((r) => r.value < 4).slice(0, 3);
+const help = (p) => ranked(p.areas, d.value.areas).filter((r) => level(r.value) !== 'strong').slice(0, 3);
 const statements = (p) => d.value.areas.flatMap((a) => a.items).filter((i) => p.low_items.includes(i.key));
-const why = (p) => [p.overall < 3 && t('low overall', 'iko chini kwa ujumla'), Math.min(...Object.values(p.areas)) <= 2 && t('very low in one area', 'chini sana kwenye eneo moja'), p.change !== null && p.change <= -0.5 && t('dropped since last time', 'imeshuka tangu mara iliyopita')].filter(Boolean).join(', ');
+const why = (p) => [p.overall < rule('growth_low') && t('low overall', 'iko chini kwa ujumla'), Math.min(...Object.values(p.areas).filter(Boolean)) <= rule('growth_area') && t('very low in one area', 'chini sana kwenye eneo moja'), p.change !== null && p.change <= -rule('growth_drop') && t('dropped since last time', 'imeshuka tangu mara iliyopita')].filter(Boolean).join(', ');
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const follow = (p) => { form.reset({ user_id: p.id, reason: 'encourage', note: t('Please call or visit to encourage and pray with them.', 'Tafadhali mpigie simu au mtembelee, umtie moyo na kuomba naye.'), assigned_to: null }); asking.value = true; };
 const send = async () => { if (await form.send('POST', 'care')) { asking.value = false; who.value = null; page.reload(); } };

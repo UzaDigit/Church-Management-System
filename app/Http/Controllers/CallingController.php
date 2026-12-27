@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Documents\CallingDocument;
 use App\Models\AuditEntry;
 use App\Models\CallingAssessment;
@@ -31,7 +32,7 @@ class CallingController extends Controller
         // Until the gift is given only the name of the first area goes out; the rest stays on the server.
         $full = $opened || $mine->contains('is_open', true) ? array_keys(config('calling.categories')) : [$sample['result']['primary'], $sample['result']['secondary']];
 
-        return ['categories' => collect(config('calling.categories'))->map(fn ($c, $k) => in_array($k, $full, true) ? $c : collect($c)->only(['title', 'verse', 'instinct'])), 'tags' => config('calling.tags')] + [
+        return ['categories' => collect(config('calling.categories'))->map(fn ($c, $k) => in_array($k, $full, true) ? $c : collect($c)->only(['title', 'verse', 'instinct'])), 'tags' => Choices::tags()] + [
             'sample' => $sample,
             'gift' => ['open' => $opened, 'amount' => $this->gift->amount(), 'pending' => ! $opened && $this->gift->given($me, 'pending')] + collect($this->gift->setting())->only(['fund_id', 'how'])->all(),
             'questions' => collect(config('calling.questions'))->map(fn ($q, $id) => ['id' => $id, 'text' => collect($q)->only(['sw', 'en'])])->values(),
@@ -48,7 +49,7 @@ class CallingController extends Controller
         }
         foreach (config('calling.limits') as $group => $limit) {
             $rules[$group] = "present|array|max:$limit";
-            $rules["$group.*"] = ['string', 'distinct', Rule::in(array_keys(config("calling.tags.$group")))];
+            $rules["$group.*"] = ['string', 'distinct', Rule::in(Choices::open($group))];
         }
         $data = $request->validate($rules, ['answers.*.required' => __('Please answer every statement.')]);
         $answers = array_map('intval', array_intersect_key($data['answers'], config('calling.questions')));
@@ -153,6 +154,6 @@ class CallingController extends Controller
 
     private function words(): array
     {
-        return ['categories' => config('calling.categories'), 'tags' => config('calling.tags')];
+        return ['categories' => config('calling.categories'), 'tags' => Choices::tags()];
     }
 }

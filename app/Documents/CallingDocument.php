@@ -2,6 +2,8 @@
 
 namespace App\Documents;
 
+use App\Support\Choices;
+
 /** Word reports of the calling discovery: one person, and the overview for leaders. */
 class CallingDocument
 {
@@ -13,7 +15,7 @@ class CallingDocument
 
     private function word(string $path): string|array { return config("calling.$path.".(app()->isLocale('sw') ? 'sw' : 'en')); }
 
-    private function names(string $group, array $keys): string { return implode(', ', array_map(fn ($k) => $this->word("tags.$group.$k"), $keys)); }
+    private function names(string $group, array $keys): string { return implode(', ', array_map(fn ($k) => Choices::word($group, $k), $keys)); }
 
     private function open(string $title, string $line, bool $sample): DocxWriter
     {
@@ -65,7 +67,7 @@ class CallingDocument
             $hearts = array_count_values(array_merge(...array_map(fn ($m) => $m['result']['heart'], $rows)));
             arsort($hearts);
             if ($hearts) {
-                $d->heading($this->t('What members care about', 'Mizigo ya wanachama'))->bars(array_map(fn ($k) => [$this->word("tags.heart.$k"), (string) $hearts[$k], $hearts[$k] / max($hearts), DocxWriter::AMBER], array_keys($hearts)));
+                $d->heading($this->t('What members care about', 'Mizigo ya wanachama'))->bars(array_map(fn ($k) => [Choices::word('heart', $k), (string) $hearts[$k], $hearts[$k] / max($hearts), DocxWriter::AMBER], array_keys($hearts)));
             }
             $d->heading($this->t('Member by member', 'Mwanachama mmoja mmoja'))
                 ->table([$this->t('Name', 'Jina'), $this->t('Department', 'Idara'), $this->t('First gift', 'Kipawa cha kwanza'), $this->t('Second gift', 'Kipawa cha pili'), $this->t('Heart', 'Moyo na mzigo')],

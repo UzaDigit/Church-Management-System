@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
 use App\Models\FollowUp;
 use App\Models\GrowthCheck;
 use App\Models\StudyClass;
@@ -29,7 +30,7 @@ class Growth
 
         return $users->mapWithKeys(fn (User $u) => [$u->id => [
             'joined' => true,
-            'attending' => ($attended[$u->id] ?? 0) >= 4,
+            'attending' => ($attended[$u->id] ?? 0) >= Operating::get('steady_sessions'),
             'learning' => $u->weeks_completed >= 1,
             'completed' => $u->completed_on !== null,
             'serving' => $u->department_id !== null && (in_array($u->position, ['leader', 'assistant'], true) || isset($worked[$u->id])),
@@ -41,7 +42,7 @@ class Growth
     {
         $last = GrowthCheck::where('user_id', $user->id)->max('taken_on');
 
-        return ! $last || $last <= now()->subDays(config('growth.every_days'))->toDateString();
+        return ! $last || $last <= now()->subDays(Operating::get('growth_days'))->toDateString();
     }
 
     /** For leaders: counts and averages only, and no average from fewer than five people. */

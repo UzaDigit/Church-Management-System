@@ -162,3 +162,11 @@ Try a restore on a test database every three months.
 ## Leaders of centres, and the guide
 
 `centres.leader_id` is a member who sees `/app/my-centre` (`CentreController`): the people, classes and figures of that centre only; administrators see every centre. The user guide is `resources/js/guide.js`, in both languages; when a button's name changes, change it there too.
+
+## Lists and rules set by the administrator
+
+System setup (`Setup.vue`, five parts) changes three things, all in `settings`:
+
+- **Lists** people choose from: `config/choices.php` is the start, `App\Support\Choices` adds the administrator's changes. In forms use `Choices::open($list, $current)`; to show a key use `Choices::word()` (PHP) or `word()` / `choices()` (`labels.js`). Keys are stored in records, so what is in use, or came with the system, is switched off and never removed. A new list: one entry in the config, and those functions.
+- **Rules** (numbers): `config/operating.php`, read with `Operating::get()` (PHP) or `rule()` (`labels.js`). When the weeks needed to graduate go down, those who have enough graduate at once; when they go up, graduates stay graduates.
+- **The ten weeks**: the `lessons` table. A week whose topic was changed (`own_topic`) no longer shows the ready picture, which has the old topic on it.

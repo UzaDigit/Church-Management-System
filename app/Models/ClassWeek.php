@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Operating;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -9,9 +10,6 @@ use Illuminate\Support\Collection;
 /** One week or lesson of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
 class ClassWeek extends Model
 {
-    /** The scriptures of the journey as an English reader knows them. */
-    private const VERSES_EN = [1 => 'Genesis 1:27', 'Isaiah 53:6', 'Luke 19:10', 'John 19:30', 'Romans 6:4', 'Romans 8:14', 'Romans 14:17', 'Ephesians 2:10', 'Hebrews 12:1–2', 'Revelation 21:3'];
-
     protected $guarded = ['id'];
 
     protected $hidden = ['meeting_url'];
@@ -32,7 +30,7 @@ class ClassWeek extends Model
         $usual = $this->studyClass->isJourney() ? $lessons[$this->week] ?? null : null;
         [$en, $sw] = $this->studyClass->part($this->week);
 
-        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title_en ?? $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? self::VERSES_EN[$this->week] ?? null : null];
+        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title_en ?? $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? $usual->verse_en : null];
     }
 
     /** Address of the lesson's picture, open to everyone. */
@@ -44,7 +42,7 @@ class ClassWeek extends Model
      */
     public function pictures(): array
     {
-        $ready = ! $this->picture_version && $this->title === null && $this->title_en === null && $this->studyClass->isJourney();
+        $ready = ! $this->picture_version && ! in_array($this->week, Lesson::renamed(), true) && $this->title === null && $this->title_en === null && $this->studyClass->isJourney();
 
         return ['picture' => $ready ? "/weeks/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $ready ? "/weeks/en-{$this->week}.jpg" : null, 'own_picture' => (bool) $this->picture_version];
     }
@@ -52,7 +50,7 @@ class ClassWeek extends Model
     /** The moment the lesson begins. Without a time, the whole day counts. */
     public function startsAt(): Carbon { return Carbon::parse(trim($this->held_on.' '.($this->start_time ?? $this->studyClass->start_time))); }
 
-    public function endsAt(): Carbon { return $this->start_time ?? $this->studyClass->start_time ? $this->startsAt()->addHours(config('kdtc.meeting_hours')) : $this->startsAt()->endOfDay(); }
+    public function endsAt(): Carbon { return $this->start_time ?? $this->studyClass->start_time ? $this->startsAt()->addHours(Operating::get('meeting_hours')) : $this->startsAt()->endOfDay(); }
 
     /** By the date and time alone: soon, live or held. */
     public function phase(): string { return now()->lessThan($this->startsAt()) ? 'soon' : (now()->lessThan($this->endsAt()) ? 'live' : 'held'); }

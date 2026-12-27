@@ -2,13 +2,13 @@
 
 namespace App\Documents;
 
+use App\Support\Choices;
+
 /** The advanced analytics as a Word or an Excel file. The same figures as resources/js/components/AnalyticsSection.vue; $parts = [section => the answer of Analytics::build]. */
 class AnalyticsDocument
 {
     private const WORDS = [
         'steps' => ['joined' => ['Joined KDTC', 'Wamejiunga KDTC'], 'attending' => ['Attend regularly', 'Wanahudhuria mara kwa mara'], 'learning' => ['Began the ten weeks', 'Wameanza wiki kumi'], 'completed' => ['Graduated', 'Wamehitimu'], 'serving' => ['Serve in a department', 'Wanahudumu kwenye idara'], 'discipling' => ['Help others grow', 'Wanawasaidia wengine kukua']],
-        'categories' => ['purpose' => ['Purpose', 'Kusudi'], 'growth' => ['Spiritual growth', 'Ukuaji wa kiroho'], 'family' => ['Family', 'Familia'], 'healing' => ['Healing', 'Uponyaji'], 'provision' => ['Provision', 'Riziki'], 'salvation' => ['Salvation', 'Wokovu']],
-        'care' => ['absent' => ['Has been absent', 'Hajahudhuria'], 'new' => ['New member', 'Mwanachama mpya'], 'salvation' => ['Salvation', 'Wokovu'], 'visit' => ['Visit', 'Kutembelewa'], 'encourage' => ['Encouragement', 'Kutiwa moyo'], 'other' => ['Other', 'Nyingine']],
         'kinds' => ['video' => ['Video', 'Video'], 'audio' => ['Audio', 'Sauti'], 'document' => ['Document', 'Hati'], 'book' => ['Book', 'Kitabu'], 'link' => ['Link', 'Kiungo']],
         'positions' => ['member' => ['Member', 'Mwanachama'], 'assistant' => ['Assistant', 'Msaidizi'], 'leader' => ['Leader', 'Kiongozi']],
         'cards' => ['members' => ['Active members', 'Wanachama hai'], 'engaged' => ['Members taking part', 'Wanachama wanaoshiriki'], 'visits' => ['Attendances', 'Mahudhurio'], 'chapters' => ['Bible chapters read', 'Sura za Biblia zilizosomwa'], 'graduates' => ['Graduates', 'Waliohitimu'], 'testimonies' => ['Testimonies', 'Shuhuda'], 'income' => ['Income, TZS', 'Mapato, TZS'], 'spent' => ['Expenses, TZS', 'Matumizi, TZS']],
@@ -177,8 +177,8 @@ class AnalyticsDocument
         return [
             [$this->card('Testimonies', 'Shuhuda', $d['testimonies']), $this->card('Prayer requests', 'Maombi ya kuombewa', $d['prayers']), [$this->t('Prayers answered', 'Maombi yaliyojibiwa'), $d['answered'], null], $this->card('Follow-ups', 'Ufuatiliaji', $d['care'])],
             [$this->movement($this->t('Testimonies, prayer and care', 'Shuhuda, maombi na ufuatiliaji'), [$this->t('Testimonies', 'Shuhuda') => $d['testimonies']['now'], $this->t('Prayer requests', 'Maombi') => $d['prayers']['now'], $this->t('Follow-ups', 'Ufuatiliaji') => $d['care']['now']]),
-                $this->table($this->t('Testimonies by subject', 'Shuhuda kwa mada'), [$this->t('Subject', 'Mada'), $this->t('Number', 'Idadi')], collect($d['categories'])->map(fn ($c) => [$this->word('categories', $c['key']), $c['value']]), 1, true),
-                $this->table($this->t('Why members were followed up', 'Sababu za kufuatiliwa'), [$this->t('Reason', 'Sababu'), $this->t('Opened', 'Zilizofunguliwa'), $this->t('Finished', 'Zilizokamilika')], collect($d['reasons'])->map(fn ($r) => [$this->word('care', $r['key']), $r['opened'], $r['done']])),
+                $this->table($this->t('Testimonies by subject', 'Shuhuda kwa mada'), [$this->t('Subject', 'Mada'), $this->t('Number', 'Idadi')], collect($d['categories'])->map(fn ($c) => [Choices::word('testimonies', $c['key']), $c['value']]), 1, true),
+                $this->table($this->t('Why members were followed up', 'Sababu za kufuatiliwa'), [$this->t('Reason', 'Sababu'), $this->t('Opened', 'Zilizofunguliwa'), $this->t('Finished', 'Zilizokamilika')], collect($d['reasons'])->map(fn ($r) => [Choices::word('care', $r['key']), $r['opened'], $r['done']])),
                 $this->table($this->t('The library', 'Maktaba'), [$this->t('Kind', 'Aina'), $this->t('Number', 'Idadi')], collect($d['library'])->map(fn ($k) => [$this->word('kinds', $k['key']), $k['value']]))],
         ];
     }

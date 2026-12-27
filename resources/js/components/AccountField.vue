@@ -2,10 +2,11 @@
 import { computed, watch } from 'vue';
 import { store } from '../store';
 import { t } from '../i18n';
+import { word } from '../labels';
 import PayHere from './PayHere.vue';
 /** Which account the money went into. It decides the method. While KDTC has no accounts yet, only the method is asked. */
 const props = defineProps({ form: Object, giving: Boolean });
-const how = (m) => (m === 'Cash' ? t('Cash', 'Taslimu') : m === 'Bank' ? t('Bank', 'Benki') : m);
+const how = (m) => word('methods', m);
 const list = computed(() => (props.giving ? store.state.pay_to : (store.state.accounts ?? []).filter((a) => a.is_open)).filter((a) => a.method !== 'Cash'));
 const options = computed(() => [...list.value.map((a) => ({ value: a.id, label: a.name })), { value: 'cash', label: props.giving ? t('Cash, handed to the treasurer', 'Taslimu, kwa mhazini') : t('Cash', 'Taslimu') }]);
 const chosen = computed({ get: () => props.form.data.account_id ?? (props.form.data.method === 'Cash' ? 'cash' : null), set: (v) => { props.form.data.account_id = v === 'cash' ? null : v; props.form.data.method = v === 'cash' ? 'Cash' : list.value.find((a) => a.id === v)?.method ?? null; } });

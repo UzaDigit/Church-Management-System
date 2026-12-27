@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
 use App\Http\Controllers\PartnerPageController;
 use App\Models\Activity;
 use App\Models\Budget;
@@ -169,7 +170,7 @@ class Analytics
         return [
             'visits' => $count($visits) + ['usual' => $usual($visits)], 'chapters' => $count($reads) + ['usual' => $usual($reads)], 'gifts' => $this->spread($gifts->map(fn ($g) => [$g->paid_on, $g->amount])),
             'read_all' => ['read' => DB::table('bible_reads')->where('user_id', $me->id)->count(), 'of' => config('bible.all')],
-            'weeks' => ['done' => $me->weeks_completed, 'need' => config('kdtc.graduate_weeks'), 'of' => StudyClass::WEEKS, 'graduated' => $me->completed_on],
+            'weeks' => ['done' => $me->weeks_completed, 'need' => Operating::get('graduate_weeks'), 'of' => StudyClass::WEEKS, 'graduated' => $me->completed_on],
             'attended' => $visits->where('user_id', $me->id)->filter(fn ($r) => $this->inPeriod($r->day))->groupBy('title_sw')->map(fn ($g) => ['title_sw' => $g[0]->title_sw, 'title_en' => $g[0]->title_en, 'times' => $g->count(), 'last' => $g->max('day')])->sortByDesc('times')->values(),
             'funds' => $now->groupBy('fund_id')->map(fn ($g) => ['name_sw' => $g[0]->fund->name_sw, 'name_en' => $g[0]->fund->name_en, 'value' => (int) $g->sum('amount'), 'count' => $g->count()])->sortByDesc('value')->values(),
             'journey' => collect($this->growth->steps(User::whereKey($me->id)->get())->first())->map(fn ($v, $k) => ['key' => $k, 'done' => $v])->values(),

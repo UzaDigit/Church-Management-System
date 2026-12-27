@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Operating;
 use App\Models\AuditEntry;
 use App\Models\ClassWeek;
 use App\Models\MediaSeries;
@@ -25,7 +26,7 @@ class LibraryController extends Controller
         return [
             'items' => Resource::where('for_class', false)->latest('id')->get()->map(fn (Resource $r) => $r->present() + ['can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id)]),
             'series' => MediaSeries::orderByDesc('updated_at')->get()->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['picture' => $s->picture(), 'picture_en' => $s->pictureEn(), 'poster' => $s->poster, 'can_edit' => SeriesController::mayEdit($me, $s)]),
-            'uploads' => $this->storage->ready() ? collect(config('kdtc.uploads'))->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
+            'uploads' => $this->storage->ready() ? collect(Operating::uploads())->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
         ];
     }
 
@@ -40,7 +41,7 @@ class LibraryController extends Controller
         if (! $kind) {
             $this->refuse('file', __('This kind of file cannot be uploaded.'));
         }
-        $max = config("kdtc.uploads.$kind.max");
+        $max = Operating::get("upload_$kind");
         if ($data['size'] > $max * 1048576) {
             $this->refuse('file', __('This file is too big. The limit is :max MB.', ['max' => $max]));
         }

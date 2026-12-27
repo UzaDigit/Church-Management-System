@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
+use App\Support\Choices;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\SiteController;
@@ -61,7 +63,7 @@ class StateBuilder
         $state += [
             'now' => now()->timestamp,
             'meetings' => app(Meetings::class)->today($user),
-            'methods' => config('kdtc.payment_methods'),
+            'methods' => Choices::open('methods'),
             // Where members may pay into. The balances are only for those who see the money, below.
             'pay_to' => Account::open()->where('for_giving', true)->where('method', '!=', 'Cash')->orderBy('id')->get(['id', 'name', 'method', 'holder', 'number', 'note']),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en', 'kind']),
@@ -128,7 +130,8 @@ class StateBuilder
             'campaign' => $campaign ? ['name_sw' => $campaign->name_sw, 'name_en' => $campaign->name_en, 'goal' => $campaign->goal,
                 'raised' => (int) $campaign->contributions()->where('status', 'confirmed')->sum('amount')] : null,
             'contact' => SiteController::contact(),
-            'testimony_words' => config('kdtc.testimony_words'),
+            'testimony_words' => ['min' => Operating::get('testimony_min'), 'max' => Operating::get('testimony_max')],
+            'choices' => Choices::present(), 'rules' => Operating::all(),
             'about' => About::questions(),
             'front' => SiteController::front(),
             'departments' => Department::orderBy('id')->get(['id', 'name_sw', 'name_en']),

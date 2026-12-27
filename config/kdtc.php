@@ -33,11 +33,5 @@ return [
     // Opens resources/certificate/template.signed, the certificate design with the signatures. Keep it out of the code.
     'certificate_key' => env('CERTIFICATE_KEY'),
 
-    // Classes a member must take, of the ten, to graduate from Safari ya Kugundua Kusudi.
-    'graduate_weeks' => 7,
 
-    'payment_methods' => ['M-Pesa', 'Airtel Money', 'Mixx by Yas', 'HaloPesa', 'Bank', 'Cash'],
-    'meeting_hours' => 3,   // how long the button of an online meeting stays after its time
-    'testimony_words' => ['min' => 30, 'max' => 120],   // so that testimonies look alike
-    'testimony_categories' => ['purpose', 'growth', 'family', 'healing', 'provision', 'salvation'],
 ];

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Operating;
+use App\Support\Choices;
 use App\Models\Activity;
 use App\Models\FollowUp;
 use App\Models\Notice;
@@ -13,7 +15,6 @@ use Illuminate\Validation\Rule;
 /** Looking after members. Seen by administrators, the Welfare leader and assistants, and the person given the follow-up. */
 class CareController extends Controller
 {
-    private const MISSED = 3;
 
     public function index(Request $request)
     {
@@ -31,7 +32,7 @@ class CareController extends Controller
     public function store(Request $request)
     {
         abort_unless($request->user()->managesCare(), 403);
-        $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => 'required|in:absent,new,salvation,visit,encourage,other', 'note' => 'nullable|string|max:1000', 'assigned_to' => 'nullable|exists:users,id']) + ['created_by' => $request->user()->id]);
+        $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => ['required', Rule::in(Choices::open('care'))], 'note' => 'nullable|string|max:1000', 'assigned_to' => 'nullable|exists:users,id']) + ['created_by' => $request->user()->id]);
         Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
 
         return $this->done(__('Saved'));
@@ -62,8 +63,8 @@ class CareController extends Controller
     private function absent()
     {
         $sessions = Activity::whereNotNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '<=', now()->toDateString())
-            ->whereHas('people', fn ($q) => $q->where('activity_user.attended', true))->orderByDesc('starts_on')->limit(self::MISSED)->get(['id', 'starts_on']);
-        if ($sessions->count() < self::MISSED) {
+            ->whereHas('people', fn ($q) => $q->where('activity_user.attended', true))->orderByDesc('starts_on')->limit(Operating::get('missed_sessions'))->get(['id', 'starts_on']);
+        if ($sessions->count() < Operating::get('missed_sessions')) {
             return [];
         }
         $present = DB::table('activity_user')->whereIn('activity_id', $sessions->pluck('id'))->where('attended', true)->distinct()->pluck('user_id');

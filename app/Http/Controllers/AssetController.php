@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Validation\Rule;
+use App\Support\Choices;
 use App\Models\Asset;
 use App\Models\AuditEntry;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ class AssetController extends Controller
     public function save(Request $request, ?Asset $asset = null)
     {
         abort_unless($request->user()->managesAssets(), 403);
-        $data = $request->validate(['name' => 'required|string|max:160', 'quantity' => 'required|integer|min:0|max:1000000', 'condition' => 'required|in:good,repair,broken', 'department_id' => 'nullable|exists:departments,id', 'value' => 'nullable|integer|min:0|max:100000000000', 'note' => 'nullable|string|max:300']);
+        $data = $request->validate(['name' => 'required|string|max:160', 'quantity' => 'required|integer|min:0|max:1000000', 'condition' => ['required', Rule::in(Choices::open('conditions', $asset?->condition))], 'department_id' => 'nullable|exists:departments,id', 'value' => 'nullable|integer|min:0|max:100000000000', 'note' => 'nullable|string|max:300']);
         $asset?->exists ? $asset->update($data) : Asset::create($data);
         AuditEntry::record('Saved property', $data['name']);
 

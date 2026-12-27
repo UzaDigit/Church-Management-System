@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Choices;
 use App\Models\Activity;
 use App\Http\Controllers\PartnerPageController;
 use App\Models\Asset;
@@ -113,7 +114,7 @@ class OrganisationReport
 
         return [
             'list' => app(PartnerPageController::class)->rows(false)->filter(fn ($c) => ! $c['partner_since'] || $c['partner_since'] <= $to->toDateString())->values()
-                ->map(fn ($c) => ['name' => $c['church'], 'kind' => $c['kind'], 'umbrella' => $c['umbrella'] === 'other' ? $c['umbrella_name'] : ($c['umbrella'] && $c['umbrella'] !== 'none' ? strtoupper($c['umbrella']) : null), 'place' => $c['place'] ?: $c['region'],
+                ->map(fn ($c) => ['name' => $c['church'], 'kind' => $c['kind'], 'umbrella' => $c['umbrella'] === 'other' ? $c['umbrella_name'] : ($c['umbrella'] && $c['umbrella'] !== 'none' ? trim(explode(':', Choices::word('umbrellas', $c['umbrella'], 'en'))[0]) : null), 'place' => $c['place'] ?: $c['region'],
                     'since' => $c['partner_since'], 'new' => $c['partner_since'] >= $from->toDateString(), 'classes' => $c['classes'], 'trained' => $c['trained'], 'graduated' => $c['graduated']]),
             'requests' => $count($partner), 'training' => $count($training) + ['topics' => $training->countBy('topic')->map(fn ($n, $topic) => ['topic' => $topic, 'count' => $n])->values()],
         ];

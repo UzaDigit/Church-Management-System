@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Operating;
 use App\Models\Activity;
 use App\Models\AuditEntry;
 use App\Models\ClassWeek;
@@ -40,7 +41,7 @@ class ClassController extends Controller
         $journey = ClassProgress::taken(new StudyClass, $classes->filter->isJourney()->flatMap->students->pluck('id')->push($me->id)->unique());
 
         return [
-            'my_weeks' => $journey[$me->id] ?? [], 'needed' => config('kdtc.graduate_weeks'),
+            'my_weeks' => $journey[$me->id] ?? [], 'needed' => Operating::get('graduate_weeks'),
             'classes' => $classes->map(function (StudyClass $c) use ($me, $manage, $journey, $lessons) {
                 $done = $c->isJourney() ? $journey : ClassProgress::taken($c, $c->students->pluck('id'));
                 $enrolled = $c->students->contains('id', $me->id);

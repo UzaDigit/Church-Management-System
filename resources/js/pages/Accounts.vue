@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue';
 import { act, ask, can, store, useForm, usePage } from '../store';
 import { date, locale, money, t, today, tr } from '../i18n';
+import { word, choices } from '../labels';
 import { ACCOUNT_ICON } from '../accounts';
 import Icon from '../components/Icon.vue';
 /** Where KDTC keeps its money: banks, mobile money and cash; what came in, what went out, and what is left. */
 const page = usePage('accounts', { accounts: [], moves: [], loose: [], total: 0, funds: 0 }); const d = computed(() => page.data);
 const open = computed(() => d.value.accounts.filter((a) => a.is_open)); const names = computed(() => open.value.map((a) => ({ value: a.id, label: `${a.name} (${money(a.balance)})` })));
-const kind = (m) => (m === 'Cash' ? t('Cash', 'Taslimu') : m === 'Bank' ? t('Bank', 'Benki') : m);
+const kind = (m) => word('methods', m);
 const month = today().slice(0, 8) + '01';
 // Add or change
 const blank = { id: null, name: '', method: 'Bank', holder: '', number: '', note: '', opening_balance: 0, opening_on: today(), for_giving: true, is_open: true };
@@ -48,7 +49,7 @@ const gap = computed(() => d.value.total - d.value.funds);
         <div v-if="d.moves.length" class="card"><div class="card-body"><h2 class="card-title mb-2">{{ t('Moved between accounts', 'Zilizohamishwa kati ya akaunti') }}</h2><div v-for="m in d.moves" :key="m.id" class="list-row" :class="{ shut: m.cancelled }"><div><b>{{ m.from }} › {{ m.to }}</b><div class="small text-secondary">{{ [date(m.moved_on), m.reference, m.note, m.by].filter(Boolean).join(' · ') }}</div></div><b class="num">{{ money(m.amount) }}</b><span v-if="m.cancelled" class="badge b-no">{{ t('Cancelled', 'Umefutwa') }}</span><button v-else-if="can.finance" class="btn btn-sm btn-outline-danger" :disabled="store.busy" @click="undo(m)">{{ t('Cancel', 'Futa') }}</button></div></div></div>
 
         <AppModal v-if="editing" :title="form.data.id ? t('Change the account', 'Badili akaunti') : t('Add an account', 'Ongeza akaunti')" @close="editing = false"><form class="d-grid gap-3" @submit.prevent="save">
-            <FormField name="method" :form="form" :label="t('Kind', 'Aina')" :options="store.state.methods.map((m) => ({ value: m, label: kind(m) }))" required /><FormField name="name" :form="form" :label="t('Name', 'Jina')" :placeholder="form.data.method === 'Bank' ? t('For example CRDB Bank', 'Kwa mfano Benki ya CRDB') : form.data.method === 'Cash' ? t('For example Cash box', 'Kwa mfano Sanduku la taslimu') : t('For example M-Pesa Lipa Namba', 'Kwa mfano M-Pesa Lipa Namba')" maxlength="120" required />
+            <FormField name="method" :form="form" :label="t('Kind', 'Aina')" :options="choices('methods', form.data.method)" required /><FormField name="name" :form="form" :label="t('Name', 'Jina')" :placeholder="form.data.method === 'Bank' ? t('For example CRDB Bank', 'Kwa mfano Benki ya CRDB') : form.data.method === 'Cash' ? t('For example Cash box', 'Kwa mfano Sanduku la taslimu') : t('For example M-Pesa Lipa Namba', 'Kwa mfano M-Pesa Lipa Namba')" maxlength="120" required />
             <template v-if="form.data.method !== 'Cash'"><FormField name="number" :form="form" :label="form.data.method === 'Bank' ? t('Account number', 'Namba ya akaunti') : t('Phone or merchant number', 'Namba ya simu au ya Lipa')" maxlength="60" required /><FormField name="holder" :form="form" :label="t('Name on the account', 'Jina la akaunti')" maxlength="120" required /></template>
             <FormField name="note" :form="form" :label="t('Note, for example the branch (optional)', 'Maelezo, kwa mfano tawi (si lazima)')" maxlength="300" />
             <div class="row g-3"><div class="col-sm-6"><FormField name="opening_balance" type="number" inputmode="numeric" min="0" step="1" :form="form" :label="t('Balance it starts with (TZS)', 'Salio la kuanzia (TZS)')" required /></div><div class="col-sm-6"><FormField name="opening_on" type="date" :max="today()" :form="form" :label="t('On this day', 'Siku hiyo')" required /></div></div>

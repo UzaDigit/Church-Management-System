@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Models\AuditEntry;
 use App\Models\Centre;
 use App\Models\Notice;
@@ -26,11 +27,11 @@ class PartnerController extends Controller
         $training = $request->input('purpose') === 'training';
         $data = $request->validate([
             'purpose' => 'required|in:partner,training', 'kind' => 'required|in:church,organisation', 'topic' => 'nullable|required_if:purpose,training|string|max:160',
-            'umbrella' => ['required', Rule::in(PartnerApplication::UMBRELLAS)], 'umbrella_name' => 'nullable|required_if:umbrella,other|string|max:120',
+            'umbrella' => ['required', Rule::in(Choices::open('umbrellas'))], 'umbrella_name' => 'nullable|required_if:umbrella,other|string|max:120',
             'church' => 'required|string|max:160', 'denomination' => 'nullable|string|max:120', 'registration_no' => 'nullable|string|max:80', 'founded' => 'nullable|integer|min:1800|max:'.now()->year, 'members' => 'required|integer|min:1|max:1000000',
             'region' => 'required|string|max:60', 'district' => 'required|string|max:80', 'ward' => 'required|string|max:120', 'website' => 'nullable|url:http,https|max:190',
             'pastor' => 'required|string|max:120', 'pastor_phone' => 'required|string|max:30', 'contact_name' => 'required|string|max:120', 'contact_role' => 'required|string|max:80', 'contact_phone' => 'required|string|max:30', 'contact_email' => 'nullable|email|max:190',
-            'students' => 'required|integer|min:1|max:100000', 'seats' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:1', 'max:100000'], 'facilitators' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:0', 'max:1000'], 'equipment' => 'present|array', 'equipment.*' => ['distinct', Rule::in(PartnerApplication::EQUIPMENT)],
+            'students' => 'required|integer|min:1|max:100000', 'seats' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:1', 'max:100000'], 'facilitators' => [Rule::requiredIf(! $training), 'nullable', 'integer', 'min:0', 'max:1000'], 'equipment' => 'present|array', 'equipment.*' => ['distinct', Rule::in(Choices::open('equipment'))],
             'days' => 'required|string|max:120', 'start_on' => 'required|date_format:Y-m-d|after_or_equal:today', 'reason' => 'required|string|max:2000', 'heard' => 'nullable|string|max:160', 'authorised' => 'accepted', 'agree' => 'accepted', 'logo' => 'nullable|string|max:300000', 'may_show' => 'boolean',
         ]);
         unset($data['authorised'], $data['agree']);

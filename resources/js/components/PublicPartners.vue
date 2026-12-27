@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { me, store, usePage } from '../store';
-import { UMBRELLAS } from '../labels';
+import { word } from '../labels';
 import { t, tr } from '../i18n';
 import Icon from './Icon.vue';
 /** Churches and faith-based organisations already working with KDTC, then what each kind gains and how to apply. */
@@ -13,7 +13,7 @@ const WAYS = computed(() => { const f = store.state.public.front; return [
     { kind: 'organisation', icon: 'people', title: t('For faith-based organisations', 'Kwa taasisi za kidini'), text: t('Get training for your leaders and members, or open a centre inside your organisation.', 'Pata mafunzo kwa viongozi na wanachama wako, au fungua kituo ndani ya taasisi yako.'), gains: lines(f.gains_org) }]; });
 const STEPS = computed(() => [[t('Fill in the form', 'Jaza fomu'), t('Choose partnership or a training topic.', 'Chagua ushirika au mada ya mafunzo.')], [t('We talk', 'Tunazungumza'), t('KDTC reviews the request and speaks with your leaders.', 'KDTC inapitia ombi na kuzungumza na viongozi wako.')], [t('We begin', 'Tunaanza'), t('Your centre opens, or your training is held on the day agreed.', 'Kituo chako kinafunguliwa, au mafunzo yanafanyika siku tuliyokubaliana.')]]);
 const facts = (p) => [[p.trained, t('trained', 'waliofundishwa')], [p.graduated, t('graduated', 'waliohitimu')], [p.classes, p.classes === 1 ? t('class', 'darasa') : t('classes', 'madarasa')]].filter((f) => f[0] > 0);
-const body = (p) => (p.umbrella === 'other' ? p.umbrella_name : p.umbrella && p.umbrella !== 'none' ? UMBRELLAS[p.umbrella]().split(':')[0] : null);
+const body = (p) => (p.umbrella === 'other' ? p.umbrella_name : p.umbrella && p.umbrella !== 'none' ? word('umbrellas', p.umbrella).split(':')[0] : null);
 const place = (p) => [...new Set((p.place || p.region || '').split(', '))].filter(Boolean).join(', ');
 const about = (p) => [place(p), p.partner_since && t('Partner since ', 'Mshirika tangu ') + p.partner_since.slice(0, 4), p.church_members && t(`${n(p.church_members)} members`, `${p.kind === 'organisation' ? 'Wanachama' : 'Washirika'} ${n(p.church_members)}`)].filter(Boolean).join(' · ');
 const first = (x) => x.split(/\s+/).filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase();

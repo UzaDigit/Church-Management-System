@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { NATURES } from '../labels';
+import { word } from '../labels';
 import { locale, t, tr } from '../i18n';
 import { MONEY, moneyRows, signed } from '../charts';
 import ColumnChart from './ColumnChart.vue';
@@ -20,7 +20,7 @@ const words = computed(() => { const d = props.s.income - props.s.spent; const b
                 <tbody><tr v-for="f in s.funds.filter((x) => x.in || x.in_before)" :key="f.name_sw"><td>{{ tr(f) }}</td><td class="text-end num">{{ signed(f.in) }}</td><td class="text-end num text-secondary">{{ signed(f.in_before) }}</td></tr><tr v-if="!s.income && !s.income_before"><td colspan="3" class="text-secondary">{{ t('None', 'Hakuna') }}</td></tr></tbody>
                 <tfoot><tr><th>{{ t('Total income', 'Jumla ya mapato') }}</th><th class="text-end num">{{ signed(s.income) }}</th><th class="text-end num">{{ signed(s.income_before) }}</th></tr></tfoot></table>
             <table class="table"><thead><tr><th>{{ t('Expenses by project', 'Matumizi kwa mradi') }}</th><th class="text-end">{{ t('This period', 'Kipindi hiki') }}</th><th class="text-end">{{ t('Previous', 'Kilichopita') }}</th></tr></thead>
-                <tbody><tr v-for="p in s.projects" :key="p.name_sw"><td>{{ tr(p) }} <span class="small text-secondary">{{ NATURES[p.nature]() }}</span></td><td class="text-end num">{{ signed(p.out) }}</td><td class="text-end num text-secondary">{{ signed(p.out_before) }}</td></tr><tr v-if="!s.projects.length"><td colspan="3" class="text-secondary">{{ t('None', 'Hakuna') }}</td></tr></tbody>
+                <tbody><tr v-for="p in s.projects" :key="p.name_sw"><td>{{ tr(p) }} <span class="small text-secondary">{{ word('natures', p.nature) }}</span></td><td class="text-end num">{{ signed(p.out) }}</td><td class="text-end num text-secondary">{{ signed(p.out_before) }}</td></tr><tr v-if="!s.projects.length"><td colspan="3" class="text-secondary">{{ t('None', 'Hakuna') }}</td></tr></tbody>
                 <tfoot><tr><th>{{ t('Total expenses', 'Jumla ya matumizi') }}</th><th class="text-end num">{{ signed(s.spent) }}</th><th class="text-end num">{{ signed(s.spent_before) }}</th></tr><tr class="result"><th>{{ s.income >= s.spent ? t('Surplus', 'Ziada') : t('Shortfall', 'Upungufu') }}</th><th class="text-end num">{{ signed(s.income - s.spent) }}</th><th class="text-end num">{{ signed(s.income_before - s.spent_before) }}</th></tr></tfoot></table>
 
             <section v-if="s.months.length > 1" class="mb-4 keep"><h3 class="h5 mb-3">{{ t('Month by month', 'Mwezi kwa mwezi') }}</h3><ColumnChart :rows="moneyRows(s.months)" :series="MONEY()" /></section>

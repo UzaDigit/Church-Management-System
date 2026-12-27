@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Operating;
 use App\Services\ClassClock;
 use App\Models\ClassWeek;
 use App\Models\Lesson;
@@ -31,7 +32,7 @@ class PublicClassController extends Controller
         $finished = StudyClass::with('teacher:id,name')->withCount('students')->where('is_open', false)->whereHas('weeks', fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at'))->orderByDesc('starts_on')->limit(3)->get();
 
         return [
-            'now' => now()->timestamp, 'needed' => config('kdtc.graduate_weeks'),
+            'now' => now()->timestamp, 'needed' => Operating::get('graduate_weeks'),
             'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about', 'about_en']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
                 'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week] + $w->setRelation('studyClass', $c)->words($lessons) + $w->pictures() + [
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
@@ -51,7 +52,7 @@ class PublicClassController extends Controller
         $lessons = Lesson::get()->keyBy('week');
         $next = $c->weeks()->where('week', $week->week + 1)->first()?->setRelation('studyClass', $c);
 
-        return ['lesson' => $week->only(['id', 'week', 'notes', 'notes_en', 'held_on']) + $week->words($lessons) + $week->pictures() + ['teacher' => $week->teacher?->name ?? $c->teacher?->name, 'needed' => config('kdtc.graduate_weeks'),
+        return ['lesson' => $week->only(['id', 'week', 'notes', 'notes_en', 'held_on']) + $week->words($lessons) + $week->pictures() + ['teacher' => $week->teacher?->name ?? $c->teacher?->name, 'needed' => Operating::get('graduate_weeks'),
             'class' => $c->only(['id', 'name', 'name_en', 'kind', 'enrolling', 'lessons']),
             'next' => $next ? $next->only(['id', 'week', 'held_on']) + $next->words($lessons) + $next->pictures() + ['open' => $next->readable()] : null]];
     }

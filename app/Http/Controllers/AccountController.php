@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Models\Account;
 use App\Models\AccountMove;
 use App\Models\AuditEntry;
@@ -34,7 +35,7 @@ class AccountController extends Controller
     public function save(Request $request, ?Account $account = null)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:120', 'method' => ['required', Rule::in(config('kdtc.payment_methods'))], 'holder' => 'nullable|required_unless:method,Cash|string|max:120', 'number' => 'nullable|required_unless:method,Cash|string|max:60', 'note' => 'nullable|string|max:300',
+            'name' => 'required|string|max:120', 'method' => ['required', Rule::in(Choices::open('methods', $account?->method))], 'holder' => 'nullable|required_unless:method,Cash|string|max:120', 'number' => 'nullable|required_unless:method,Cash|string|max:60', 'note' => 'nullable|string|max:300',
             'opening_balance' => 'required|integer|min:0|max:100000000000', 'opening_on' => 'required|date_format:Y-m-d|before_or_equal:today', 'for_giving' => 'boolean', 'is_open' => 'boolean',
         ]);
         $new = ! $account?->exists;

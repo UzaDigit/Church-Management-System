@@ -270,5 +270,19 @@
     "Set up SMS": "Aliunganisha SMS",
     "Made a backup": "Alitengeneza nakala ya akiba",
     "Downloaded a backup": "Alipakua nakala ya akiba",
-    "Chose a new password with a code": "Aliweka nenosiri jipya kwa namba ya siri"
+    "Chose a new password with a code": "Aliweka nenosiri jipya kwa namba ya siri",
+    "This list has changed. Open the page again.": "Orodha hii imebadilika. Fungua ukurasa tena.",
+    "This name is already in the list.": "Jina hili tayari lipo kwenye orodha.",
+    "One that is in use cannot be removed. Switch it off instead.": "Kinachotumika hakiwezi kuondolewa. Kizime badala yake.",
+    "The system itself uses \":name\", so it stays on.": "Mfumo wenyewe unatumia \":name\", hivyo inabaki imewashwa.",
+    "Leave at least one switched on.": "Acha angalau moja ikiwa imewashwa.",
+    "This must be less than \":other\".": "Hii iwe ndogo kuliko \":other\".",
+    "Changed a list": "Alibadilisha orodha",
+    "Changed a working rule": "Alibadilisha kanuni ya kazi",
+    "Changed the plan of the ten weeks": "Alibadilisha mpango wa wiki kumi",
+    "Keep at least one fund open, so that people can give.": "Acha angalau mfuko mmoja ukiwa wazi, ili watu waweze kutoa.",
+    "It is open again.": "Umefunguliwa tena.",
+    "Closed. What was recorded with it stays.": "Imefungwa. Yaliyorekodiwa nayo yanabaki.",
+    "It is in use, so it cannot be deleted. Deactivate it instead.": "Inatumika, hivyo haiwezi kufutwa. Izime badala yake.",
+    "It is in use, so it cannot be deleted. Move its people and work to another one first.": "Inatumika, hivyo haiwezi kufutwa. Hamishia watu na kazi zake kwingine kwanza."
 }

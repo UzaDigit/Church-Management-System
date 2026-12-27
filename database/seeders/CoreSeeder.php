@@ -42,7 +42,7 @@ class CoreSeeder extends Seeder
                 ['Deni limelipwa', 'The debt is paid', 'Yohana 19:30'], ['Mwanzo mpya', 'A new beginning', 'Warumi 6:4'], ['Huendi peke yako', 'You are not alone', 'Warumi 8:14'],
                 ['Kanuni za Ufalme', 'Kingdom principles', 'Warumi 14:17'], ['Umeitwa kwa kusudi', 'Called for a purpose', 'Waefeso 2:10'], ['Shinda vikwazo', 'Overcome obstacles', 'Waebrania 12:1–2'], ['Tazama umilele', 'Look to eternity', 'Ufunuo 21:3'],
             ] as $i => [$sw, $en, $verse]) {
-                Lesson::create(['week' => $i + 1, 'title_sw' => $sw, 'title_en' => $en, 'verse' => $verse]);
+                Lesson::create(['week' => $i + 1, 'title_sw' => $sw, 'title_en' => $en, 'verse' => $verse, 'verse_en' => ['Genesis 1:27', 'Isaiah 53:6', 'Luke 19:10', 'John 19:30', 'Romans 6:4', 'Romans 8:14', 'Romans 14:17', 'Ephesians 2:10', 'Hebrews 12:1–2', 'Revelation 21:3'][$i]]);
             }
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Models\AuditEntry;
 use App\Models\Centre;
 use App\Models\Notice;
@@ -12,6 +13,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WeeklySession;
 use App\Services\Meetings;
+use App\Services\Records;
 use App\Services\WeeklySchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,44 @@ use Illuminate\Validation\Rule;
 /** Departments, funds, centres and the weekly timetable. Administrators only, except readNotices. */
 class SetupController extends Controller
 {
+    /** What each kind is called, whether it can be closed, and the columns that show it is in use. */
+    private const KINDS = [
+        'funds' => ['model' => Fund::class, 'name' => 'name_sw', 'closes' => true, 'used' => ['contributions.fund_id', 'expenses.fund_id', 'projects.fund_id', 'pledges.fund_id']],
+        'projects' => ['model' => Project::class, 'name' => 'name_sw', 'closes' => true, 'used' => ['expenses.project_id']],
+        'centres' => ['model' => Centre::class, 'name' => 'name', 'closes' => true, 'used' => ['users.centre_id', 'study_classes.centre_id']],
+        'departments' => ['model' => Department::class, 'name' => 'name_sw', 'closes' => false, 'used' => ['users.department_id', 'expenses.department_id', 'activities.department_id', 'tasks.department_id', 'budgets.department_id', 'assets.department_id', 'department_reports.department_id']],
+    ];
+
+    /** Closed: it can no longer be chosen, and everything already recorded with it stays. */
+    public function switch(Request $request, string $kind, int $id)
+    {
+        abort_unless(self::KINDS[$kind]['closes'], 404);
+        $row = self::KINDS[$kind]['model']::findOrFail($id);
+        $on = $request->validate(['on' => 'required|boolean'])['on'];
+        if (! $on && $kind === 'funds' && ! Fund::where('is_open', true)->whereKeyNot($id)->exists()) {
+            abort(409, __('Keep at least one fund open, so that people can give.'));
+        }
+        $row->update(['is_open' => $on]);
+        AuditEntry::record(($on ? 'Activated: ' : 'Suspended: ').config("records.$kind.en"), $row->{self::KINDS[$kind]['name']});
+
+        return $this->done($on ? __('It is open again.') : __('Closed. What was recorded with it stays.'));
+    }
+
+    /** Only what was never used, for example one added by mistake. It goes to the bin for thirty days (All records). */
+    public function remove(Records $records, string $kind, int $id)
+    {
+        $c = self::KINDS[$kind];
+        $row = $c['model']::findOrFail($id);
+        foreach ($c['used'] as $place) {
+            [$table, $column] = explode('.', $place);
+            abort_if(DB::table($table)->where($column, $id)->exists(), 409, $c['closes'] ? __('It is in use, so it cannot be deleted. Deactivate it instead.') : __('It is in use, so it cannot be deleted. Move its people and work to another one first.'));
+        }
+        abort_if($kind === 'funds' && Fund::count() === 1, 409, __('Keep at least one fund open, so that people can give.'));
+        $records->delete($kind, $row, null);
+
+        return $this->done(__('Deleted. You can put it back from the bin within 30 days.'));
+    }
+
     public function saveDepartment(Request $request, ?Department $department = null)
     {
         $data = $this->names($request);
@@ -35,6 +75,9 @@ class SetupController extends Controller
         $data['goal'] ??= 0;
         if ($data['is_campaign'] && $data['goal'] < 1) {
             $this->refuse('goal', __('The fund on the public page needs a goal.'));
+        }
+        if (! $data['is_open'] && ! Fund::where('is_open', true)->whereKeyNot($fund?->id ?? 0)->exists()) {
+            $this->refuse('is_open', __('Keep at least one fund open, so that people can give.'));
         }
         DB::transaction(function () use ($data, $fund) {
             if ($data['is_campaign']) {
@@ -115,7 +158,7 @@ class SetupController extends Controller
 
     public function saveProject(Request $request, ?Project $project = null)
     {
-        $data = $this->names($request) + $request->validate(['nature' => ['required', Rule::in(Project::NATURES)], 'fund_id' => 'required|exists:funds,id', 'budget' => 'nullable|integer|min:0|max:100000000000', 'starts_on' => 'nullable|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d', 'is_open' => 'required|boolean']);
+        $data = $this->names($request) + $request->validate(['nature' => ['required', Rule::in(Choices::open('natures', $project?->nature))], 'fund_id' => 'required|exists:funds,id', 'budget' => 'nullable|integer|min:0|max:100000000000', 'starts_on' => 'nullable|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d', 'is_open' => 'required|boolean']);
         $data['budget'] ??= 0;
         $project?->exists ? $project->update($data) : Project::create($data);
         AuditEntry::record('Saved project', $data['name_sw']);

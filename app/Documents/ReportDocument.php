@@ -2,6 +2,7 @@
 
 namespace App\Documents;
 
+use App\Support\Choices;
 use App\Models\Department;
 
 /** Turns the KDTC report and the financial report into Word files. The same sections as resources/js/components/ReportBody.vue. */
@@ -45,9 +46,10 @@ class ReportDocument
 
     private function choice(string $group, string $key): string
     {
+        if ($list = ['nature' => 'natures', 'category' => 'testimonies'][$group] ?? null) {
+            return Choices::word($list, $key);
+        }
         $words = [
-            'nature' => ['operations' => ['Operations', 'Uendeshaji'], 'building' => ['Building', 'Ujenzi'], 'event' => ['Event', 'Tukio'], 'training' => ['Training', 'Mafunzo'], 'outreach' => ['Outreach', 'Huduma na vituo'], 'welfare' => ['Welfare', 'Ustawi'], 'other' => ['Other', 'Nyingine']],
-            'category' => ['purpose' => ['Purpose', 'Kusudi'], 'growth' => ['Spiritual growth', 'Ukuaji wa kiroho'], 'family' => ['Family', 'Familia'], 'healing' => ['Healing', 'Uponyaji'], 'provision' => ['Provision', 'Riziki'], 'salvation' => ['Salvation', 'Wokovu']],
             'step' => ['joined' => ['Joined KDTC', 'Wamejiunga KDTC'], 'attending' => ['Attend regularly', 'Wanahudhuria mara kwa mara'], 'learning' => ['Began the ten weeks', 'Wameanza wiki kumi'], 'completed' => ['Graduated', 'Wamehitimu'], 'serving' => ['Serve in a department', 'Wanahudumu kwenye idara'], 'discipling' => ['Help others grow', 'Wanawasaidia wengine kukua']],
         ][$group][$key] ?? [$key, $key];
 

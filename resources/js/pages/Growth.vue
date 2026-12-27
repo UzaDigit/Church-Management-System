@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { act, ask, can, useForm, usePage } from '../store';
 import { date, t, tr } from '../i18n';
 import { IN } from '../charts';
-import { STEPS } from '../labels';
+import { STEPS, rule } from '../labels';
 import GrowthSummary from '../components/GrowthSummary.vue';
 const page = usePage('growth', { areas: [], advice: {}, mine: [], shared: [], steps: {}, overview: null });
 const open = ref(false);
@@ -35,8 +35,8 @@ const diff = (r) => { const d = Math.round((r.now - r.then) * 10) / 10; return d
                 <template v-if="last"><p class="small text-secondary">{{ date(last.taken_on) }}<template v-if="mine.length > 1"> · {{ t('mark shows your first, ', 'alama inaonyesha ya kwanza, ') }}{{ date(first.taken_on) }}</template> · {{ t('out of 5', 'kati ya 5') }}</p>
                     <div v-for="r in rows(last.areas, mine.length > 1 ? first.areas : null)" :key="r.key" class="mb-3"><div class="d-flex justify-content-between"><span>{{ r.name }}</span><span><b class="num">{{ r.now }}</b><span v-if="r.then" class="small text-secondary"> ({{ diff(r) }})</span></span></div><div class="track"><i :style="{ width: (r.now / 5) * 100 + '%', background: IN }"></i><u v-if="r.then" :style="{ left: (r.then / 5) * 100 + '%' }"></u></div></div>
                     <p class="small mb-2">{{ last.for_leaders ? t('The KDTC administrator can see these results.', 'Msimamizi mkuu wa KDTC anaweza kuona matokeo haya.') : t('Only you see these results, unless you shared them with your class teacher.', 'Ni wewe tu unayeona matokeo haya, isipokuwa kama umemshirikisha mwalimu wa darasa lako.') }} <button class="btn btn-link p-0 align-baseline" @click="show(!last.for_leaders)">{{ last.for_leaders ? t('Make private', 'Weka faragha') : t('Let the administrator see and help me', 'Mruhusu msimamizi aone na kunisaidia') }}</button></p>
-                    <p v-if="page.data.due" class="fw-bold mb-2">{{ t('Three months have passed. Take it again to see your growth.', 'Miezi mitatu imepita. Jitathmini tena uone ulivyokua.') }}</p><button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Delete this one', 'Futa hii') }}</button></template>
-                <p v-else-if="page.ready" class="text-secondary mb-0">{{ t('It takes about three minutes. Repeat it every three months to see how you are growing.', 'Inachukua kama dakika tatu. Rudia kila miezi mitatu uone unavyokua.') }}</p></div></div></div>
+                    <p v-if="page.data.due" class="fw-bold mb-2">{{ t('The time has come. Take it again to see your growth.', 'Muda umefika. Jitathmini tena uone ulivyokua.') }}</p><button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Delete this one', 'Futa hii') }}</button></template>
+                <p v-else-if="page.ready" class="text-secondary mb-0">{{ t(`It takes about three minutes. Repeat it every ${rule('growth_days')} days to see how you are growing.`, `Inachukua kama dakika tatu. Rudia kila baada ya siku ${rule('growth_days')} uone unavyokua.`) }}</p></div></div></div>
             <div class="col-xl-6"><div class="card h-100"><div class="card-body"><h2 class="card-title mb-3">{{ t('Steps on my journey', 'Hatua za safari yangu') }}</h2><div v-for="(label, k) in STEPS" :key="k" class="list-row"><span>{{ label() }}</span><span class="badge" :class="page.data.steps[k] ? 'b-ok' : 'b-plain'">{{ page.data.steps[k] ? t('Yes', 'Ndiyo') : t('Not yet', 'Bado') }}</span></div></div></div></div>
         </div>
 

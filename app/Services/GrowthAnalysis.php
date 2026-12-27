@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
 use App\Models\Department;
 use App\Models\FollowUp;
 use App\Models\GrowthCheck;
@@ -12,10 +13,6 @@ use Illuminate\Support\Collection;
 /** For the administrator: each person who chose to show their self-check, and groups made of those people only. */
 class GrowthAnalysis
 {
-    public const LOW = 3;
-
-    public const STRONG = 4;
-
     public function __construct(private Growth $growth) {}
 
     public function build(): array
@@ -36,7 +33,7 @@ class GrowthAnalysis
             return $u->only(['id', 'name', 'phone', 'department_id']) + [
                 'taken_on' => $last->taken_on, 'areas' => $last->areas(), 'before' => $before?->areas(), 'overall' => $overall, 'change' => $change,
                 // Someone to talk to soon: low as a whole, very low somewhere, or clearly lower than last time.
-                'attention' => $overall < self::LOW || min(array_filter($last->areas())) <= 2 || ($change !== null && $change <= -0.5),
+                'attention' => $overall < Operating::get('growth_low') || min(array_filter($last->areas())) <= Operating::get('growth_area') || ($change !== null && $change <= -Operating::get('growth_drop')),
                 'low_items' => array_keys(array_filter($last->answers, fn ($v) => $v <= 2)),
                 'next_step' => $last->next_step, 'steps' => $steps[$u->id], 'followed' => isset($followed[$u->id]),
                 'history' => $open->map(fn ($c) => ['taken_on' => $c->taken_on, 'overall' => $this->overall($c->areas())]),
@@ -55,7 +52,7 @@ class GrowthAnalysis
     /** Active members who have never answered, or whose last check is more than three months old. */
     public function due(): Collection
     {
-        $recent = GrowthCheck::where('taken_on', '>', now()->subDays(config('growth.every_days'))->toDateString())->distinct()->pluck('user_id');
+        $recent = GrowthCheck::where('taken_on', '>', now()->subDays(Operating::get('growth_days'))->toDateString())->distinct()->pluck('user_id');
 
         return User::active()->whereNotIn('id', $recent)->pluck('id');
     }
@@ -70,8 +67,8 @@ class GrowthAnalysis
         return $people->isEmpty() ? [] : collect(array_keys(config('growth.areas')))->map(function ($key) use ($people) {
             $values = $people->pluck("areas.$key")->filter();
 
-            return ['key' => $key, 'average' => round($values->avg() ?? 0, 1), 'low' => $values->filter(fn ($v) => $v < self::LOW)->count(),
-                'mid' => $values->filter(fn ($v) => $v >= self::LOW && $v < self::STRONG)->count(), 'strong' => $values->filter(fn ($v) => $v >= self::STRONG)->count()];
+            return ['key' => $key, 'average' => round($values->avg() ?? 0, 1), 'low' => $values->filter(fn ($v) => $v < Operating::get('growth_low'))->count(),
+                'mid' => $values->filter(fn ($v) => $v >= Operating::get('growth_low') && $v < Operating::get('growth_strong'))->count(), 'strong' => $values->filter(fn ($v) => $v >= Operating::get('growth_strong'))->count()];
         })->sortBy('average')->values()->all();
     }
 

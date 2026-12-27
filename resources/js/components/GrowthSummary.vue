@@ -8,8 +8,8 @@ const props = defineProps({ check: Object, before: Object, areas: Array, advice:
 const list = computed(() => ranked(props.check.areas, props.areas));
 const mean = computed(() => overall(props.check.areas));
 const change = computed(() => (props.before ? Math.round((mean.value - overall(props.before.areas)) * 10) / 10 : null));
-const strong = computed(() => list.value.filter((r) => r.value >= 4).reverse().slice(0, 3));
-const grow = computed(() => list.value.filter((r) => r.value < 4).slice(0, 3));
+const strong = computed(() => list.value.filter((r) => level(r.value) === 'strong').reverse().slice(0, 3));
+const grow = computed(() => list.value.filter((r) => level(r.value) !== 'strong').slice(0, 3));
 const names = (rows) => rows.map((r) => r.name).join(', ');
 const pages = { library: () => t('Open the Library', 'Fungua Maktaba'), prayer: () => t('Open prayer requests', 'Fungua Maombi'), activities: () => t('Open the calendar', 'Fungua Kalenda'), profile: () => t('Open my profile', 'Fungua wasifu wangu'), testimonies: () => t('Open testimonies', 'Fungua Shuhuda'), classes: () => t('Open classes', 'Fungua Madarasa') };
 const opening = computed(() => ({

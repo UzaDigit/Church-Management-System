@@ -6,7 +6,7 @@ import HelpLine from '../components/HelpLine.vue';
 import { useForm, usePage } from '../store';
 import PlaceFields from '../components/PlaceFields.vue';
 import LogoPicker from '../components/LogoPicker.vue';
-import { EQUIPMENT, UMBRELLAS, options } from '../labels';
+import { choices } from '../labels';
 import { t, today } from '../i18n';
 /** A church or faith-based organisation asks to be a KDTC centre, or for a training on one topic. No account is needed. /partner?topic=2 opens it on that topic. */
 const route = useRoute(); const info = usePage('public/info', {});
@@ -15,7 +15,7 @@ const training = computed(() => form.data.purpose === 'training'); const org = c
 const topics = computed(() => (info.data.info?.training ?? []).map((x) => ({ value: x.name.sw, label: t(x.name.en, x.name.sw) })));
 watch(() => info.ready, () => { form.data.topic ??= (route.query.topic ? topics.value[Number(route.query.topic)]?.value : null) ?? null; });
 // A church is not under the Muslim council.
-const bodies = computed(() => options(UMBRELLAS).filter((x) => org.value || x.value !== 'bakwata'));
+const bodies = computed(() => choices('umbrellas').filter((x) => org.value || x.value !== 'bakwata'));
 watch(org, (o) => { if (!o && form.data.umbrella === 'bakwata') form.data.umbrella = null; });
 const KINDS = { church: () => t('Church', 'Kanisa'), organisation: () => t('Faith-based organisation', 'Taasisi ya kidini') };
 const PURPOSES = { training: () => t('Training on a topic', 'Mafunzo ya mada'), partner: () => t('To be a KDTC centre (partnership)', 'Kuwa kituo cha KDTC (ushirika)') };
@@ -46,7 +46,7 @@ const send = async () => { for (const k of ['founded', 'website', 'contact_email
                 <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ training ? t('The training', 'Mafunzo') : t('The centre you plan', 'Kituo mnachopanga') }}</h2><div class="row g-3">
                     <div :class="training ? 'col-sm-6' : 'col-sm-4'"><FormField name="students" type="number" min="1" inputmode="numeric" :form="form" :label="training ? t('People who will attend', 'Watu watakaohudhuria') : t('Students expected', 'Wanafunzi mnaotarajia')" required /></div><div v-if="!training" class="col-sm-4"><FormField name="seats" type="number" min="1" inputmode="numeric" :form="form" :label="t('Seats in the room', 'Nafasi za ukumbi')" required /></div><div v-if="!training" class="col-sm-4"><FormField name="facilitators" type="number" min="0" inputmode="numeric" :form="form" :label="t('People who can teach', 'Wanaoweza kufundisha')" required /></div>
                     <div class="col-sm-6"><FormField name="days" :form="form" :label="t('Days and time you prefer', 'Siku na muda mnaopendelea')" :placeholder="t('e.g. Sunday, 4:00 PM', 'mf. Jumapili, saa 10:00 jioni')" maxlength="120" required /></div><div class="col-sm-6"><FormField name="start_on" type="date" :min="today()" :form="form" :label="training ? t('Date you would like', 'Tarehe mnayopendekeza') : t('When you want to begin', 'Mnataka kuanza lini')" required /></div>
-                    <fieldset class="col-12"><legend class="form-label fs-6">{{ t('What the place already has', 'Vilivyopo tayari mahali hapo') }}</legend><div class="d-flex flex-wrap gap-3"><div v-for="(l, k) in EQUIPMENT" :key="k" class="form-check"><input :id="`q-${k}`" v-model="form.data.equipment" type="checkbox" class="form-check-input" :value="k"><label :for="`q-${k}`" class="form-check-label">{{ l() }}</label></div></div></fieldset>
+                    <fieldset class="col-12"><legend class="form-label fs-6">{{ t('What the place already has', 'Vilivyopo tayari mahali hapo') }}</legend><div class="d-flex flex-wrap gap-3"><div v-for="{ value: k, label: l } in choices('equipment')" :key="k" class="form-check"><input :id="`q-${k}`" v-model="form.data.equipment" type="checkbox" class="form-check-input" :value="k"><label :for="`q-${k}`" class="form-check-label">{{ l }}</label></div></div></fieldset>
                     <div class="col-12"><FormField name="reason" type="textarea" rows="5" :form="form" :label="training ? t('Why do you need this training?', 'Kwa nini mnahitaji mafunzo haya?') : t('Why do you want to partner with KDTC?', 'Kwa nini mnataka kushirikiana na KDTC?')" maxlength="2000" required /></div><div class="col-12"><FormField name="heard" :form="form" :label="t('How did you hear about KDTC? (optional)', 'Mlisikiaje kuhusu KDTC? (si lazima)')" maxlength="160" /></div></div></div></div>
                 <div class="hp" aria-hidden="true"><label>Company<input v-model="form.data.company" tabindex="-1" autocomplete="off"></label></div>
                 <FormField v-if="!training" name="may_show" type="checkbox" :form="form" :label="t('If we become partners, KDTC may show our name, logo, place and results on its public page (optional).', 'Tukikubaliwa, KDTC inaweza kuonyesha jina, logo, mahali na matokeo yetu kwenye ukurasa wake wa umma (si lazima).')" />

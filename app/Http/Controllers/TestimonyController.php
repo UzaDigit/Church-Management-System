@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Operating;
+use App\Support\Choices;
 use App\Models\AuditEntry;
 use App\Models\Notice;
 use App\Models\Testimony;
@@ -22,7 +24,7 @@ class TestimonyController extends Controller
     {
         abort_unless($testimony->user_id === $request->user()->id, 403);
         // Changed words are read again before anyone sees them.
-        $testimony->update($this->validated($request) + ['status' => 'pending', 'on_public_page' => false, 'declined_reason' => null]);
+        $testimony->update($this->validated($request, $testimony) + ['status' => 'pending', 'on_public_page' => false, 'declined_reason' => null]);
         $this->tell($testimony);
 
         return $this->done(__('Sent for approval'));
@@ -103,14 +105,14 @@ class TestimonyController extends Controller
         Notice::send(User::office('testimonies'), 'Testimony waiting for approval: '.$testimony->title, 'Ushuhuda unasubiri idhini: '.$testimony->title, 'testimonies', 'testimony_new');
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Testimony $testimony = null): array
     {
-        ['min' => $min, 'max' => $max] = config('kdtc.testimony_words');
+        [$min, $max] = [Operating::get('testimony_min'), Operating::get('testimony_max')];
         $words = count(preg_split('/\s+/u', (string) $request->input('body'), -1, PREG_SPLIT_NO_EMPTY));
         if ($words > 0 && ($words < $min || $words > $max)) {
             $this->refuse('body', __('Write between :min and :max words. You have :n.', ['min' => $min, 'max' => $max, 'n' => $words]));
         }
 
-        return $request->validate(['title' => 'required|string|max:60', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(config('kdtc.testimony_categories'))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean', 'show_photo' => 'boolean']);
+        return $request->validate(['title' => 'required|string|max:60', 'body' => 'required|string|max:3000', 'category' => ['required', Rule::in(Choices::open('testimonies', $testimony?->category))], 'name_display' => 'required|in:first,full,anonymous', 'public_consent' => 'required|boolean', 'show_photo' => 'boolean']);
     }
 }

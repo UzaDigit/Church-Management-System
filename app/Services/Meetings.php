@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Operating;
 use App\Models\Activity;
 use App\Models\ClassWeek;
 use App\Models\Lesson;
@@ -23,7 +24,7 @@ class Meetings
             return null;
         }
         $at = Carbon::parse($day.' '.substr($time, 0, 5));
-        $until = $at->copy()->addHours(config('kdtc.meeting_hours'));
+        $until = $at->copy()->addHours(Operating::get('meeting_hours'));
         if ($until->isPast()) {
             return null;
         }

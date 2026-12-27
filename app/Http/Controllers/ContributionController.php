@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Models\AuditEntry;
 use App\Models\Contribution;
 use App\Models\Notice;
@@ -181,7 +182,7 @@ class ContributionController extends Controller
     {
         $data = $request->validate([
             'fund_id' => ['required', $closed ? Rule::exists('funds', 'id') : Rule::exists('funds', 'id')->where('is_open', true)], 'amount' => 'required|integer|min:100|max:10000000000',
-            'account_id' => 'nullable|integer', 'method' => ['nullable', 'required_without:account_id', Rule::in(config('kdtc.payment_methods'))], 'reference' => 'nullable|string|max:60',
+            'account_id' => 'nullable|integer', 'method' => ['nullable', 'required_without:account_id', Rule::in(Choices::open('methods'))], 'reference' => 'nullable|string|max:60',
             'paid_on' => 'required|date_format:Y-m-d|before_or_equal:today', 'purpose' => ['nullable', Rule::in([CallingGift::PURPOSE])],
         ]);
         $data = (Accounts::place($data['account_id'] ?? null, $data['method'] ?? null, $giving) ?? $this->refuse('account_id', $giving ? __('Choose the KDTC account you paid into.') : __('Choose the account that received the money.'))) + $data;

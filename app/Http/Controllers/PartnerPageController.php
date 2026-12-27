@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Choices;
 use App\Models\AuditEntry;
 use App\Models\Centre;
 use App\Models\PartnerApplication;
@@ -30,7 +31,7 @@ class PartnerPageController extends Controller
     {
         $data = $request->validate(['church' => 'required|string|max:160', 'place' => 'nullable|string|max:160', 'partner_since' => 'nullable|date_format:Y-m-d|before_or_equal:today', 'church_members' => 'nullable|integer|min:1|max:1000000',
             'about_sw' => 'nullable|string|max:600', 'about_en' => 'nullable|string|max:600', 'quote_sw' => 'nullable|string|max:400', 'quote_en' => 'nullable|string|max:400', 'quote_by' => 'nullable|required_with:quote_sw,quote_en|string|max:160', 'website' => 'nullable|url:http,https|max:190',
-            'trained_before' => 'required|integer|min:0|max:1000000', 'graduated_before' => 'required|integer|min:0|max:1000000|lte:trained_before', 'on_public_page' => 'required|boolean', 'kind' => 'sometimes|in:church,organisation', 'umbrella' => ['nullable', Rule::in(PartnerApplication::UMBRELLAS)], 'umbrella_name' => 'nullable|required_if:umbrella,other|string|max:120', 'image' => 'nullable|string|max:300000', 'no_logo' => 'boolean']);
+            'trained_before' => 'required|integer|min:0|max:1000000', 'graduated_before' => 'required|integer|min:0|max:1000000|lte:trained_before', 'on_public_page' => 'required|boolean', 'kind' => 'sometimes|in:church,organisation', 'umbrella' => ['nullable', Rule::in(Choices::open('umbrellas', $centre->umbrella))], 'umbrella_name' => 'nullable|required_if:umbrella,other|string|max:120', 'image' => 'nullable|string|max:300000', 'no_logo' => 'boolean']);
         $change = array_diff_key($data, ['image' => 1, 'no_logo' => 1]);
         if (filled($data['image'] ?? null)) {
             $change += ['logo' => Picture::jpeg($data['image']) ?? $this->refuse('image', __('This picture cannot be used. Choose another one.')), 'logo_version' => now()->getTimestampMs()];

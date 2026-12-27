@@ -6,8 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Project extends Model
 {
-    public const NATURES = ['operations', 'building', 'event', 'training', 'outreach', 'welfare', 'other'];
-
     protected $guarded = ['id'];
 
     protected function casts(): array

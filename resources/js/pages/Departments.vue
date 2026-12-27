@@ -1,4 +1,5 @@
 <script setup>
+import RowActions from '../components/RowActions.vue';
 import { computed, ref } from 'vue';
 import { can, department, me, store, useForm } from '../store';
 import { POSITIONS } from '../labels';
@@ -19,7 +20,7 @@ const save = async () => { if (await (form.data.id ? form.send('PUT', `departmen
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ can.admin ? t('Departments', 'Idara') : tr(depts[0]) || t('My department', 'Idara yangu') }}</h1><button v-if="can.admin" class="btn btn-primary" @click="edit()">{{ t('Add department', 'Ongeza idara') }}</button></div>
         <p v-if="!depts.length">{{ t('You have no department yet. Ask an administrator to add you.', 'Bado huna idara. Mwombe msimamizi akuongeze.') }}</p>
-        <div class="row g-4"><div v-for="d in depts" :key="d.id" class="col-xl-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between gap-2 mb-2"><h2 class="card-title">{{ can.admin ? tr(d) : t('Team', 'Timu') }}</h2><button v-if="can.admin" class="btn btn-sm btn-outline-primary" @click="edit(d)">{{ t('Edit', 'Hariri') }}</button></div>
+        <div class="row g-4"><div v-for="d in depts" :key="d.id" class="col-xl-6"><div class="card h-100"><div class="card-body"><div class="d-flex justify-content-between gap-2 mb-2"><h2 class="card-title">{{ can.admin ? tr(d) : t('Team', 'Timu') }}</h2><RowActions v-if="can.admin" kind="departments" :id="d.id" :name="tr(d)" @edit="edit(d)" /></div>
             <div v-for="u in team(d)" :key="u.id" class="list-row"><div><b>{{ u.name }}</b><div class="small text-secondary">{{ POSITIONS[u.position]() }}</div></div><a :href="'tel:' + u.phone" class="small">{{ u.phone }}</a></div><p v-if="!team(d).length" class="text-secondary">{{ t('No one yet. Assign people under Members.', 'Bado hakuna mtu. Wapange kwenye Wanachama.') }}</p>
             <div class="list-row"><span class="text-secondary">{{ t('Spent so far', 'Matumizi hadi sasa') }}</span><b class="num">{{ money(spent(d)) }}</b></div></div></div></div>
             <template v-if="!can.admin"><div class="col-xl-6"><Announcements can-post /></div><div class="col-xl-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Department activities', 'Shughuli za idara') }}</h2><ActivityRow v-for="a in activities" :key="a.id" :activity="a" /><p v-if="!activities.length" class="text-secondary mb-0">{{ t('None planned.', 'Hakuna iliyopangwa.') }}</p></div></div></div></template></div>
