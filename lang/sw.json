@@ -82,5 +82,7 @@
     "The upload did not finish. Try again.": "Upakiaji haujakamilika. Jaribu tena.",
     "Uploading files is not set up yet.": "Kupakia mafaili bado hakujawekwa.",
     "Added to the library": "Ameongeza kwenye maktaba",
-    "Downloaded KDTC report": "Amepakua ripoti ya KDTC"
+    "Downloaded KDTC report": "Amepakua ripoti ya KDTC",
+    "Changed a library picture": "Amebadili picha ya maktaba",
+    "This picture cannot be opened. Choose a JPG or PNG.": "Picha hii haifunguki. Chagua JPG au PNG."
 }

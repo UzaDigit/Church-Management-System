@@ -22,7 +22,7 @@ class LibraryController extends Controller
         return [
             'items' => Resource::latest('id')->get()->map(fn (Resource $r) => $r->only(['id', 'title', 'description', 'url', 'kind', 'file_name', 'file_size']) + [
                 'youtube' => self::youtube($r->url), 'drive' => preg_match('~^https://drive\.google\.com/file/d/([\w-]{10,})~', (string) $r->url, $m) ? $m[1] : null,
-                'file' => $r->file_key ? "/files/library/{$r->id}" : null, 'thumb' => $r->thumb ? "/files/library/{$r->id}/thumb" : null,
+                'file' => $r->file_key ? "/files/library/{$r->id}" : null, 'thumb' => $r->thumb ? "/files/library/{$r->id}/thumb?v=".$r->updated_at->timestamp : null,
                 'date' => $r->created_at->toDateString(), 'can_delete' => $me->isAdmin() || ($me->managesLibrary() && $r->user_id === $me->id),
             ]),
             'uploads' => $this->storage->ready() ? collect(config('kdtc.uploads'))->map(fn ($k) => ['max' => $k['max'], 'types' => array_keys($k['types'])]) : null,
@@ -77,7 +77,7 @@ class LibraryController extends Controller
                 $row['kind'] = $file['kind'];
             }
         } else {
-            $row['url'] = $data['url'];
+            $row = ['url' => $data['url'], 'thumb' => $this->picture($data['thumb'] ?? null)] + $row;
             if (self::youtube($data['url'])) {
                 $row['kind'] = 'video';
             }
@@ -106,6 +106,20 @@ class LibraryController extends Controller
         abort_unless($resource->thumb, 404);
 
         return response(base64_decode($resource->thumb), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
+    }
+
+    /** Adds or replaces the picture shown for an item. */
+    public function setThumb(Request $request, Resource $resource)
+    {
+        abort_unless($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id), 403);
+        $picture = $this->picture($request->validate(['thumb' => 'required|string|max:200000'])['thumb']);
+        if (! $picture) {
+            $this->refuse('thumb', __('This picture cannot be opened. Choose a JPG or PNG.'));
+        }
+        $resource->update(['thumb' => $picture]);
+        AuditEntry::record('Changed a library picture', $resource->title);
+
+        return $this->done(__('Saved'));
     }
 
     public function destroy(Request $request, Resource $resource)

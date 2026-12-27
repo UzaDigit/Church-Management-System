@@ -62,6 +62,15 @@ class LibraryTest extends TestCase
         $to = $this->get("/files/library/{$row->id}")->assertRedirect()->headers->get('Location');
         $this->assertStringStartsWith('https://files.test/kdtc/library/', $to);
         $this->assertStringContainsString('response-content-disposition=inline%3B%20filename%3D%22Somo%20la%201.MP3%22', $to);
+        ob_start();
+        imagejpeg(imagecreatetruecolor(40, 40));
+        $picture = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
+        $this->putJson("/api/library/{$row->id}/thumb", ['thumb' => $picture])->assertForbidden();
+        $this->actingAs($leader)->putJson("/api/library/{$row->id}/thumb", ['thumb' => 'data:image/jpeg;base64,PHN2Zz4='])->assertJsonValidationErrors('thumb');
+        $this->putJson("/api/library/{$row->id}/thumb", ['thumb' => $picture])->assertOk();
+        $this->postJson('/api/library', ['title' => 'Kiungo', 'kind' => 'link', 'url' => 'https://example.org/a', 'thumb' => $picture])->assertOk();
+        $this->assertNotNull(Resource::latest('id')->first()->thumb);
+        $this->actingAs($member)->get("/files/library/{$row->id}/thumb")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->deleteJson("/api/library/{$row->id}")->assertForbidden();
         $this->actingAs($this->person('member', ['status' => 'pending']))->get("/files/library/{$row->id}")->assertForbidden();
         auth()->logout();

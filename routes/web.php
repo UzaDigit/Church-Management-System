@@ -77,6 +77,7 @@ Route::prefix('api')->group(function () {
         Route::get('library', [LibraryController::class, 'index']);
         Route::post('library/upload', [LibraryController::class, 'upload'])->middleware('throttle:60,60');
         Route::post('library', [LibraryController::class, 'store']);
+        Route::put('library/{resource}/thumb', [LibraryController::class, 'setThumb']);
         Route::delete('library/{resource}', [LibraryController::class, 'destroy']);
 
         Route::get('tasks', [TaskController::class, 'index']);
