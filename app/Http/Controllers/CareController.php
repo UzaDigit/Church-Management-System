@@ -22,8 +22,11 @@ class CareController extends Controller
         $manage = $me->managesCare();
 
         return [
-            'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->orderByRaw('done_on is not null')->latest('id')->limit(300)->get()
-                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to']) + ['name' => $f->user->name, 'phone' => $f->user->phone, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
+            'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->when(! $me->isAdmin(), fn ($q) => $q->where('user_id', '!=', $me->id))   // one's own is for others to handle
+                ->orderByRaw('done_on is not null')->latest('id')->limit(300)->get()
+                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to']) + ['user_id' => $f->user_id, 'name' => $f->user->name, 'why_en' => $f->why('en'), 'why_sw' => $f->why('sw'), 'mine' => $f->assigned_to === $me->id,
+                    // The contact goes to the one who was given it, and to nobody else.
+                    'phone' => $f->assigned_to === $me->id ? $f->user->phone : null, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
             'absent' => $manage ? $this->absent() : [],
             'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
         ];
@@ -32,8 +35,8 @@ class CareController extends Controller
     public function store(Request $request)
     {
         abort_unless($request->user()->managesCare(), 403);
-        $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => ['required', Rule::in(Choices::open('care'))], 'note' => 'nullable|string|max:1000', 'assigned_to' => 'nullable|exists:users,id']) + ['created_by' => $request->user()->id]);
-        Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
+        $follow = FollowUp::create($request->validate(['user_id' => 'required|exists:users,id', 'reason' => ['required', Rule::in(Choices::open('care'))], 'note' => 'nullable|string|max:1000', 'assigned_to' => ['nullable', 'different:user_id', Rule::exists('users', 'id')->where('status', 'active')]], ['assigned_to.different' => __('A person cannot follow up themselves. Choose someone else.')]) + ['created_by' => $request->user()->id]);
+        $follow->tellAssignee();
 
         return $this->done(__('Saved'));
     }
@@ -43,9 +46,11 @@ class CareController extends Controller
     {
         abort_unless($request->user()->managesCare(), 403);
         abort_if($follow->done_on, 409, __('Already handled.'));
-        $follow->update($request->validate(['assigned_to' => ['required', 'integer', Rule::exists('users', 'id')->where('status', 'active')]]));
+        $before = $follow->assigned_to;
+        $follow->update($request->validate(['assigned_to' => ['required', 'integer', Rule::notIn([$follow->user_id]), Rule::exists('users', 'id')->where('status', 'active')]], ['assigned_to.not_in' => __('A person cannot follow up themselves. Choose someone else.')]));
         if ($follow->wasChanged('assigned_to')) {
-            Notice::send($follow->assigned_to, 'Please follow up a member: '.$follow->user->name, 'Tafadhali mfuatilie mwanachama: '.$follow->user->name, 'care', 'care');
+            $follow->takeBackFrom($before);
+            $follow->tellAssignee();
         }
 
         return $this->done(__('Saved'));

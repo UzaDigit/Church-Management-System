@@ -201,7 +201,7 @@ class ClassController extends Controller
         $before = $row->teacher_id;
         $row->update($changes);
         if ($row->teacher_id && $row->teacher_id !== $before) {
-            Notice::send($row->teacher_id, 'You will teach '.lcfirst($class->part($week)[0]).' of '.$class->english().' on '.$row->held_on, 'Utafundisha '.lcfirst($class->part($week)[1]).' ya '.$class->name.', tarehe '.$row->held_on, 'classes', 'class_teacher');
+            Notice::send($row->teacher_id, 'You will teach '.lcfirst($class->part($week)[0]).' of '.$class->english().' on '.date('d/m/Y', strtotime($row->held_on)), 'Utafundisha '.lcfirst($class->part($week)[1]).' ya '.$class->name.', tarehe '.date('d/m/Y', strtotime($row->held_on)), 'classes', 'class_teacher');
         }
         if ($request->has('resources')) {
             $row->resources()->sync([...$data['resources'], ...$row->resources()->where('for_class', true)->pluck('resources.id')]);

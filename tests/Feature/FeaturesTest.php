@@ -1107,4 +1107,28 @@ class FeaturesTest extends TestCase
         Contribution::create(['user_id' => $late->id, 'fund_id' => $pledge->fund_id, 'pledge_id' => $pledge->id, 'amount' => 150000, 'method' => 'M-Pesa', 'reference' => 'L1', 'paid_on' => now()->toDateString(), 'status' => 'pending']);
         $this->assertArrayNotHasKey('contact', $this->actingAs($treasurer)->getJson('/api/pledges?all=1')->json()[0]);
     }
+
+    public function test_only_the_one_given_a_follow_up_gets_the_contact(): void
+    {
+        [$admin, $paschal, $beth, $stephano] = [$this->person('admin'), $this->person('leader', ['name' => 'Paschal']), $this->person('member', ['name' => 'Beth']), $this->person('member', ['name' => 'Stephano'])];
+        \App\Models\MemberDetail::updateOrCreate(['user_id' => $stephano->id], ['saved' => 'no', 'saved_ready' => 'talk']);
+        $follow = \App\Models\FollowUp::create(['user_id' => $stephano->id, 'reason' => 'salvation', 'created_by' => $stephano->id]);
+        $row = fn ($who) => $this->actingAs($who)->getJson('/api/care')->assertOk()->json('follow_ups.0');
+        $told = fn ($who) => Notice::where('user_id', $who->id)->pluck('text_en')->implode(' | ');
+
+        $this->assertNull($row($admin)['phone']);
+        $this->actingAs($admin)->putJson("/api/care/{$follow->id}", ['assigned_to' => $stephano->id])->assertJsonValidationErrors('assigned_to');   // never themselves
+        $this->postJson('/api/care', ['user_id' => $beth->id, 'reason' => 'visit', 'assigned_to' => $beth->id])->assertJsonValidationErrors('assigned_to');
+        $this->putJson("/api/care/{$follow->id}", ['assigned_to' => $paschal->id])->assertOk();
+        $this->assertSame("Please follow up Stephano: wants to talk to someone about salvation. Phone: {$stephano->phone}", $told($paschal));
+        $this->assertSame($stephano->phone, $row($paschal)['phone']);
+        $this->assertNull($row($admin)['phone']);
+
+        // Given to someone else: the contact goes with it.
+        $this->actingAs($admin)->putJson("/api/care/{$follow->id}", ['assigned_to' => $beth->id])->assertOk();
+        $this->assertStringNotContainsString($stephano->phone, $told($paschal));
+        $this->assertStringContainsString($stephano->phone, $told($beth));
+        $this->assertNull($row($paschal));
+        $this->assertNull($row($stephano));
+    }
 }

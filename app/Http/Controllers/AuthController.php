@@ -136,7 +136,7 @@ class AuthController extends Controller
         if (! FollowUp::where('user_id', $user->id)->where('reason', 'salvation')->whereNull('done_on')->exists()) {
             FollowUp::create(['user_id' => $user->id, 'reason' => 'salvation', 'created_by' => $user->id]);
         }
-        [$en, $sw] = $new ? ['has received Jesus. Please welcome and follow up.', 'amempokea Yesu. Tafadhali mkaribishe na umfuatilie.'] : ($now['saved_ready'] === 'yes' ? ['is ready to be saved. Please contact them soon.', 'yuko tayari kuokoka. Tafadhali wasiliana naye mapema.'] : ['wants to talk to someone about salvation.', 'anataka kuzungumza na mtu kuhusu wokovu.']);
+        [$en, $sw] = $new ? ['has received Jesus. Please welcome and follow up.', 'amempokea Yesu. Tafadhali mkaribishe na umfuatilie.'] : ($now['saved_ready'] === 'yes' ? ['is ready to be saved. Please choose who will contact them.', 'yuko tayari kuokoka. Tafadhali chagua wa kuwasiliana naye.'] : ['wants to talk to someone about salvation. Please choose who will contact them.', 'anataka kuzungumza na mtu kuhusu wokovu. Tafadhali chagua wa kuwasiliana naye.']);
         $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare())->pluck('id');
         Notice::send($team, "{$user->name} $en", "{$user->name} $sw", 'care', 'salvation');
     }
