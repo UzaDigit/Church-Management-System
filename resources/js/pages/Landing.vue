@@ -16,7 +16,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 <template>
     <header class="site-top sticky-top"><div class="container-xl d-flex align-items-center gap-3 py-2">
-        <img src="/logo.png" alt="KDTC" width="48" height="48"><div class="site-name"><b>KDTC</b><span>Kingdom Discipleship Training Centre</span></div>
+        <img src="/logo.png" alt="KDTC" width="48" height="48"><b class="site-name">Kingdom Discipleship Training Centre</b>
         <nav class="d-none d-lg-flex gap-4 fw-bold"><a href="#services">{{ t('Services', 'Huduma') }}</a><a href="#classes">{{ t('Classes', 'Madarasa') }}</a><a href="#programmes">{{ t('Programmes', 'Programu') }}</a><a href="#testimonies">{{ t('Testimonies', 'Shuhuda') }}</a><a v-if="page.campaign" href="#campaign">{{ tr(page.campaign) }}</a></nav>
         <LangSwitch /><RouterLink class="btn btn-sm btn-gold" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
     </div></header>

@@ -67,6 +67,7 @@ Route::prefix('api')->group(function () {
         Route::post('testimonies', [TestimonyController::class, 'store']);
         Route::put('testimonies/{testimony}', [TestimonyController::class, 'update']);
         Route::delete('testimonies/{testimony}', [TestimonyController::class, 'destroy']);
+        Route::post('testimonies/{testimony}/show-photo', [TestimonyController::class, 'showPhoto']);
         Route::post('testimonies/{testimony}/amen', [TestimonyController::class, 'amen']);
 
         Route::post('prayers', [PrayerController::class, 'store']);

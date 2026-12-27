@@ -627,4 +627,19 @@ class FeaturesTest extends TestCase
         $this->actingAs($this->person('admin'))->putJson("/api/members/{$asha->id}/details", ['region' => 'Pwani', 'district' => 'Kibaha', 'ward' => 'Tumbi', 'street' => 'X'])->assertOk();
         $this->assertSame(['Pwani', 'Kibaha'], [$asha->fresh()->region, $asha->details()->first()->district]);
     }
+
+    public function test_member_can_show_the_photo_on_an_approved_testimony(): void
+    {
+        $asha = $this->person();
+        $asha->update(['photo_version' => 5]);
+        $t = \App\Models\Testimony::create(['user_id' => $asha->id, 'title' => 'T', 'body' => 'B', 'category' => 'purpose', 'name_display' => 'first', 'public_consent' => true, 'show_photo' => false, 'status' => 'approved', 'on_public_page' => true]);
+        $admin = $this->person('admin');
+        $this->actingAs($admin)->postJson("/api/testimonies/{$t->id}/show-photo", ['show' => true])->assertForbidden();
+        $this->actingAs($asha)->postJson("/api/testimonies/{$t->id}/show-photo", ['show' => true])->assertOk()->assertJsonPath('state.public.testimonies.0.photo', null);
+        $this->actingAs($admin)->postJson("/api/testimonies/{$t->id}/photo")->assertOk();
+        $this->assertTrue($t->fresh()->photoApproved());
+        $this->actingAs($asha)->postJson("/api/testimonies/{$t->id}/show-photo", ['show' => false])->assertOk();
+        $this->assertFalse($t->fresh()->photoApproved());
+        $this->assertSame('approved', $t->fresh()->status);
+    }
 }

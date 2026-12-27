@@ -64,6 +64,19 @@ class TestimonyController extends Controller
         return $this->done(__('Saved'));
     }
 
+    /** The member allows or hides their photo without sending the words for approval again. An administrator still checks the photo. */
+    public function showPhoto(Request $request, Testimony $testimony)
+    {
+        abort_unless($testimony->user_id === $request->user()->id, 403);
+        $testimony->update(['show_photo' => $request->validate(['show' => 'required|boolean'])['show']]);
+        if ($testimony->status !== 'approved' || ! $testimony->wantsPhoto() || $testimony->photoApproved()) {
+            return $this->done(__('Saved'));
+        }
+        Notice::send(User::office('testimonies'), 'Testimony photo waiting for approval: '.$testimony->title, 'Picha ya ushuhuda inasubiri idhini: '.$testimony->title, 'testimonies', 'testimony_new');
+
+        return $this->done(__('Sent for approval'));
+    }
+
     public function publish(Request $request, Testimony $testimony)
     {
         $show = $request->validate(['show' => 'required|boolean'])['show'];
