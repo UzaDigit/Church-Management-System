@@ -5,12 +5,16 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Someone shown on the public page: the founder as "Our leader" (is_head), the others as "Our management". It gives no rights in the system; those are under Leadership and permissions.
+ * Someone shown on the public page: the founder as "Our leader" (is_head), the others as "Our leadership" or "Our management" (team). It gives no rights in the system; those are under Leadership and permissions.
  * An appointed leader has a row by itself and fills it in on their profile page; the administrator may also add people without an account.
  */
 class Leader extends Model
 {
+    public const TEAMS = ['leadership', 'management'];
+
     protected $guarded = [];
+
+    protected $attributes = ['team' => 'management'];
 
     protected $hidden = ['photo', 'created_at', 'updated_at'];
 
@@ -40,12 +44,12 @@ class Leader extends Model
         return $row;
     }
 
-    public function card(): array { return $this->only(['id', 'name', 'role_sw', 'role_en', 'bio_sw', 'bio_en', 'is_head']) + ['photo' => $this->photo_version ? "/photos/leaders/{$this->id}?v={$this->photo_version}" : null]; }
+    public function card(): array { return $this->only(['id', 'name', 'role_sw', 'role_en', 'bio_sw', 'bio_en', 'is_head', 'team']) + ['photo' => $this->photo_version ? "/photos/leaders/{$this->id}?v={$this->photo_version}" : null]; }
 
     /** Everything except the photo itself, which has its own address. */
     public static function listed(bool $all = false)
     {
-        $rows = ($all ? static::query() : static::public())->with('user:id,role,status')->orderByDesc('is_head')->orderBy('place')->orderBy('id')->get(['id', 'is_head', 'user_id', 'name', 'role_sw', 'role_en', 'bio_sw', 'bio_en', 'photo_version', 'place', 'shown', 'agreed']);
+        $rows = ($all ? static::query() : static::public())->with('user:id,role,status')->orderByDesc('is_head')->orderBy('team')->orderBy('place')->orderBy('id')->get(['id', 'is_head', 'team', 'user_id', 'name', 'role_sw', 'role_en', 'bio_sw', 'bio_en', 'photo_version', 'place', 'shown', 'agreed']);
 
         return $rows->map(fn (Leader $l) => $l->card() + ($all ? ['shown' => $l->shown, 'agreed' => $l->agreed, 'account' => $l->user_id !== null, 'ended' => $l->user && ($l->user->role === 'member' || $l->user->status !== 'active')] : []))->toBase();
     }

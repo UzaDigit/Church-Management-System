@@ -664,9 +664,10 @@ class FeaturesTest extends TestCase
     public function test_leaders_on_the_public_page(): void
     {
         $this->getJson('/api/public/leaders')->assertOk()->assertJsonCount(1, 'leaders');
-        $new = ['name' => 'Mch. Neema', 'role_sw' => 'Mratibu', 'bio_sw' => 'Anaratibu.', 'shown' => true];
+        $new = ['name' => 'Mch. Neema', 'role_sw' => 'Mratibu', 'bio_sw' => 'Anaratibu.', 'shown' => true, 'team' => 'leadership'];
         $this->actingAs($this->person())->postJson('/api/settings/leaders', $new)->assertForbidden();
         $this->actingAs($this->person('admin'))->postJson('/api/settings/leaders', ['image' => 'x'] + $new)->assertJsonValidationErrors('image');
+        $this->postJson('/api/settings/leaders', ['team' => 'x'] + $new)->assertJsonValidationErrors('team');
         $im = imagecreatetruecolor(60, 75); ob_start(); imagejpeg($im); $jpg = ob_get_clean();
         $this->postJson('/api/settings/leaders', ['image' => 'data:image/jpeg;base64,'.base64_encode($jpg)] + $new)->assertOk();
         $neema = \App\Models\Leader::where('name', 'Mch. Neema')->first();
@@ -712,9 +713,9 @@ class FeaturesTest extends TestCase
         $admin = $this->person('admin');
         $treasurer = \App\Models\Leadership::where('key', 'treasurer')->first();
         $this->actingAs($asha)->getJson('/api/my-public-profile')->assertForbidden();
-        $this->actingAs($admin)->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => $treasurer->id, 'position' => 'member'])->assertOk();
+        $this->actingAs($admin)->putJson("/api/members/{$asha->id}/leadership", ['leadership_id' => $treasurer->id, 'position' => 'member', 'team' => 'leadership'])->assertOk();
         $row = \App\Models\Leader::where('user_id', $asha->id)->first();
-        $this->assertSame($treasurer->name_sw, $row->role_sw);
+        $this->assertSame([$treasurer->name_sw, 'leadership'], [$row->role_sw, $row->team]);
         $names = fn () => collect($this->getJson('/api/public/leaders')->json('leaders'))->pluck('name');
         $this->assertNotContains($row->name, $names());
         $this->putJson("/api/settings/leaders/{$row->id}", ['name' => $row->name, 'role_sw' => 'Mhazini', 'shown' => false])->assertOk();

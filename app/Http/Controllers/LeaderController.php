@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** "Our leader" and "Our management" on the public page. */
 class LeaderController extends Controller
@@ -31,7 +32,7 @@ class LeaderController extends Controller
 
     private function write(Request $request, Leader $leader)
     {
-        $data = $request->validate(['name' => 'required|string|max:120', 'role_sw' => 'required|string|max:120', 'role_en' => 'nullable|string|max:120', 'bio_sw' => 'nullable|string|max:900', 'bio_en' => 'nullable|string|max:900', 'shown' => 'boolean',
+        $data = $request->validate(['name' => 'required|string|max:120', 'role_sw' => 'required|string|max:120', 'role_en' => 'nullable|string|max:120', 'bio_sw' => 'nullable|string|max:900', 'bio_en' => 'nullable|string|max:900', 'shown' => 'boolean', 'team' => ['sometimes', Rule::in(Leader::TEAMS)],
             'image' => 'nullable|string|max:900000', 'no_photo' => 'boolean']);
         $change = array_diff_key($data, ['image' => 1, 'no_photo' => 1]);
         $change['role_en'] = $change['role_en'] ?? $change['role_sw'];
@@ -94,7 +95,7 @@ class LeaderController extends Controller
     /** One place up. */
     public function up(Leader $leader)
     {
-        $ids = Leader::orderBy('place')->orderBy('id')->pluck('id')->all();
+        $ids = Leader::where('team', $leader->team)->where('is_head', false)->orderBy('place')->orderBy('id')->pluck('id')->all();
         $at = array_search($leader->id, $ids);
         if ($at > 0) {
             [$ids[$at - 1], $ids[$at]] = [$ids[$at], $ids[$at - 1]];

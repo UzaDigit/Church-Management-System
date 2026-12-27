@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { act, ask, department, me, store, useForm, usePage } from '../store';
-import { POSITIONS, options } from '../labels';
+import { POSITIONS, TEAMS, options } from '../labels';
 import { t, tr } from '../i18n';
 import { lang } from '../growth';
 const page = usePage('leadership', { groups: {}, admin_only: null, categories: [] });
@@ -19,9 +19,9 @@ const left = computed(() => ideas.filter(([sw]) => !cats.value.some((c) => c.nam
 const idea = ([sw, en, may]) => { Object.assign(form.data, { name_sw: sw, name_en: en, permissions: [...may] }); };
 const both = computed(() => form.data.permissions.includes('finance_handle') && form.data.permissions.includes('expenses_approve'));
 // ---- people
-const naming = ref(false); const who = useForm({ member: null, leadership_id: null, department_id: null, position: 'leader' });
+const naming = ref(false); const who = useForm({ member: null, leadership_id: null, department_id: null, position: 'leader', team: 'leadership' });
 const members = computed(() => store.state.members.filter((u) => u.status === 'active'));
-const appoint = (c, u) => { who.reset({ member: u?.id ?? null, leadership_id: c?.id ?? null, department_id: u?.department_id ?? null, position: u?.position ?? (c?.key === 'leader' ? 'leader' : 'member') }); naming.value = true; };
+const appoint = (c, u) => { who.reset({ member: u?.id ?? null, leadership_id: c?.id ?? null, department_id: u?.department_id ?? null, position: u?.position ?? (c?.key === 'leader' ? 'leader' : 'member'), team: u?.team ?? 'leadership' }); naming.value = true; };
 const pick = (id) => { const u = members.value.find((x) => x.id === id); if (u) { who.data.department_id = u.department_id; if (u.position !== 'member') who.data.position = u.position; } };
 const chosen = computed(() => cats.value.find((c) => c.id === who.data.leadership_id));
 const send = async () => { if (await who.send('PUT', `members/${who.data.member}/leadership`)) { naming.value = false; page.reload(); } };
@@ -57,6 +57,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
             <FormField name="member" :form="who" :label="t('Member', 'Mwanachama')" :options="members.filter((u) => u.id !== me.id).map((u) => ({ value: u.id, label: u.name }))" required @change="pick(who.data.member)" />
             <FormField name="leadership_id" :form="who" :label="t('Category', 'Nafasi')" :options="cats.map((c) => ({ value: c.id, label: tr(c) }))" required />
             <p v-if="chosen?.key === 'admin'" class="note mb-0">{{ t('This person will be able to do everything, including removing you.', 'Mtu huyu ataweza kufanya kila kitu, pamoja na kukuondoa wewe.') }}</p>
+            <FormField name="team" :form="who" :label="t('On the public page, under', 'Kwenye ukurasa wa umma, chini ya')" :options="options(TEAMS)" :hint="t('Appears after the person agrees on their profile page.', 'Ataonekana akishakubali kwenye Wasifu wangu.')" required />
             <FormField name="department_id" :form="who" :label="t('Department', 'Idara')" :empty="t('None', 'Hakuna')" :options="store.state.departments.map((x) => ({ value: x.id, label: tr(x) }))" /><FormField v-if="who.data.department_id" name="position" :form="who" :label="t('Place in department', 'Nafasi kwenye idara')" :options="options(POSITIONS)" />
             <p v-if="!who.data.department_id && chosen?.permissions.some((p) => ['department', 'activities', 'giftings'].includes(p))" class="note mb-0">{{ t('This category works with its own department. Choose one, or those permissions will not open anything.', 'Nafasi hii inafanya kazi na idara yake. Chagua idara, la sivyo ruhusa hizo hazitafungua kitu.') }}</p>
             <p v-if="who.problem" class="text-danger mb-0">{{ who.problem }}</p><button class="btn btn-primary" :disabled="who.sending || !who.data.member || !who.data.leadership_id">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>

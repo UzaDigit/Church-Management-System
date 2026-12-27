@@ -16,11 +16,12 @@ class LeadershipController extends Controller
     public function index()
     {
         $holders = User::where('role', '!=', 'member')->where('status', '!=', 'pending')->orderBy('name')->get();
+        $teams = Leader::whereNotNull('user_id')->pluck('team', 'user_id');
 
         return [
             'groups' => config('permissions.groups'), 'admin_only' => config('permissions.admin_only'),
             'categories' => Leadership::list()->map(fn (Leadership $l) => $l->only(['id', 'key', 'name_sw', 'name_en', 'permissions'])
-                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status']))->values()])->values(),
+                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status']) + ['team' => $teams[$u->id] ?? 'management'])->values()])->values(),
         ];
     }
 
@@ -63,7 +64,7 @@ class LeadershipController extends Controller
     /** Gives a member a leadership position, changes it, or takes it away (leadership_id empty). */
     public function appoint(Request $request, User $member)
     {
-        $data = $request->validate(['leadership_id' => 'nullable|exists:leaderships,id', 'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader']);
+        $data = $request->validate(['leadership_id' => 'nullable|exists:leaderships,id', 'department_id' => 'nullable|exists:departments,id', 'position' => 'required|in:member,assistant,leader', 'team' => ['nullable', Rule::in(Leader::TEAMS)]]);
         abort_if($member->status === 'pending', 409, __('Approve this member first.'));
         $new = isset($data['leadership_id']) ? Leadership::find($data['leadership_id']) : null;
         if ($member->is($request->user()) && $new?->key !== 'admin') {
@@ -74,6 +75,9 @@ class LeadershipController extends Controller
         if ($before !== $new?->id) {
             AuditEntry::record($new ? 'Appointed' : 'Ended leadership of', $member->name.($new ? ': '.$new->name_sw : ''));
             self::tell($member, $new, $before);
+        }
+        if ($new && isset($data['team'])) {
+            Leader::of($member)->update(['team' => $data['team']]);
         }
 
         return $this->done(__('Saved'));
