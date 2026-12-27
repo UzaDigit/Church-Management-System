@@ -26,7 +26,7 @@ return [
     'attributes' => [
         'name' => 'jina', 'project_id' => 'mradi', 'nature' => 'aina', 'due_on' => 'tarehe ya mwisho', 'url' => 'kiungo', 'quantity' => 'idadi', 'outcome' => 'matokeo', 'user_id' => 'mwanachama', 'from' => 'tarehe', 'to' => 'tarehe', 'phone' => 'namba ya simu', 'password' => 'nenosiri', 'region' => 'mkoa', 'church' => 'kanisa', 'amount' => 'kiasi', 'fund_id' => 'mfuko', 'method' => 'njia ya malipo',
         'paid_on' => 'tarehe', 'payer_name' => 'jina au maelezo', 'description' => 'maelezo', 'department_id' => 'idara', 'title' => 'kichwa', 'body' => 'maelezo', 'starts_on' => 'tarehe', 'how' => 'maelezo ya jinsi ya kutoa', 'ends_on' => 'siku ya mwisho', 'start_time' => 'muda',
-        'name_sw' => 'jina', 'reason' => 'sababu', 'current_password' => 'nenosiri la sasa',
+        'name_sw' => 'jina', 'title_sw' => 'jina', 'place_sw' => 'mahali', 'weekday' => 'siku', 'reason' => 'sababu', 'current_password' => 'nenosiri la sasa',
         'denomination' => 'dhehebu', 'founded' => 'mwaka', 'members' => 'idadi ya washirika', 'district' => 'wilaya', 'ward' => 'kata au mtaa', 'pastor' => 'jina la mchungaji', 'pastor_phone' => 'simu ya mchungaji', 'contact_name' => 'jina la mhusika', 'contact_role' => 'nafasi yake', 'contact_phone' => 'simu ya mhusika',
         'students' => 'idadi ya wanafunzi', 'seats' => 'idadi ya nafasi', 'facilitators' => 'idadi ya wawezeshaji', 'days' => 'siku na muda', 'start_on' => 'tarehe', 'note' => 'maelezo', 'centre' => 'jina la kituo',
     ],

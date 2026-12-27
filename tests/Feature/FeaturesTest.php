@@ -492,4 +492,35 @@ class FeaturesTest extends TestCase
         auth()->logout();
         $this->getJson('/api/state')->assertJsonPath('state.public.contact.lines.0.phone', '+255755000444');
     }
+
+    public function test_weekly_sessions_are_added_moved_and_ended(): void
+    {
+        $admin = $this->person('admin');
+        $asha = $this->person();
+        $day = now()->addDays(2);
+        $form = ['weekday' => $day->dayOfWeek, 'start_time' => '18:00', 'title_sw' => 'Maombi', 'place_sw' => 'Kituoni'];
+        $this->actingAs($asha)->postJson('/api/weekly', $form)->assertForbidden();
+        $this->actingAs($admin)->postJson('/api/weekly', ['weekday' => 7] + $form)->assertJsonValidationErrors('weekday');
+        $this->postJson('/api/weekly', $form)->assertOk();
+        $s = \App\Models\WeeklySession::where('title_sw', 'Maombi')->first();
+        $this->assertSame(['Maombi', 53], [$s->title_en, $s->activities()->count()]);
+        $this->assertSame(1, Notice::where('user_id', $asha->id)->where('text_sw', 'like', 'Kipindi kipya%')->count());
+
+        // one past day with attendance, one coming day someone will attend, and one with its own name
+        $past = Activity::create(['title_sw' => 'Maombi', 'title_en' => 'Maombi', 'starts_on' => $day->copy()->subWeek()->toDateString(), 'weekly_session_id' => $s->id]);
+        $past->people()->attach($asha->id, ['attended' => true]);
+        [$first, $second] = $s->activities()->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->limit(2)->get();
+        $first->people()->attach($asha->id, ['going' => true]);
+        $second->update(['title_sw' => 'Mkesha']);
+        $this->putJson("/api/weekly/{$s->id}", ['weekday' => $day->copy()->addDay()->dayOfWeek, 'title_sw' => 'Maombi ya jioni'] + $form)->assertOk();
+        $this->assertSame([$day->copy()->addDay()->toDateString(), 'Maombi ya jioni', 1], [$first->fresh()->starts_on, $first->fresh()->title_sw, $first->people()->count()]);
+        $this->assertSame(['Mkesha', 'Maombi'], [$second->fresh()->title_sw, $past->fresh()->title_sw]);
+
+        $this->deleteJson("/api/weekly/{$s->id}")->assertOk();
+        $this->assertSame([$past->id], $s->activities()->pluck('id')->all());
+        $this->assertFalse(collect($this->getJson('/api/state')->json('state.public.weekly'))->contains('title_sw', 'Maombi ya jioni'));
+        app(\App\Services\WeeklySchedule::class)->fill(0, 371);
+        $this->assertSame(1, $s->activities()->count());
+        $this->putJson("/api/weekly/{$s->id}", $form)->assertNotFound();
+    }
 }

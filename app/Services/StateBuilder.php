@@ -100,7 +100,7 @@ class StateBuilder
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
-            $state['weekly'] = WeeklySession::orderBy('weekday')->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en']);
+            $state['weekly'] = WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']);
             $state['audit'] = AuditEntry::with('user:id,name')->latest('id')->limit(12)->get()
                 ->map(fn ($a) => ['id' => $a->id, 'action' => __($a->action), 'subject' => $a->subject, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')]);
         }
@@ -113,7 +113,7 @@ class StateBuilder
         $campaign = Fund::where('is_campaign', true)->where('is_open', true)->first();
 
         return [
-            'weekly' => WeeklySession::orderBy('weekday')->get(['weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']),
+            'weekly' => WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']),
             'programmes' => Activity::upcoming()->where('is_public', true)->orderBy('starts_on')->limit(12)->get()->map(fn ($a) => $this->activityBase($a)),
             'testimonies' => Testimony::with('user')->where('status', 'approved')->where('on_public_page', true)->where('public_consent', true)
                 ->latest('id')->limit(12)->get()->map(fn ($t) => ['title' => $t->title, 'body' => $t->body, 'name' => $t->shownName(), 'date' => $t->created_at->toDateString(), 'photo' => $t->photoApproved() ? $t->photoUrl() : null]),

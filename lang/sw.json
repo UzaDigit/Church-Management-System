@@ -142,5 +142,8 @@
     "There is already a series with this name.": "Tayari kuna mfululizo wenye jina hili.",
     "Changed a series": "Alibadili mfululizo",
     "Removed a series": "Aliondoa mfululizo",
-    "Changed a library item": "Alibadili kitu cha Maktaba"
+    "Changed a library item": "Alibadili kitu cha Maktaba",
+    "Added a weekly session": "Aliongeza kipindi cha kila wiki",
+    "Changed a weekly session": "Alibadili kipindi cha kila wiki",
+    "Removed a weekly session": "Aliondoa kipindi cha kila wiki"
 }

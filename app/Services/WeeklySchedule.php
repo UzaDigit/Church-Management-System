@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Activity;
 use App\Models\Department;
 use App\Models\WeeklySession;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /** Turns the weekly sessions into dated activities for the next twelve months, so the calendar is already filled. */
 class WeeklySchedule
@@ -24,7 +26,7 @@ class WeeklySchedule
         $departmentId = Department::where('kind', 'programmes')->value('id');
         $rows = [];
 
-        foreach (WeeklySession::all() as $session) {
+        foreach (WeeklySession::running()->get() as $session) {
             for ($i = $fromDay; $i < $toDay; $i++) {
                 $day = now()->addDays($i);
                 if ($day->dayOfWeek === $session->weekday) {
@@ -43,9 +45,42 @@ class WeeklySchedule
         }
     }
 
-    public function changeTime(WeeklySession $session, string $time): void
+    /** A new session goes on the calendar at once. */
+    public function add(array $data): WeeklySession
     {
-        $session->update(['start_time' => $time]);
-        $session->activities()->where('starts_on', '>=', now()->toDateString())->update(['start_time' => $time]);
+        $session = WeeklySession::create($data);
+        $this->fill(0, 371);
+
+        return $session;
+    }
+
+    /** Changes the days still to come. A day that was given its own title, place or time keeps it, and the past stays as it was. */
+    public function change(WeeklySession $session, array $data): void
+    {
+        DB::transaction(function () use ($session, $data) {
+            $old = $session->only(['weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']);
+            $session->update($data);
+            $coming = fn () => $session->activities()->where('starts_on', '>=', now()->toDateString());
+            foreach (['start_time' => 'start_time', 'title_sw' => 'title_sw', 'title_en' => 'title_en', 'place_sw' => 'details_sw', 'place_en' => 'details_en'] as $from => $to) {
+                if ($old[$from] !== $session->$from) {
+                    $coming()->where($to, $old[$from])->update([$to => $session->$from]);
+                }
+            }
+            if ($old['weekday'] !== $session->weekday) {
+                // Moved, not made again, so those who said they will come stay on the list. Today's own is left alone.
+                $days = ($session->weekday - $old['weekday'] + 7) % 7;
+                $coming()->where('starts_on', '>', now()->toDateString())->orderByDesc('starts_on')->get()->each(fn (Activity $a) => $a->update(['starts_on' => Carbon::parse($a->starts_on)->addDays($days)->toDateString()]));
+                $this->fill(0, 371);
+            }
+        });
+    }
+
+    /** Takes the days to come off the calendar. Past days and their attendance stay for the reports. */
+    public function end(WeeklySession $session): void
+    {
+        DB::transaction(function () use ($session) {
+            $session->activities()->where('starts_on', '>=', now()->toDateString())->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->delete();
+            $session->activities()->exists() ? $session->update(['is_open' => false]) : $session->delete();
+        });
     }
 }

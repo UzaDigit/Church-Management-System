@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Fund;
 use App\Models\Project;
 use App\Models\Setting;
+use App\Models\User;
 use App\Models\WeeklySession;
 use App\Services\WeeklySchedule;
 use Illuminate\Http\Request;
@@ -44,11 +45,42 @@ class SetupController extends Controller
         return $this->done(__('Saved'));
     }
 
-    public function weekly(Request $request, WeeklySession $session, WeeklySchedule $schedule)
+    public function saveWeekly(Request $request, WeeklySchedule $schedule, ?WeeklySession $session = null)
     {
-        $schedule->changeTime($session, $request->validate(['start_time' => 'required|date_format:H:i'])['start_time']);
+        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160']);
+        $data = ['weekday' => (int) $data['weekday'], 'title_en' => $data['title_en'] ?? $data['title_sw'], 'place_en' => $data['place_en'] ?? $data['place_sw']] + $data;
+        $new = ! $session?->exists;
+        if ($new) {
+            $session = $schedule->add($data);
+        } else {
+            abort_unless($session->is_open, 404);
+            $schedule->change($session, $data);
+        }
+        AuditEntry::record($new ? 'Added a weekly session' : 'Changed a weekly session', $session->title_sw);
+        if ($new || $session->wasChanged(['weekday', 'start_time'])) {
+            [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
+            Notice::send(User::active()->pluck('id'), ($new ? 'New weekly session: ' : 'Weekly session moved: ').$en, ($new ? 'Kipindi kipya cha kila wiki: ' : 'Kipindi cha kila wiki kimebadilika: ').$sw, 'activities', $new ? 'activity_new' : 'activity_cancelled');
+        }
 
         return $this->done(__('Saved'));
+    }
+
+    public function endWeekly(WeeklySession $session, WeeklySchedule $schedule)
+    {
+        abort_unless($session->is_open, 404);
+        [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
+        $schedule->end($session);
+        AuditEntry::record('Removed a weekly session', $session->title_sw);
+        Notice::send(User::active()->pluck('id'), 'Weekly session ended: '.$en, 'Kipindi cha kila wiki kimesitishwa: '.$sw, 'activities', 'activity_cancelled');
+
+        return $this->done(__('Removed'));
+    }
+
+    private function when(WeeklySession $s, string $lang): string
+    {
+        $days = ['sw' => ['Jumapili', 'Jumatatu', 'Jumanne', 'Jumatano', 'Alhamisi', 'Ijumaa', 'Jumamosi'], 'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']];
+
+        return $s->{'title_'.$lang}.', '.$days[$lang][$s->weekday].' '.$s->start_time;
     }
 
     /** The one-time gift that opens the calling result. Zero opens it to everyone. */

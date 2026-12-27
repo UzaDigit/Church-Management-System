@@ -36,7 +36,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
     <section id="programmes" class="band"><div class="container-xl"><div class="row g-4">
         <div class="col-lg-5"><h2>{{ t('Every week', 'Kila wiki') }}</h2>
-            <div v-for="w in page.weekly" :key="w.weekday" class="week"><b>{{ dayName(w.weekday) }}, {{ clock(w.start_time) }}</b>{{ tr(w, 'title') }}</div></div>
+            <div v-for="w in page.weekly" :key="w.id" class="week"><b>{{ dayName(w.weekday) }}, {{ clock(w.start_time) }}</b>{{ tr(w, 'title') }}<span class="d-block text-secondary">{{ tr(w, 'place') }}</span></div></div>
         <div v-if="page.programmes.length" class="col-lg-7" id="special"><h2>{{ t('Special programmes', 'Programu maalum') }}</h2>
             <div v-for="p in page.programmes" :key="p.id" class="prog"><b>{{ date(p.starts_on, p.month_only) }}<template v-if="p.ends_on"> – {{ date(p.ends_on) }}</template></b><div><h3 class="h5 mb-1">{{ tr(p, 'title') }}</h3><span class="text-secondary">{{ tr(p, 'details') }}</span></div></div></div>
     </div></div></section>

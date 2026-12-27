@@ -211,7 +211,9 @@ Route::prefix('api')->group(function () {
             Route::post('calling/open/{member}', [CallingController::class, 'open']);
             Route::post('centres', [SetupController::class, 'saveCentre']);
             Route::put('centres/{centre}', [SetupController::class, 'saveCentre']);
-            Route::put('weekly/{session}', [SetupController::class, 'weekly']);
+            Route::post('weekly', [SetupController::class, 'saveWeekly']);
+            Route::put('weekly/{session}', [SetupController::class, 'saveWeekly']);
+            Route::delete('weekly/{session}', [SetupController::class, 'endWeekly']);
         });
     });
 });
