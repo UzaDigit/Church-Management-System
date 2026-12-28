@@ -60,7 +60,7 @@ const sendReport = async () => { const r = await report.send('POST', `chat/messa
 let wait; let turn = 0;
 watch(q, (w) => { clearTimeout(wait); if (w.trim().length < 2) { found.value = null; return; } wait = setTimeout(async () => { const mine = ++turn; try { const r = await request('GET', `chat/search?in=${props.id}&q=${encodeURIComponent(w.trim())}`); if (mine === turn) found.value = r.found; } catch (e) { say(e.message); } }, 350); });
 const under = computed(() => typingWords(props.id, !group.value) || (info.value?.type === 'direct' ? (info.value.person?.open === false ? t('Not available now', 'Hapatikani kwa sasa') : seenWords(info.value.person)) : info.value?.type === 'announcement' ? t('For everyone in KDTC', 'Kwa wote wa KDTC') : info.value ? t(`${info.value.members.length} members`, `Wanachama ${info.value.members.length}`) : ''));
-const title = computed(() => (c.value?.type ?? info.value?.type) === 'announcement' ? t('KDTC announcements', 'Matangazo ya KDTC') : info.value?.name ?? c.value?.name ?? '');
+const title = computed(() => (c.value?.type ?? info.value?.type) === 'announcement' ? t('All members', 'Wanachama wote') : info.value?.name ?? c.value?.name ?? '');
 const dropped = (e) => { over.value = false; if (chat.files && !info.value?.why_not && e.dataTransfer.files.length) compose.value?.files(e.dataTransfer.files); };
 </script>
 

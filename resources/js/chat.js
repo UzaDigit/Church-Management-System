@@ -5,7 +5,7 @@ import { t } from './i18n';
  * The chat of this person, shared by the menu, the pages and the small messages at the top. News comes over one live connection
  * (realtime/server.js). When it is not there, the app asks for the changes itself, so that nothing is ever missed.
  */
-export const chat = reactive({ badge: 0, ready: false, conversations: [], join: [], me: null, blocked: [], files: null, edit: 15, delete: 60, live: false, connected: false, online: {}, typing: {}, rooms: {}, open: null, here: false, toast: null });
+export const chat = reactive({ badge: 0, ready: false, conversations: [], join: [], me: null, all: false, blocked: [], files: null, edit: 15, delete: 60, live: false, connected: false, online: {}, typing: {}, rooms: {}, open: null, here: false, toast: null });
 
 const seconds = () => Math.floor(serverNow() / 1000);
 let socket = null; let since = 0; let tries = 0; let started = null; let timer; let beat; let polling = false; let listing = null; let paused = false;

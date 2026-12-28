@@ -24,5 +24,5 @@ class Conversation extends Model
 
     public function picture(): ?string { return $this->avatar_version ? "/api/chat/{$this->id}/picture?v={$this->avatar_version}" : null; }
 
-    public function title(): string { return $this->type === 'announcement' ? __('KDTC announcements') : (string) $this->name; }
+    public function title(): string { return $this->type === 'announcement' ? __('All members') : (string) $this->name; }
 }

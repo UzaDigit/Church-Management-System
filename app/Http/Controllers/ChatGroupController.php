@@ -195,7 +195,7 @@ class ChatGroupController extends Controller
     /** The place for announcements to all of KDTC. The first time, everybody is put in it. */
     public function announcements(Request $request)
     {
-        abort_unless($request->user()->may('announce'), 403);
+        abort_unless(Chat::setting()['all'] === 'members' || $request->user()->may('announce'), 403);
         $c = $this->chat->announcements();
         $this->chat->joinAnnouncements(User::active()->pluck('id')->all());
 
@@ -239,7 +239,7 @@ class ChatGroupController extends Controller
 
     public function setting(Request $request)
     {
-        $data = $request->validate(['private' => 'required|in:all,leaders', 'young' => 'required|in:leaders,all', 'filter' => 'required|in:off,mask,refuse', 'words' => 'present|array|max:300', 'words.*' => 'string|min:2|max:40',
+        $data = $request->validate(['private' => 'required|in:all,leaders', 'all' => 'required|in:members,leaders', 'young' => 'required|in:leaders,all', 'filter' => 'required|in:off,mask,refuse', 'words' => 'present|array|max:300', 'words.*' => 'string|min:2|max:40',
             'edit' => 'required|integer|min:0|max:1440', 'delete' => 'required|integer|min:0|max:10080', 'alert' => 'required|integer|min:0|max:1440']);
         $data['words'] = collect($data['words'])->map(fn ($w) => mb_strtolower(trim($w)))->filter()->unique()->values()->all();
         Setting::updateOrCreate(['key' => 'chat'], ['value' => array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $data)]);

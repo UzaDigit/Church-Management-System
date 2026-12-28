@@ -133,7 +133,7 @@ Route::prefix('api')->group(function () {
             Route::get('changes', [ChatController::class, 'changes']);
             Route::get('session', [ChatController::class, 'session']);
             Route::get('waiting', [ChatController::class, 'waiting']);
-            Route::post('all-members', [ChatGroupController::class, 'announcements']);   // whoever may announce to all members
+            Route::post('all-members', [ChatGroupController::class, 'announcements']);   // everyone, unless the rules of the chat say otherwise
             Route::post('received', [ChatController::class, 'received']);
             Route::post('direct', [ChatController::class, 'direct'])->middleware('throttle:60,60,chat-direct');
             Route::put('settings', [ChatController::class, 'settings']);

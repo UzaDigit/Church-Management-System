@@ -3,6 +3,7 @@
 /** How the chat works at the start. An administrator changes it on the page "Chat groups and safety" (settings 'chat'). */
 return [
     'private' => 'all',        // all: members may write to each other alone; leaders: only to leaders
+    'all' => 'members',        // who writes to all members: members (everyone), leaders (only those who may announce)
     'young' => 'leaders',      // leaders: someone under 18 and an adult member cannot chat alone; all: they can
     'filter' => 'mask',        // off, mask (***), refuse
     'words' => ['fuck', 'shit', 'bitch', 'bastard', 'malaya', 'shenzi', 'mshenzi', 'mpumbavu', 'pumbavu'],

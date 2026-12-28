@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import Icon from '../Icon.vue';
 import { change, chat, line, send, writing } from '../../chat';
-import { say } from '../../store';
+import { can, say } from '../../store';
 import { t } from '../../i18n';
 /** Where a message is written: words, pictures, documents, a voice note, an answer to another message, and @names in a group. */
 const props = defineProps({ info: Object, reply: Object, edit: Object }); const emit = defineEmits(['done', 'sent']);
@@ -68,7 +68,7 @@ onBeforeUnmount(drop); defineExpose({ files });
     <form class="compose" @submit.prevent="go">
         <div v-if="reply || edit" class="about"><div><b>{{ edit ? t('Changing your message', 'Unabadili ujumbe wako') : reply.name }}</b><span>{{ line(edit ?? reply) }}</span></div><button type="button" class="round" :aria-label="t('Cancel', 'Ghairi')" @click="$emit('done')"><Icon name="close" /></button></div>
         <ul v-if="people.length" class="names"><li v-for="p in people" :key="p.id"><button type="button" @click="take(p)"><Avatar :name="p.name" :src="p.photo" :size="30" /> {{ p.name }}</button></li></ul>
-        <label v-if="info.leads && info.type === 'group' && !edit" class="loud"><input v-model="loud" type="checkbox" class="form-check-input"> {{ t('Send as an announcement: everyone gets a notice', 'Tuma kama tangazo: kila mtu atapata taarifa') }}</label>
+        <label v-if="!edit && ((info.leads && info.type === 'group') || (can.announce && info.type === 'announcement'))" class="loud"><input v-model="loud" type="checkbox" class="form-check-input"> {{ t('Send as an announcement: everyone gets a notice', 'Tuma kama tangazo: kila mtu atapata taarifa') }}</label>
         <div v-if="rec" class="row-in"><button type="button" class="round bad" :aria-label="t('Throw it away', 'Futa')" @click="drop"><Icon name="bin" :size="20" /></button><div class="rec" role="status"><i></i> {{ t('Recording', 'Inarekodi') }} <b class="num">{{ Math.floor(secs / 60) }}:{{ String(Math.floor(secs % 60)).padStart(2, '0') }}</b></div><button type="button" class="round go" :aria-label="t('Send the voice note', 'Tuma sauti')" @click="finish"><Icon name="send" :size="20" /></button></div>
         <div v-else class="row-in"><label v-if="chat.files && !edit" class="round" :title="t('Picture or document', 'Picha au hati')"><Icon name="clip" :size="22" /><span class="visually-hidden">{{ t('Picture or document', 'Picha au hati') }}</span><input type="file" class="visually-hidden" multiple :accept="accept" @change="choose"></label>
             <textarea ref="box" v-model="text" rows="1" maxlength="4000" dir="auto" :placeholder="t('Write a message', 'Andika ujumbe')" :aria-label="t('Write a message', 'Andika ujumbe')" @input="look" @keydown="key" @paste="paste"></textarea>

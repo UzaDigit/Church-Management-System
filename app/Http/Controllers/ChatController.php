@@ -47,7 +47,7 @@ class ChatController extends Controller
                 ->map(fn ($c) => $c->only(['id', 'name', 'description', 'purpose']) + ['picture' => $c->picture(), 'members' => $c->users_count, 'asked' => isset($asked[$c->id])]),
             'me' => ['hours' => $me->chat_hours, 'open' => $me->chat_open, 'photo' => $me->chat_photo, 'has_photo' => (bool) $me->photo_version, 'seen' => $me->chat_seen, 'leads' => $me->role !== 'member'],
             'blocked' => User::whereIn('id', DB::table('chat_blocks')->where('user_id', $me->id)->select('blocked_id'))->orderBy('name')->get(['id', 'name']),
-            'live' => $this->live->ready(),
+            'live' => $this->live->ready(), 'all' => Chat::setting()['all'] === 'members' || $me->may('announce'),
             'files' => $this->storage->ready() ? ['image' => Operating::get('chat_image'), 'voice' => Operating::get('chat_voice'), 'file' => Operating::get('chat_file'), 'types' => array_keys(config('kdtc.chat.file'))] : null,
             'edit' => Chat::setting()['edit'], 'delete' => Chat::setting()['delete'],
         ];
@@ -249,7 +249,7 @@ class ChatController extends Controller
         if ($conversation->type === 'group' && ($data['mentions'] ?? [])) {
             $row['mentions'] = Participant::where('conversation_id', $conversation->id)->whereIn('user_id', $data['mentions'])->where('user_id', '!=', $me->id)->pluck('user_id')->all() ?: null;
         }
-        $row['is_announcement'] = $conversation->type === 'announcement' || (($data['announcement'] ?? false) && $this->chat->leads($me, $conversation, $p));
+        $row['is_announcement'] = ($data['announcement'] ?? false) && ($this->chat->leads($me, $conversation, $p) || ($conversation->type === 'announcement' && $me->may('announce')));
         if ($data['ticket'] ?? null) {
             $file = rescue(fn () => Crypt::decrypt($data['ticket']), null, false);
             abort_unless($file && $file['user'] === $me->id && ($file['c'] ?? null) === $conversation->id && ! ChatMessage::where('file_key', $file['key'])->exists(), 422, __('The upload did not finish. Try again.'));

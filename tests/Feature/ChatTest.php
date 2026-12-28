@@ -185,7 +185,6 @@ class ChatTest extends TestCase
             $this->putJson("/api/chat/$c/members/{$b->id}/leader", ['on' => true])->assertForbidden();
             $this->postJson("/api/chat/$c/archive", ['on' => true])->assertForbidden();
             $this->deleteJson("/api/chat/$c")->assertForbidden();
-            $this->postJson('/api/chat/all-members')->assertForbidden();
         }
         // A leader changes some things of the group, and its name is not one of them.
         $this->actingAs($lead)->putJson("/api/chat/$c", ['name' => 'Jina langu', 'description' => 'Waimbaji', 'is_announcement_only' => true, 'may_ask' => false])->assertOk();
@@ -276,8 +275,13 @@ class ChatTest extends TestCase
         $this->assertSame(1, Notice::where('user_id', $a->id)->where('text_en', 'like', 'New announcement%')->count());
 
         $all = $this->actingAs($admin)->postJson('/api/chat/all-members')->assertOk()->json('id');
-        $this->say($admin, $all, 'Kwa wote')->assertOk();
-        $this->say($a, $all, 'Asante')->assertForbidden();
+        $this->say($admin, $all, 'Kwa wote', ['announcement' => true])->assertJsonPath('sent.announcement', true);
+        // Every member writes there too, but only as a message, not as an announcement.
+        $this->actingAs($a)->postJson('/api/chat/all-members')->assertOk();
+        $this->say($a, $all, 'Asante', ['announcement' => true])->assertOk()->assertJsonPath('sent.announcement', false);
+        $this->actingAs($admin)->putJson('/api/chat/admin/setting', ['all' => 'leaders'] + Chat::setting())->assertOk();
+        $this->say($a, $all, 'Tena')->assertForbidden();
+        $this->actingAs($a)->postJson('/api/chat/all-members')->assertForbidden();
         $this->actingAs($out)->getJson("/api/chat/$all")->assertOk()->assertSee('Kwa wote');
         // A leader may, once the administrator gives the permission.
         $kind = \App\Models\Leadership::create(['name_sw' => 'Msemaji', 'name_en' => 'Speaker', 'permissions' => ['announce']]);
