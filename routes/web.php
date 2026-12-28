@@ -133,6 +133,7 @@ Route::prefix('api')->group(function () {
             Route::get('changes', [ChatController::class, 'changes']);
             Route::get('session', [ChatController::class, 'session']);
             Route::get('waiting', [ChatController::class, 'waiting']);
+            Route::post('all-members', [ChatGroupController::class, 'announcements']);   // whoever may announce to all members
             Route::post('received', [ChatController::class, 'received']);
             Route::post('direct', [ChatController::class, 'direct'])->middleware('throttle:60,60,chat-direct');
             Route::put('settings', [ChatController::class, 'settings']);
@@ -150,7 +151,6 @@ Route::prefix('api')->group(function () {
             Route::middleware('can:admin')->group(function () {
                 Route::get('admin', [ChatGroupController::class, 'index']);
                 Route::put('admin/setting', [ChatGroupController::class, 'setting']);
-                Route::post('admin/announcements', [ChatGroupController::class, 'announcements']);
                 Route::put('admin/reports/{report}', [ChatGroupController::class, 'review'])->whereNumber('report');
                 Route::post('groups', [ChatGroupController::class, 'save']);
                 Route::delete('{conversation}', [ChatGroupController::class, 'destroy'])->whereNumber('conversation');

@@ -106,7 +106,7 @@ class Chat
             return $other && ! self::blocked($me->id, $other->id) && $this->mayTalk($me, $other) ? null : __('You cannot write to this person.');
         }
         if ($c->type === 'announcement') {
-            return $me->isAdmin() ? null : __('Only administrators write here.');
+            return $me->may('announce') ? null : __('Only those who may announce to all members write here.');
         }
         if ($p->isSilenced()) {
             return __('A leader has stopped you from writing here for now.');

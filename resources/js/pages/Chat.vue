@@ -22,7 +22,7 @@ const when = (s) => { const d = new Date(s * 1000); const day = `${d.getFullYear
 const preview = (c) => typingWords(c.id, c.type === 'direct') || (!c.last ? (c.type === 'direct' ? t('No messages yet', 'Bado hakuna ujumbe') : '') : `${c.last.type === 'system' ? '' : c.last.user_id === me.value.id ? t('You: ', 'Wewe: ') : c.type === 'direct' ? '' : `${c.last.name ?? ''}: `}${line(c.last)}`);
 const open = (n, m = null) => router.push({ name: 'chat', params: { id: n }, query: m ? { m } : {} });
 const write = async (user) => { try { const r = await change('POST', 'direct', { user_id: user }); fresh.value = false; await loadList(); open(r.id); } catch (e) { say(e.message); } };
-const announce = async () => { try { const r = await change('POST', 'admin/announcements'); await loadList(); open(r.id); } catch (e) { say(e.message); } };
+const announce = async () => { try { const r = await change('POST', 'all-members'); fresh.value = false; await loadList(); open(r.id); } catch (e) { say(e.message); } };
 const join = async (g) => { try { await change('POST', `${g.id}/ask`); await loadList(); } catch (e) { say(e.message); } };
 let wait; let turn = 0;
 watch(q, (w) => { clearTimeout(wait); found.value = []; if (w.trim().length < 2) return; wait = setTimeout(async () => { const n = ++turn; try { const r = await request('GET', `chat/search?q=${encodeURIComponent(w.trim())}`); if (n === turn && q.value === w) found.value = r.found; } catch { /* the names are still there */ } }, 400); });
@@ -38,7 +38,7 @@ const of = (f) => { const c = chat.conversations.find((x) => x.id === f.c); retu
             <div class="scroll"><p v-if="problem" class="text-danger p-3 mb-0">{{ problem }} <button type="button" class="btn btn-link p-0" @click="load">{{ t('Try again', 'Jaribu tena') }}</button></p>
                 <div v-if="tab === 'leaders'" class="p-2"><PeopleList leaders @pick="write" /></div>
                 <template v-else>
-                    <button v-if="can.admin && !q && tab !== 'unread'" type="button" class="tell" @click="announce"><Icon name="announce" :size="20" />{{ t('Announce to all of KDTC', 'Tangaza kwa KDTC wote') }}</button>
+                    <button v-if="can.announce && !q && tab !== 'unread'" type="button" class="tell" @click="announce"><Icon name="announce" :size="20" />{{ t('Write to all members', 'Waandikie wanachama wote') }}</button>
                     <button v-for="c in rows" :key="c.id" type="button" class="item" :class="{ on: c.id === id, news: c.unread }" @click="open(c.id)"><span class="face"><Avatar :name="title(c) ?? '?'" :src="c.type === 'announcement' ? '/logo.png' : c.picture" :size="50" /><i v-if="c.person && isOn(c.person.id)" :title="t('online', 'yupo mtandaoni')"></i></span>
                         <span class="mid"><span class="top"><b>{{ title(c) }}</b><time>{{ when(c.at) }}</time></span><span class="low"><span :class="{ live: typingWords(c.id, true) }">{{ preview(c) }}</span><Icon v-if="c.muted" name="quiet" :aria-label="t('Alerts are off', 'Taarifa zimezimwa')" /><i v-if="c.unread" class="num" :class="{ quiet: c.muted }">{{ c.unread }}</i></span></span></button>
                     <p v-if="chat.ready && !rows.length && !found.length" class="p-3 mb-0">{{ q ? t('Nothing was found.', 'Hakuna kilichopatikana.') : tab === 'unread' ? t('You have read everything.', 'Umesoma zote.') : tab === 'groups' ? t('You are not in a group yet.', 'Bado huna kikundi.') : t('Press New chat to write to a leader or member.', 'Bonyeza Anza mazungumzo kumwandikia kiongozi au mwanachama.') }}</p><p v-if="!chat.ready && !problem" class="p-3 mb-0">{{ t('Opening…', 'Inafungua…') }}</p>
@@ -48,7 +48,7 @@ const of = (f) => { const c = chat.conversations.find((x) => x.id === f.c); retu
         </section>
         <ChatRoom v-if="id" :id="id" :at="at" class="mid-room" @back="router.push({ name: 'chat' })" @info="info = !info" /><div v-else class="none"><Icon name="chat" :size="54" /><p>{{ t('Choose a conversation, or start a new one.', 'Chagua mazungumzo, au anza mapya.') }}</p></div>
         <ChatInfo v-if="info && id" :id="id" class="about-pane" @close="info = false" @write="write" @jump="(m) => { if (!wide()) info = false; open(id, m); }" @gone="info = false; router.push({ name: 'chat' })" />
-        <AppModal v-if="fresh" :title="t('Who do you want to write to?', 'Unataka kumwandikia nani?')" @close="fresh = false"><PeopleList @pick="write" /></AppModal><ChatMe v-if="mine" @close="mine = false" />
+        <AppModal v-if="fresh" :title="t('Who do you want to write to?', 'Unataka kumwandikia nani?')" @close="fresh = false"><button v-if="can.announce" type="button" class="all" @click="announce"><span><Icon name="people" :size="24" /></span><span><b>{{ t('All members', 'Wanachama wote') }}</b><small>{{ t('Everyone in KDTC gets your message', 'Kila mtu wa KDTC atapata ujumbe wako') }}</small></span></button><PeopleList @pick="write" /></AppModal><ChatMe v-if="mine" @close="mine = false" />
     </div>
 </template>
 
@@ -60,4 +60,5 @@ const of = (f) => { const c = chat.conversations.find((x) => x.id === f.c); retu
 .one .side-list { display: none; } .pane .mid-room { display: none; }
 @media (min-width: 992px) { .chat { grid-template-columns: 340px minmax(0, 1fr); } .one .side-list { display: flex; } .side-list { border-right: 1px solid var(--c-line); } .none { display: grid; place-content: center; justify-items: center; gap: 1rem; color: var(--t-dim); } }
 @media (min-width: 1200px) { .pane .mid-room { display: flex; } .pane { grid-template-columns: 340px minmax(0, 1fr) 320px; } .about-pane { border-left: 1px solid var(--c-line); } }
+.all { display: flex; align-items: center; gap: .7rem; width: 100%; margin-bottom: .8rem; padding: .6rem .4rem; border: 0; border-radius: .6rem; background: var(--c-wash); color: inherit; text-align: left; } .all > span:first-child { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--k-act); color: #fff; } .all > span:last-child { display: grid; } .all small { color: var(--t-dim); }
 </style>

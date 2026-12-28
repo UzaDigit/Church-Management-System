@@ -193,8 +193,9 @@ class ChatGroupController extends Controller
     // ---------------------------------------------------------------- to everyone, reports, rules
 
     /** The place for announcements to all of KDTC. The first time, everybody is put in it. */
-    public function announcements()
+    public function announcements(Request $request)
     {
+        abort_unless($request->user()->may('announce'), 403);
         $c = $this->chat->announcements();
         $this->chat->joinAnnouncements(User::active()->pluck('id')->all());
 

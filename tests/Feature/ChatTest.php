@@ -185,7 +185,7 @@ class ChatTest extends TestCase
             $this->putJson("/api/chat/$c/members/{$b->id}/leader", ['on' => true])->assertForbidden();
             $this->postJson("/api/chat/$c/archive", ['on' => true])->assertForbidden();
             $this->deleteJson("/api/chat/$c")->assertForbidden();
-            $this->postJson('/api/chat/admin/announcements')->assertForbidden();
+            $this->postJson('/api/chat/all-members')->assertForbidden();
         }
         // A leader changes some things of the group, and its name is not one of them.
         $this->actingAs($lead)->putJson("/api/chat/$c", ['name' => 'Jina langu', 'description' => 'Waimbaji', 'is_announcement_only' => true, 'may_ask' => false])->assertOk();
@@ -275,10 +275,15 @@ class ChatTest extends TestCase
         $this->say($lead, $c, 'Ibada saa tatu', ['announcement' => true])->assertJsonPath('sent.announcement', true);
         $this->assertSame(1, Notice::where('user_id', $a->id)->where('text_en', 'like', 'New announcement%')->count());
 
-        $all = $this->actingAs($admin)->postJson('/api/chat/admin/announcements')->assertOk()->json('id');
+        $all = $this->actingAs($admin)->postJson('/api/chat/all-members')->assertOk()->json('id');
         $this->say($admin, $all, 'Kwa wote')->assertOk();
         $this->say($a, $all, 'Asante')->assertForbidden();
         $this->actingAs($out)->getJson("/api/chat/$all")->assertOk()->assertSee('Kwa wote');
+        // A leader may, once the administrator gives the permission.
+        $kind = \App\Models\Leadership::create(['name_sw' => 'Msemaji', 'name_en' => 'Speaker', 'permissions' => ['announce']]);
+        $speaker = $this->person('leader', ['leadership_id' => $kind->id]);
+        $this->actingAs($speaker)->postJson('/api/chat/all-members')->assertOk()->assertJsonPath('id', $all);
+        $this->say($speaker, $all, 'Karibuni nyote')->assertOk();
         $late = $this->person();
         $this->actingAs($late)->getJson('/api/chat')->assertJsonPath('conversations.0.id', $all);
         $this->getJson("/api/chat/$all")->assertSee('Kwa wote');
