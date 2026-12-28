@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 /** All the figures of the KDTC quarterly, half-year or annual report. The words are kept in period_reports. */
 class OrganisationReport
 {
-    public function __construct(private FinancialStatement $statement, private ReportBuilder $analytics, private Growth $growth) {}
+    public function __construct(private FinancialStatement $statement, private ReportBuilder $analytics, private Growth $growth, private SalvationReport $salvation) {}
 
     public function build(string $type, int $year, int $number): array
     {
@@ -56,6 +56,7 @@ class OrganisationReport
             'calling' => CallingAssessment::whereBetween('completed_at', [$from->startOfDay(), $to->endOfDay()])->distinct()->count('user_id'),
             'care' => ['opened' => FollowUp::whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])->count(), 'done' => FollowUp::whereBetween('done_on', [$a, $b])->count(),
                 'saved' => MemberDetail::where('saved', 'yes')->whereBetween('saved_when', [substr($a, 0, 7), substr($b, 0, 7)])->count()],
+            'salvation' => $this->salvation->build($from, $to),
             'partners' => $this->partners($from, $to),
             'departments' => $this->departments($a, $b),
             'department_reports' => DepartmentReport::where(['type' => $type, 'year' => $year, 'number' => $number])->whereNotNull('sent_at')->get()->map(fn ($d) => ['department_id' => $d->department_id, 'by' => $d->written_by] + $d->texts),

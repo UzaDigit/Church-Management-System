@@ -220,6 +220,13 @@ class ReportDocument
             $d->table([$this->t('What', 'Jambo'), $this->t('Number', 'Idadi')], $rows, ['widths' => [78, 22]]);
         }
 
+        if ($has('salvation') && isset($r['salvation'])) {
+            $say = fn ($en, $sw) => $this->t($en, $sw);
+            $d->heading($this->t('Salvation', 'Wokovu'))->table([$this->t('Status', 'Hali'), $this->t('People', 'Watu')], AnalyticsDocument::status($r['salvation'], $say), ['widths' => [78, 22]])
+                ->heading($this->t('Results of those finished', 'Matokeo ya waliokamilishwa'), 2)->table([$this->t('Result', 'Matokeo'), $this->t('People', 'Watu')], AnalyticsDocument::results($r['salvation'], $say), ['widths' => [78, 22]])
+                ->heading($this->t('What active members say today', 'Wanachama hai wanavyosema leo'), 2)->table([$this->t('Answer', 'Jibu'), $this->t('Members', 'Wanachama')], AnalyticsDocument::standing($r['salvation'], $say), ['widths' => [78, 22]]);
+        }
+
         if ($has('activities')) {
             $a = $r['activities'];
             $d->heading($this->t('Activities', 'Shughuli'))->heading($this->t('Weekly discipleship', 'Uanafunzi wa kila wiki'), 2);

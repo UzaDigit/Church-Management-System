@@ -20,7 +20,7 @@ class GrowthAnalysis
         $users = User::active()->orderBy('name')->get(['id', 'name', 'phone', 'department_id', 'position', 'weeks_completed', 'completed_on']);
         $checks = GrowthCheck::whereIn('user_id', $users->pluck('id'))->orderBy('taken_on')->orderBy('id')->get()->groupBy('user_id');
         $steps = $this->growth->steps($users);
-        $followed = FollowUp::whereNull('done_on')->pluck('user_id')->flip();
+        $followed = FollowUp::whereNull('done_on')->whereNotNull('user_id')->pluck('user_id')->flip();
 
         [$shown, $hidden] = $users->filter(fn ($u) => isset($checks[$u->id]))->partition(fn ($u) => $checks[$u->id]->last()->for_leaders);
         $people = $shown->map(function (User $u) use ($checks, $steps, $followed) {

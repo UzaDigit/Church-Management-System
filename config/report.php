@@ -14,6 +14,7 @@ return [
     'growth' => ['sw' => 'Ukuaji wa kiroho', 'en' => 'Spiritual growth', 'figures' => ['growth']],
     'classes' => ['sw' => 'Madarasa na vyeti', 'en' => 'Classes and certificates', 'figures' => ['classes', 'certificates']],
     'community' => ['sw' => 'Shuhuda, maombi, Biblia na maktaba', 'en' => 'Testimonies, prayer, Bible and library', 'figures' => ['community', 'bible', 'library', 'calling', 'care']],
+    'salvation' => ['sw' => 'Wokovu', 'en' => 'Salvation', 'figures' => ['salvation']],
     'activities' => ['sw' => 'Shughuli na programu', 'en' => 'Activities and programmes', 'figures' => ['activities'], 'texts' => ['activities']],
     'partners' => ['sw' => 'Makanisa na taasisi washirika', 'en' => 'Partner churches and organisations', 'figures' => ['partners']],
     'projects' => ['sw' => 'Miradi', 'en' => 'Projects', 'figures' => ['projects'], 'texts' => ['projects']],

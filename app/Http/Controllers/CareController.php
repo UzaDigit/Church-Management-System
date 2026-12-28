@@ -6,6 +6,7 @@ use App\Support\Operating;
 use App\Support\Choices;
 use App\Models\Activity;
 use App\Models\FollowUp;
+use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -22,11 +23,11 @@ class CareController extends Controller
         $manage = $me->managesCare();
 
         return [
-            'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->when(! $me->isAdmin(), fn ($q) => $q->where('user_id', '!=', $me->id))   // one's own is for others to handle
+            'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->when(! $me->isAdmin(), fn ($q) => $q->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', '!=', $me->id)))   // one's own is for others to handle
                 ->orderByRaw('done_on is not null')->latest('id')->limit(300)->get()
-                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to']) + ['user_id' => $f->user_id, 'name' => $f->user->name, 'why_en' => $f->why('en'), 'why_sw' => $f->why('sw'), 'mine' => $f->assigned_to === $me->id,
+                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to', 'result', 'call_time']) + ['user_id' => $f->user_id, 'name' => $f->name(), 'guest' => ! $f->user_id, 'region' => $f->guest_region, 'why_en' => $f->why('en'), 'why_sw' => $f->why('sw'), 'mine' => $f->assigned_to === $me->id,
                     // The contact goes to the one who was given it, and to nobody else.
-                    'phone' => $f->assigned_to === $me->id ? $f->user->phone : null, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
+                    'phone' => $f->assigned_to === $me->id ? $f->phone() : null, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
             'absent' => $manage ? $this->absent() : [],
             'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
         ];
@@ -59,7 +60,15 @@ class CareController extends Controller
     public function finish(Request $request, FollowUp $follow)
     {
         abort_unless($request->user()->managesCare() || $follow->assigned_to === $request->user()->id, 403);
-        $follow->update($request->validate(['outcome' => 'required|string|max:1000']) + ['done_on' => now()->toDateString()]);
+        $about = $follow->reason === 'salvation';   // its result goes to the salvation report
+        abort_if($follow->done_on && ! $about, 409, __('Already handled.'));
+        $data = $request->validate(['outcome' => [$about ? 'nullable' : 'required', 'string', 'max:1000']] + ($about ? ['result' => ['required', Rule::in(array_keys(FollowUp::RESULTS))]] : []), ['result.required' => __('Choose the result.')]);
+        DB::transaction(function () use ($follow, $data) {
+            $follow->update($data + ['done_on' => $follow->done_on ?? now()->toDateString()]);
+            if ($follow->user_id && in_array($follow->result, ['saved', 'already'], true) && MemberDetail::where('user_id', $follow->user_id)->value('saved') !== 'yes') {
+                MemberDetail::updateOrCreate(['user_id' => $follow->user_id], ['saved' => 'yes', 'saved_when' => $follow->result === 'saved' ? substr((string) $follow->done_on, 0, 7) : null, 'saved_ready' => null]);
+            }
+        });
 
         return $this->done(__('Saved'));
     }
@@ -74,7 +83,7 @@ class CareController extends Controller
         }
         $present = DB::table('activity_user')->whereIn('activity_id', $sessions->pluck('id'))->where('attended', true)->distinct()->pluck('user_id');
 
-        return User::active()->whereNotIn('id', $present)->whereNotIn('id', FollowUp::whereNull('done_on')->pluck('user_id'))
+        return User::active()->whereNotIn('id', $present)->whereNotIn('id', FollowUp::whereNull('done_on')->whereNotNull('user_id')->pluck('user_id'))
             ->where('joined_on', '<=', $sessions->last()->starts_on)->orderBy('name')->limit(200)->get(['id', 'name', 'phone']);
     }
 }

@@ -25,3 +25,7 @@ export const TOPICS = { join: () => t('Joining KDTC', 'Kujiunga na KDTC'), passw
 export const TEAMS = { leadership: () => t('Leadership', 'Uongozi'), management: () => t('Management', 'Menejimenti') };
 /** What the leader of a department writes about; the keys are in DepartmentReport::FIELDS. */
 export const DEPARTMENT = () => [['work', t('Work done', 'Kazi zilizofanyika')], ['achievements', t('Achievements', 'Mafanikio')], ['challenges', t('Challenges', 'Changamoto')], ['plans', t('Plans for the next period', 'Mipango ya kipindi kijacho')], ['needs', t('What the department needs', 'Mahitaji ya idara')]];
+/** The salvation report: how a follow-up ended, and what the figures of App\Services\SalvationReport are called. */
+export const RESULTS = { saved: () => t('Received Jesus', 'Amempokea Yesu'), already: () => t('Was already saved', 'Alikuwa ameokoka tayari'), talking: () => t('Still thinking', 'Bado anatafakari'), declined: () => t('Does not want to go on', 'Hataki kuendelea'), unreached: () => t('Could not be reached', 'Hakupatikana'), none: () => t('Not recorded', 'Hayakurekodiwa') };
+export const TIMES = { any: () => t('Any time', 'Muda wowote'), morning: () => t('Morning', 'Asubuhi'), afternoon: () => t('Afternoon', 'Mchana'), evening: () => t('Evening', 'Jioni') };
+export const STANDING = { saved: () => t('Saved', 'Wameokoka'), ready: () => t('Ready to be saved', 'Wako tayari kuokoka'), talk: () => t('Want to talk first', 'Wanataka kuzungumza kwanza'), not_yet: () => t('Not yet', 'Bado'), unknown: () => t('Have not answered', 'Hawajajibu') };

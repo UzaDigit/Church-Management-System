@@ -8,6 +8,7 @@ import { reportTitle } from '../period';
 import BarList from './BarList.vue';
 import ColumnChart from './ColumnChart.vue';
 import StatementBody from './StatementBody.vue';
+import SalvationStatus from './SalvationStatus.vue';
 /** The KDTC report as it is read, printed or made a PDF. Only the parts in the list are drawn; for a member the server has already left out the others. */
 const props = defineProps({ d: Object, parts: Array });
 const d = computed(() => props.d); const r = computed(() => props.d.figures); const x = computed(() => props.d.texts);
@@ -58,6 +59,8 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
                 <p>{{ t('Testimonies approved', 'Shuhuda zilizokubaliwa') }}: <b>{{ r.community.testimonies }}</b><template v-if="r.community.testimonies"> ({{ Object.entries(r.community.categories).map(([k, v]) => word('testimonies', k) + ' ' + v).join(', ') }})</template> · {{ t('prayer requests', 'maombi ya kuombewa') }}: <b>{{ r.community.prayers }}</b>, {{ t('answered', 'yaliyojibiwa') }}: <b>{{ r.community.answered }}</b></p>
                 <div v-if="r.bible" class="kpis"><div v-for="k in community" :key="k[1]"><b class="num">{{ k[0].toLocaleString('en-US') }}</b><span>{{ k[1] }}</span></div></div>
                 <p v-if="r.library?.added" class="mt-3 mb-0">{{ t('Added to the library', 'Yaliyoongezwa Maktaba') }}: {{ Object.entries(r.library.kinds).map(([k, v]) => `${KINDS[k]?.() ?? k} ${v}`).join(', ') }}.</p></section>
+
+            <section v-if="has('salvation') && r.salvation"><h3>{{ t('Salvation', 'Wokovu') }}</h3><SalvationStatus :s="r.salvation" /></section>
 
             <section v-if="has('activities')"><h3>{{ t('Activities', 'Shughuli') }}</h3>
                 <h4>{{ t('Weekly discipleship', 'Uanafunzi wa kila wiki') }}</h4><table v-if="r.activities.weekly.length" class="table"><thead><tr><th>{{ t('Session', 'Kipindi') }}</th><th class="text-end">{{ t('Held', 'Vilivyofanyika') }}</th><th class="text-end">{{ t('Average attendance', 'Wastani wa mahudhurio') }}</th></tr></thead><tbody><tr v-for="w in r.activities.weekly" :key="w.title_sw"><td>{{ tr(w, 'title') }}</td><td class="text-end">{{ w.sessions }}</td><td class="text-end">{{ w.recorded ? w.average : t('not recorded', 'haijarekodiwa') }}</td></tr></tbody></table><p v-else>{{ t('None recorded.', 'Hakuna iliyorekodiwa.') }}</p>

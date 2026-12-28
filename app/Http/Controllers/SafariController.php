@@ -4,12 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\FollowUp;
+use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Phone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
-/** The short journey of salvation (resources/js/safari.js). Only a question a member chooses to send comes here; the rest stays on the phone. */
+/** The short journey of salvation (resources/js/safari.js). Only what someone chooses to send comes here, and that they finished; the rest stays on the phone. */
 class SafariController extends Controller
 {
     /** Only what an administrator changed; the original words are in the app itself. */
@@ -38,17 +43,60 @@ class SafariController extends Controller
     {
         $data = $request->validate(['question' => 'required|string|min:3|max:500', 'stop' => 'nullable|integer|between:1,4']);
         $user = $request->user();
-        $text = 'Safari Fupi: '.$data['question'];
-        $open = FollowUp::where('user_id', $user->id)->where('reason', 'salvation')->whereNull('done_on')->latest('id')->first();
-        if ($open) {
-            $open->update(['note' => mb_substr(trim($open->note."\n".$text), -1000)]);
-        } else {
-            FollowUp::create(['user_id' => $user->id, 'reason' => 'salvation', 'note' => $text, 'created_by' => $user->id]);
-        }
+        $open = $this->keep(['user_id' => $user->id], 'Safari Fupi: '.$data['question']);
         // The question itself is only on the page of member care, not in the notice or its email.
-        $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $open?->assigned_to)->pluck('id');
+        $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $open->assigned_to)->pluck('id');
         Notice::send($team, "{$user->name} has a question about salvation. Open it to read.", "{$user->name} ana swali kuhusu wokovu. Fungua kulisoma.", 'care', 'salvation');
 
         return $this->done();
+    }
+
+    /** "Yes, I want to be saved": someone from KDTC will pray with them. A member is known already; a visitor gives a name and phone. */
+    public function yes(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate(['call_time' => ['required', Rule::in(FollowUp::TIMES)], 'note' => 'nullable|string|max:500'] + ($user ? [] : ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted']),
+            ['agree.accepted' => __('Tick to agree, so that KDTC may contact you.')]);
+        if ($user) {
+            $who = ['user_id' => $user->id];
+            MemberDetail::where('user_id', $user->id)->value('saved') === 'yes' || MemberDetail::updateOrCreate(['user_id' => $user->id], ['saved' => 'no', 'saved_when' => null, 'saved_ready' => 'yes']);
+        } else {
+            $phone = Phone::normalize($data['phone']);
+            Phone::valid($phone) || throw ValidationException::withMessages(['phone' => __('Check the phone number.')]);
+            $who = ['user_id' => null, 'guest_phone' => $phone];
+        }
+        $row = $this->keep($who, $data['note'] ?? null, ['call_time' => $data['call_time']] + ($user ? [] : ['guest_name' => $data['name'], 'guest_region' => $data['region'] ?? null]));
+        $name = $row->name();
+        $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $row->assigned_to)->pluck('id');
+        Notice::send($team, "$name wants to be saved and asks for prayer. Please choose who will contact them.", "$name anataka kuokoka na anaomba kuombewa. Tafadhali chagua wa kuwasiliana naye.", 'care', 'salvation');
+
+        return $user ? $this->done(__('Sent')) : ['message' => __('Sent')];
+    }
+
+    /** Someone came to the last stop. A visitor is only counted; a member once, and once more if they were saved since. */
+    public function finished(Request $request)
+    {
+        $was = $request->validate(['was_saved' => 'required|boolean'])['was_saved'];
+        $user = $request->user();
+        if ($user) {
+            $was = $was || MemberDetail::where('user_id', $user->id)->value('saved') === 'yes';
+            DB::table('journey_ends')->insertOrIgnore(['user_id' => $user->id, 'was_saved' => $was, 'ended_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        } else {
+            DB::table('journey_ends')->insert(['user_id' => null, 'was_saved' => (bool) $was, 'ended_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return ['message' => ''];
+    }
+
+    /** One open salvation follow-up for each person; what they write later is added to it. */
+    private function keep(array $who, ?string $text, array $more = []): FollowUp
+    {
+        $open = FollowUp::where($who)->where('reason', 'salvation')->whereNull('done_on')->latest('id')->first();
+        if (! $open) {
+            return FollowUp::create($who + $more + ['reason' => 'salvation', 'note' => $text, 'created_by' => $who['user_id']]);
+        }
+        $open->update($more + ['note' => $text ? mb_substr(trim($open->note."\n".$text), -1000) : $open->note]);
+
+        return $open;
     }
 }

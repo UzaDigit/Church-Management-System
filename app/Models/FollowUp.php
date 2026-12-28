@@ -7,7 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 
 class FollowUp extends Model
 {
+    /** How a salvation follow-up ended. [English, Swahili] */
+    public const RESULTS = [
+        'saved' => ['Received Jesus', 'Amempokea Yesu'], 'already' => ['Was already saved', 'Alikuwa ameokoka tayari'], 'talking' => ['Still thinking', 'Bado anatafakari'],
+        'declined' => ['Does not want to go on', 'Hataki kuendelea'], 'unreached' => ['Could not be reached', 'Hakupatikana'],
+    ];
+
+    public const TIMES = ['any', 'morning', 'afternoon', 'evening'];
+
     protected $guarded = ['id'];
+
+    /** The member, or the visitor who sent their own name and phone. */
+    public function name(): string { return $this->user?->name ?? (string) $this->guest_name; }
+
+    public function phone(): ?string { return $this->user ? $this->user->phone : $this->guest_phone; }
 
     public function user() { return $this->belongsTo(User::class); }
 
@@ -15,7 +28,7 @@ class FollowUp extends Model
     public function why(string $lang): string
     {
         $sw = $lang === 'sw';
-        $ready = $this->reason === 'salvation' ? $this->user->details()->value('saved_ready') : null;
+        $ready = $this->reason === 'salvation' ? ($this->user_id ? $this->user->details()->value('saved_ready') : 'yes') : null;
 
         return match ($ready) {
             'yes' => $sw ? 'yuko tayari kuokoka' : 'is ready to be saved',
@@ -34,14 +47,14 @@ class FollowUp extends Model
     public function takeBackFrom(?int $userId): void
     {
         if ($userId) {
-            Notice::where('user_id', $userId)->where('page', 'care')->whereIn('text_en', [$this->words('en'), 'Please follow up a member: '.$this->user->name])->delete();
-            Notice::send($userId, "{$this->user->name} will be followed up by someone else. Thank you.", "{$this->user->name} atafuatiliwa na mtu mwingine. Asante.", 'care', 'care', self: true);
+            Notice::where('user_id', $userId)->where('page', 'care')->whereIn('text_en', [$this->words('en'), 'Please follow up a member: '.$this->name()])->delete();
+            Notice::send($userId, "{$this->name()} will be followed up by someone else. Thank you.", "{$this->name()} atafuatiliwa na mtu mwingine. Asante.", 'care', 'care', self: true);
         }
     }
 
     private function words(string $lang): string
     {
-        return $lang === 'sw' ? "Tafadhali mfuatilie {$this->user->name}: {$this->why('sw')}. Simu: {$this->user->phone}" : "Please follow up {$this->user->name}: {$this->why('en')}. Phone: {$this->user->phone}";
+        return $lang === 'sw' ? "Tafadhali mfuatilie {$this->name()}: {$this->why('sw')}. Simu: {$this->phone()}" : "Please follow up {$this->name()}: {$this->why('en')}. Phone: {$this->phone()}";
     }
 
     public function assignee() { return $this->belongsTo(User::class, 'assigned_to'); }

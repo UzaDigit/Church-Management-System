@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Analytics
 {
-    public const SECTIONS = ['mine', 'team', 'overview', 'members', 'engagement', 'discipleship', 'finance', 'departments', 'partners', 'community'];
+    public const SECTIONS = ['mine', 'team', 'overview', 'members', 'engagement', 'discipleship', 'finance', 'departments', 'partners', 'community', 'salvation'];
 
     private CarbonImmutable $from;
 
@@ -49,7 +49,7 @@ class Analytics
 
     private ?Collection $engaged = null;
 
-    public function __construct(private Growth $growth) {}
+    public function __construct(private Growth $growth, private SalvationReport $salvation) {}
 
     /** The sections this person may open, in the order of the tabs. Whoever may read the KDTC report sees them all; other leaders see what they look after; a member sees only their own. */
     public static function open(User $me): array
@@ -58,7 +58,7 @@ class Analytics
         $may = [
             'overview' => $all, 'members' => $all || $me->may('members'), 'engagement' => $all || $me->takesAttendance() || $me->managesCare() || $me->may('members'),
             'discipleship' => $all || $me->managesClasses() || $me->may('bible'), 'finance' => $all, 'departments' => $all, 'partners' => $all,
-            'community' => $all || $me->managesCare() || $me->may('testimonies') || $me->may('prayer'), 'team' => $me->may('department') && $me->department_id !== null, 'mine' => true,
+            'community' => $all || $me->managesCare() || $me->may('testimonies') || $me->may('prayer'), 'salvation' => $all || $me->managesCare(), 'team' => $me->may('department') && $me->department_id !== null, 'mine' => true,
         ];
 
         return array_keys(array_filter($may));
@@ -391,6 +391,23 @@ class Analytics
             'reasons' => $care->groupBy('reason')->map(fn ($g, $k) => ['key' => $k, 'opened' => $g->count(), 'done' => $g->whereNotNull('done_on')->count()])->sortByDesc('opened')->values(),
             'care_days' => $done->isEmpty() ? null : round($done->avg(fn ($c) => max(0, CarbonImmutable::parse(substr($c->created_at, 0, 10))->diffInDays($c->done_on))), 1), 'care_done' => $done->count(),
             'library' => DB::table('resources')->where('for_class', false)->whereNull('suspended_at')->groupBy('kind')->selectRaw('kind, count(*) as n')->pluck('n', 'kind')->map(fn ($n, $k) => ['key' => $k, 'value' => (int) $n])->values(),
+        ];
+    }
+
+    /** From the short journey and the answer about salvation, to what member care reported. */
+    private function salvation(): array
+    {
+        $care = fn () => DB::table('follow_ups')->where('reason', 'salvation');
+        $asked = $care()->leftJoin('users', 'users.id', '=', 'follow_ups.user_id')->leftJoin('member_details', 'member_details.user_id', '=', 'follow_ups.user_id')
+            ->whereBetween('follow_ups.created_at', [$this->from->startOfDay(), $this->to->endOfDay()])->get(['follow_ups.user_id', 'follow_ups.guest_region', 'users.region', 'member_details.gender', 'member_details.age_group', 'follow_ups.result']);
+        // Too few answers could point to one person, so they are left out.
+        $share = fn (string $key) => ($told = $asked->pluck($key)->filter())->count() < config('growth.smallest_group') ? [] : collect(config("about.$key.options"))->map(fn ($w, $k) => ['label_sw' => $w[0], 'label_en' => $w[1], 'value' => $told->filter(fn ($x) => $x === $k)->count()])->filter(fn ($r) => $r['value'])->values()->all();
+
+        return [
+            'sum' => $this->salvation->build($this->from, $this->to), 'journey' => ['saved' => $this->by(DB::table('journey_ends')->where('was_saved', true), 'ended_on'), 'others' => $this->by(DB::table('journey_ends')->where('was_saved', false), 'ended_on')],
+            'asked' => $this->by($care(), 'created_at'), 'closed' => $this->by($care(), 'done_on'), 'received' => $this->by($care()->where('result', 'saved'), 'done_on'),
+            'regions' => $asked->groupBy(fn ($r) => ($r->user_id ? $r->region : $r->guest_region) ?: '')->map(fn ($g, $k) => ['name' => $k, 'asked' => $g->count(), 'received' => $g->where('result', 'saved')->count()])->sortByDesc('asked')->values(),
+            'gender' => $share('gender'), 'age_group' => $share('age_group'),
         ];
     }
 }

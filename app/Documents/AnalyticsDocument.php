@@ -2,6 +2,7 @@
 
 namespace App\Documents;
 
+use App\Models\FollowUp;
 use App\Support\Choices;
 
 /** The advanced analytics as a Word or an Excel file. The same figures as resources/js/components/AnalyticsSection.vue; $parts = [section => the answer of Analytics::build]. */
@@ -14,7 +15,7 @@ class AnalyticsDocument
         'cards' => ['members' => ['Active members', 'Wanachama hai'], 'engaged' => ['Members taking part', 'Wanachama wanaoshiriki'], 'visits' => ['Attendances', 'Mahudhurio'], 'chapters' => ['Bible chapters read', 'Sura za Biblia zilizosomwa'], 'graduates' => ['Graduates', 'Waliohitimu'], 'testimonies' => ['Testimonies', 'Shuhuda'], 'income' => ['Income, TZS', 'Mapato, TZS'], 'spent' => ['Expenses, TZS', 'Matumizi, TZS']],
     ];
 
-    private const TITLES = ['mine' => ['My own analytics', 'Takwimu zangu'], 'team' => ['My team', 'Timu yangu'], 'overview' => ['Overview', 'Picha kamili'], 'members' => ['Members', 'Wanachama'], 'engagement' => ['Engagement', 'Ushiriki'], 'discipleship' => ['Discipleship', 'Uanafunzi'], 'finance' => ['Finance', 'Fedha'], 'departments' => ['Departments', 'Idara'], 'partners' => ['Partners', 'Washirika'], 'community' => ['Care and testimonies', 'Huduma na shuhuda']];
+    private const TITLES = ['mine' => ['My own analytics', 'Takwimu zangu'], 'team' => ['My team', 'Timu yangu'], 'overview' => ['Overview', 'Picha kamili'], 'members' => ['Members', 'Wanachama'], 'engagement' => ['Engagement', 'Ushiriki'], 'discipleship' => ['Discipleship', 'Uanafunzi'], 'finance' => ['Finance', 'Fedha'], 'departments' => ['Departments', 'Idara'], 'partners' => ['Partners', 'Washirika'], 'community' => ['Care and testimonies', 'Huduma na shuhuda'], 'salvation' => ['Salvation', 'Wokovu']];
 
     private const MONTHS = ['sw' => ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'], 'en' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']];
 
@@ -181,6 +182,36 @@ class AnalyticsDocument
                 $this->table($this->t('Why members were followed up', 'Sababu za kufuatiliwa'), [$this->t('Reason', 'Sababu'), $this->t('Opened', 'Zilizofunguliwa'), $this->t('Finished', 'Zilizokamilika')], collect($d['reasons'])->map(fn ($r) => [Choices::word('care', $r['key']), $r['opened'], $r['done']])),
                 $this->table($this->t('The library', 'Maktaba'), [$this->t('Kind', 'Aina'), $this->t('Number', 'Idadi')], collect($d['library'])->map(fn ($k) => [$this->word('kinds', $k['key']), $k['value']]))],
         ];
+    }
+
+    private function salvation(array $d): array
+    {
+        [$s, $st] = [$d['sum'], $d['sum']['standing']];
+
+        return [
+            [$this->card('To follow up about salvation', 'Wa kufuatiliwa kuhusu wokovu', $d['asked']), $this->card('Finished by KDTC', 'Waliokamilishwa na KDTC', $d['closed']), $this->card('Received Jesus', 'Waliompokea Yesu', $d['received']), $this->card('Already saved, finished the short journey', 'Waliookoka waliomaliza Safari Fupi', $d['journey']['saved'])],
+            [$this->table($this->t('Salvation status', 'Hali ya wokovu'), [$this->t('Status', 'Hali'), $this->t('People', 'Watu')], self::status($s, fn ($en, $sw) => $this->t($en, $sw))),
+                $this->table($this->t('Results of those finished', 'Matokeo ya waliokamilishwa'), [$this->t('Result', 'Matokeo'), $this->t('People', 'Watu')], self::results($s, fn ($en, $sw) => $this->t($en, $sw)), 1, true),
+                $this->table($this->t('What active members say today', 'Wanachama hai wanavyosema leo'), [$this->t('Answer', 'Jibu'), $this->t('Members', 'Wanachama')], self::standing($s, fn ($en, $sw) => $this->t($en, $sw)), 1, true),
+                $this->movement($this->t('Movement', 'Mwenendo'), [$this->t('To follow up', 'Wa kufuatiliwa') => $d['asked']['now'], $this->t('Finished', 'Waliokamilishwa') => $d['closed']['now'], $this->t('Received Jesus', 'Waliompokea Yesu') => $d['received']['now'], $this->t('Already saved, finished the short journey', 'Waliookoka waliomaliza Safari Fupi') => $d['journey']['saved']['now']]),
+                $this->table($this->t('By region', 'Kwa mkoa'), [$this->t('Region', 'Mkoa'), $this->t('To follow up', 'Wa kufuatiliwa'), $this->t('Received Jesus', 'Waliompokea Yesu')], collect($d['regions'])->map(fn ($r) => [$r['name'] ?: $this->t('Not given', 'Haijajazwa'), $r['asked'], $r['received']])),
+                $this->table($this->t('Gender', 'Jinsia'), [$this->t('Gender', 'Jinsia'), $this->t('To follow up', 'Wa kufuatiliwa')], collect($d['gender'])->map(fn ($r) => [$this->name($r, 'label'), $r['value']]), 1, true),
+                $this->table($this->t('Age group', 'Umri'), [$this->t('Age group', 'Umri'), $this->t('To follow up', 'Wa kufuatiliwa')], collect($d['age_group'])->map(fn ($r) => [$this->name($r, 'label'), $r['value']]), 1, true)],
+        ];
+    }
+
+    /** Rows of SalvationReport::build, also used by the KDTC report. $t(English, Swahili) chooses the language. */
+    public static function status(array $s, callable $t): array
+    {
+        return [[$t('To follow up about salvation', 'Wa kufuatiliwa kuhusu wokovu'), $s['asked']], [$t('of these, not members', 'kati yao, wasio wanachama'), $s['visitors']], [$t('Waiting for someone to be chosen', 'Wanasubiri kupewa mtu'), $s['waiting']], [$t('Being followed up', 'Wanafuatiliwa'), $s['progress']],
+            [$t('Finished by KDTC', 'Waliokamilishwa na KDTC'), $s['done']], [$t('Members saved in this period', 'Wanachama waliookoka kipindi hiki'), $s['members_saved']], [$t('Already saved, finished the short journey', 'Waliookoka tayari, waliomaliza Safari Fupi'), $s['ends']['saved']], [$t('Not yet saved, finished the short journey', 'Ambao bado hawajaokoka, waliomaliza Safari Fupi'), $s['ends']['others']]];
+    }
+
+    public static function results(array $s, callable $t): array { return collect($s['results'])->map(fn ($r) => [$t(...(FollowUp::RESULTS[$r['key']] ?? ['Not recorded', 'Hayakurekodiwa'])), $r['value']])->all(); }
+
+    public static function standing(array $s, callable $t): array
+    {
+        return collect(['saved' => ['Saved', 'Wameokoka'], 'ready' => ['Ready to be saved', 'Wako tayari kuokoka'], 'talk' => ['Want to talk first', 'Wanataka kuzungumza kwanza'], 'not_yet' => ['Not yet', 'Bado'], 'unknown' => ['Have not answered', 'Hawajajibu']])->map(fn ($w, $k) => [$t(...$w), $s['standing'][$k]])->values()->all();
     }
 
     // ---------- Files ----------

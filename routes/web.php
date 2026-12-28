@@ -68,6 +68,8 @@ Route::prefix('api')->group(function () {
     Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::get('public/safari', [SafariController::class, 'words']);
+    Route::post('public/safari/yes', [SafariController::class, 'yes'])->middleware('throttle:8,60,safari-yes');
+    Route::post('public/safari/finished', [SafariController::class, 'finished'])->middleware('throttle:20,60,safari-end');
     Route::get('public/partners', [PartnerPageController::class, 'index']);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');

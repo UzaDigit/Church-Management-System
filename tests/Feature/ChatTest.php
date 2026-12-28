@@ -558,4 +558,50 @@ class ChatTest extends TestCase
         $this->putJson('/api/safari/words', ['texts' => [], 'questions' => null])->assertOk();
         $this->assertNull($this->getJson('/api/public/safari')->json('questions'));
     }
+
+    public function test_someone_asks_to_be_saved_and_the_result_is_in_the_salvation_report(): void
+    {
+        [$a, $old, $admin, $helper] = [$this->person(), $this->person(), $this->person('admin'), $this->person()];
+        \App\Models\MemberDetail::create(['user_id' => $old->id, 'saved' => 'yes', 'saved_when' => '2001']);
+        // a visitor
+        $me = ['name' => 'Neema Mgeni', 'phone' => '0754 111 222', 'region' => 'Mbeya', 'call_time' => 'evening', 'note' => 'Familia yangu'];
+        $this->postJson('/api/public/safari/yes', $me)->assertStatus(422)->assertJsonValidationErrors('agree');
+        $this->postJson('/api/public/safari/yes', ['phone' => '12', 'agree' => true] + $me)->assertStatus(422)->assertJsonValidationErrors('phone');
+        $this->postJson('/api/public/safari/yes', $me + ['agree' => true])->assertOk()->assertJsonMissingPath('state');
+        $this->postJson('/api/public/safari/yes', $me + ['agree' => true])->assertOk();
+        $this->postJson('/api/public/safari/finished', ['was_saved' => true])->assertOk();
+        $guest = \App\Models\FollowUp::sole();
+        $this->assertSame([null, '+255754111222', 'evening'], [$guest->user_id, $guest->guest_phone, $guest->call_time]);
+        // members
+        $this->actingAs($a)->postJson('/api/public/safari/yes', ['call_time' => 'any'])->assertOk()->assertJsonPath('state.me.about.saved_ready', 'yes');
+        $this->postJson('/api/public/safari/finished', ['was_saved' => false])->assertOk();
+        $this->postJson('/api/public/safari/finished', ['was_saved' => false])->assertOk();
+        $this->actingAs($old)->postJson('/api/public/safari/finished', ['was_saved' => false])->assertOk();
+        $this->assertSame(3, \DB::table('journey_ends')->count());
+        $this->assertSame(2, \DB::table('journey_ends')->where('was_saved', true)->count());
+        // member care: the phone only for the one it was given to
+        $rows = collect($this->actingAs($admin)->getJson('/api/care')->assertOk()->json('follow_ups'))->keyBy('name');
+        $this->assertTrue($rows['Neema Mgeni']['guest']);
+        $this->assertNull($rows['Neema Mgeni']['phone']);
+        $this->putJson("/api/care/{$guest->id}", ['assigned_to' => $helper->id])->assertOk();
+        $this->assertSame(1, Notice::where('user_id', $helper->id)->where('text_en', 'like', '%Neema Mgeni%255754111222%')->count());
+        $this->actingAs($helper)->postJson("/api/care/{$guest->id}/finish", ['outcome' => 'Tumeomba'])->assertStatus(422)->assertJsonValidationErrors('result');
+        $this->postJson("/api/care/{$guest->id}/finish", ['result' => 'saved'])->assertOk();
+        $mine = \App\Models\FollowUp::where('user_id', $a->id)->sole();
+        $this->postJson("/api/care/{$mine->id}/finish", ['result' => 'saved'])->assertForbidden();
+        $this->actingAs($admin)->postJson("/api/care/{$mine->id}/finish", ['result' => 'talking'])->assertOk();
+        $this->assertSame('no', $a->details()->value('saved'));
+        $this->postJson("/api/care/{$mine->id}/finish", ['result' => 'saved'])->assertOk();
+        $this->assertSame('yes', $a->details()->value('saved'));
+        // the report, twice
+        $q = '?from='.now()->startOfYear()->toDateString().'&to='.now()->toDateString();
+        $d = $this->getJson("/api/analytics/salvation$q")->assertOk()->assertJsonPath('received.total', 2)->assertJsonPath('sum.visitors', 1)->assertJsonPath('sum.ends', ['saved' => 2, 'saved_members' => 1, 'others' => 1])->assertJsonPath('sum.standing.saved', 2);
+        $this->assertStringNotContainsString('Neema', $d->getContent());
+        $this->getJson('/api/kdtc-report?type=year&year='.now()->year.'&number=1')->assertOk()->assertJsonPath('figures.salvation.received', 2)->assertJsonPath('figures.salvation.waiting', 0);
+        foreach (['analytics.docx'.$q.'&sections=salvation', 'analytics.xlsx'.$q.'&sections=salvation', 'kdtc-report.docx?type=year&number=1&parts=salvation&year='.now()->year] as $file) {
+            $this->get("/export/$file")->assertOk();
+        }
+        $this->getJson('/api/growth/analysis');
+        $this->actingAs($a)->getJson("/api/analytics/salvation$q")->assertForbidden();
+    }
 }
