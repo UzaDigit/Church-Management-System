@@ -42,6 +42,7 @@ const router = createRouter({
                 page('statement', 'statement', () => import('./pages/Statement.vue'), 'seeFinance'),
                 page('library', 'library', () => import('./pages/Library.vue')),
                 page('chat/:id(\\d+)?', 'chat', () => import('./pages/Chat.vue')),
+                page('logins', 'logins', () => import('./pages/Logins.vue'), 'admin'),
                 page('chat-admin', 'chat-admin', () => import('./pages/ChatAdmin.vue'), 'admin'),
                 page('tasks', 'tasks', () => import('./pages/Tasks.vue')),
                 page('care', 'care', () => import('./pages/Care.vue')),

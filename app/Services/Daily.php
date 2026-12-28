@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LoginRecord;
 use App\Models\Pledge;
 use App\Models\Notice;
 use App\Models\Setting;
@@ -28,7 +29,7 @@ class Daily
         ignore_user_abort(true);
         set_time_limit(300);
         $s = $this->setting();
-        foreach ([fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
+        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
             rescue($step);   // one that fails must not stop the others
         }
     }

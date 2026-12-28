@@ -45,7 +45,7 @@ class ChatController extends Controller
             'conversations' => $mine,
             'join' => Conversation::where('type', 'group')->where('may_ask', true)->whereNull('archived_at')->whereNotIn('id', $mine->pluck('id'))->withCount('users')->orderBy('name')->get()
                 ->map(fn ($c) => $c->only(['id', 'name', 'description', 'purpose']) + ['picture' => $c->picture(), 'members' => $c->users_count, 'asked' => isset($asked[$c->id])]),
-            'me' => ['hours' => $me->chat_hours, 'open' => $me->chat_open, 'photo' => $me->chat_photo, 'has_photo' => (bool) $me->photo_version, 'seen' => $me->chat_seen, 'leads' => $me->role !== 'member'],
+            'me' => ['hours' => $me->chat_hours, 'open' => $me->chat_open, 'photo' => $me->chat_photo, 'has_photo' => (bool) $me->photo_version, 'leads' => $me->role !== 'member'],
             'blocked' => User::whereIn('id', DB::table('chat_blocks')->where('user_id', $me->id)->select('blocked_id'))->orderBy('name')->get(['id', 'name']),
             'live' => $this->live->ready(), 'all' => Chat::setting()['all'] === 'members' || $me->may('announce'),
             'files' => $this->storage->ready() ? ['image' => Operating::get('chat_image'), 'voice' => Operating::get('chat_voice'), 'file' => Operating::get('chat_file'), 'types' => array_keys(config('kdtc.chat.file'))] : null,
@@ -82,7 +82,7 @@ class ChatController extends Controller
         $category = $u->leadership();
 
         return ['id' => $u->id, 'name' => $u->name, 'leader' => $u->role !== 'member', 'role_sw' => $category?->name_sw, 'role_en' => $category?->name_en, 'department_id' => $u->department_id, 'photo' => $this->photo($u),
-            'active' => $u->isActive(), 'seen' => $u->chat_seen ? $u->last_seen?->timestamp : null] + ($u->role !== 'member' ? ['hours' => $u->chat_hours, 'open' => $u->chat_open] : []);
+            'active' => $u->isActive(), 'seen' => $u->last_seen?->timestamp] + ($u->role !== 'member' ? ['hours' => $u->chat_hours, 'open' => $u->chat_open] : []);
     }
 
     /** The directory. Phone numbers are never in it. */
@@ -408,9 +408,8 @@ class ChatController extends Controller
 
     public function settings(Request $request)
     {
-        $data = $request->validate(['hours' => 'nullable|string|max:120', 'open' => 'required|boolean', 'photo' => 'required|boolean', 'seen' => 'required|boolean']);
-        $request->user()->update(['chat_hours' => $data['hours'] ?? null, 'chat_open' => $data['open'], 'chat_photo' => $data['photo'], 'chat_seen' => $data['seen']]);
-        $this->live->drop($request->user()->id);   // it comes back at once, shown or hidden
+        $data = $request->validate(['hours' => 'nullable|string|max:120', 'open' => 'required|boolean', 'photo' => 'required|boolean']);
+        $request->user()->update(['chat_hours' => $data['hours'] ?? null, 'chat_open' => $data['open'], 'chat_photo' => $data['photo']]);
 
         return ['message' => __('Saved')];
     }
@@ -491,7 +490,7 @@ class ChatController extends Controller
     }
 
     /** The live server asks this with the visitor's own cookie before it keeps a connection. */
-    public function session(Request $request) { return ['id' => $request->user()->id, 'shown' => $request->user()->chat_seen]; }
+    public function session(Request $request) { return ['id' => $request->user()->id]; }
 
     /** Whom "is writing…" goes to. */
     public function audience(Request $request, Conversation $conversation)

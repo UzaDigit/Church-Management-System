@@ -22,6 +22,9 @@ COPY . .
 COPY --from=web /app/public/build ./public/build
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=web /app/node_modules/ws ./realtime/node_modules/ws
+# Which town an internet address belongs to
+COPY --from=web /app/node_modules/@ip-location-db/dbip-city-mmdb /usr/local/share/places
+ENV PLACES_PATH=/usr/local/share/places
 RUN node --version && composer dump-autoload --no-dev --optimize --no-scripts && chown -R www-data:www-data storage bootstrap/cache
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 CMD ["sh", "docker/start.sh"]

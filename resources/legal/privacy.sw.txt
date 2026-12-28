@@ -6,6 +6,7 @@ Sera hii inaeleza taarifa ambazo Kingdom Discipleship Training Centre (KDTC) ina
 - Unapotumia mfumo: picha yako (ukiiweka), mahudhurio, madarasa, cheti, michango na namba za miamala, ahadi, shuhuda, maombi, kazi na ufuatiliaji.
 - Ukianza kalenda ya kusoma Biblia: sura ulizosema umesoma na siku yake.
 - Ukitumia mazungumzo: ujumbe, picha, hati na sauti unazotuma, muda ulipoonekana mwisho kwenye mfumo, na watu uliowazuia. Ukiwasha taarifa kwenye simu yako, anwani ambayo kivinjari chako kinatoa kwa ajili hiyo.
+- Unapoingia au kurudi kwenye mfumo: siku na saa, aina ya simu au kompyuta, na mji na nchi kwa makadirio, kutokana na anwani yako ya intaneti. Anwani yenyewe haitunzwi, na hatutumii GPS ya simu yako.
 - Ukichagua kufanya tathmini: majibu na matokeo ya ukuaji wa kiroho na ya Ugunduzi wa Wito.
 - Kanisa au taasisi ya kidini inapoomba ushirika au mafunzo: taarifa zake, umoja iliyo chini yake, kiongozi na mtu wa mawasiliano. Kanisa likiruhusu, jina, logo, mahali na matokeo yake yanaonyeshwa kwenye ukurasa wa umma.
 - Kwenye kifaa chako: vidakuzi (cookies) vya kukuweka ndani ya akaunti yako, na kimoja kinachohesabu kifaa kilichotembelea tovuti bila kukutambulisha. Hatutumii vidakuzi vya matangazo.
@@ -32,7 +33,8 @@ Hatuuzi taarifa zako.
 - Matokeo ya ukuaji wa kiroho yanaonekana kwa viongozi au mwalimu wako pale tu ulipokubali.
 - Matokeo ya wito yanaonekana kwako, kwa wasimamizi na kwa viongozi waliopewa ruhusa hiyo. Maelezo ya uzoefu wa maisha yako yanaonekana kwa wasimamizi tu.
 - Mazungumzo ya faragha yanasomwa na watu wawili walio ndani yake, na ya kikundi na wanachama wake. Wasimamizi hawayaoni kwenye mfumo; wanaona ujumbe pale tu mtu aliye kwenye mazungumzo anapouripoti, pamoja na ujumbe tano za kabla yake kama ameruhusu. Mafundi wanaotunza hifadhidata wanaweza kuufikia ujumbe, hivyo usiandike nenosiri wala taarifa za benki kwenye mazungumzo.
-- Wanachama wanaweza kuona jina, idara na nafasi yako ya uongozi kwenye mazungumzo, kamwe si namba ya simu. Picha yako inaonekana hapo ukiruhusu tu, na unaweza kuficha ulipoonekana mwisho. Kwa kanuni, mwanachama mtu mzima na aliye chini ya miaka 18 hawawezi kuandikiana faraghani, isipokuwa KDTC ikibadili kanuni hii.
+- Unapoingilia panaonekana kwako, kwenye "Wasifu wangu", na kwa wasimamizi. Hutumika kwa usalama wa akaunti na kujua wanachama walipo.
+- Wanachama wanaweza kuona jina, idara na nafasi yako ya uongozi kwenye mazungumzo, kamwe si namba ya simu. Picha yako inaonekana hapo ukiruhusu tu. Wengine kwenye mazungumzo wanaona ukiwa mtandaoni na ulipoonekana mwisho. Kwa kanuni, mwanachama mtu mzima na aliye chini ya miaka 18 hawawezi kuandikiana faraghani, isipokuwa KDTC ikibadili kanuni hii.
 - Maombi ya "timu ya maombi tu" yanaonekana kwa wasimamizi na timu ya maombi.
 - Ushuhuda na picha vinaonekana kwa umma pale tu ulipokubali na KDTC ikaidhinisha.
 - Mtu yeyote mwenye link ya cheti chako anaweza kuona jina lako, namba ya cheti na tarehe.
@@ -48,6 +50,7 @@ Mawasiliano na mfumo yamefungwa (HTTPS), nenosiri linahifadhiwa kwa namna isiyos
 - Ukifuta akaunti: taarifa zako, shuhuda na maombi vinafutwa. Kiasi cha michango kinabaki kwenye hesabu bila jina lako.
 - Ujumbe wa mazungumzo unabaki kwa waliopokea, bila jina lako, hadi wao au KDTC wafute.
 - Kumbukumbu za barua pepe zilizotumwa zinafutwa baada ya siku 90 hivi.
+- Rekodi za ulipoingilia zinafutwa baada ya siku 90.
 - Maombi ya ushirika yaliyokataliwa yanafutwa kanisa likiomba.
 
 ## 8. Haki zako

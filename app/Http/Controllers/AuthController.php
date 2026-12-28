@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Contribution;
 use App\Models\Expense;
 use App\Models\FollowUp;
+use App\Models\LoginRecord;
 use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\User;
@@ -31,6 +32,7 @@ class AuthController extends Controller
             $this->refuse('phone', __('This account is suspended.'));
         }
         $request->session()->regenerate();
+        LoginRecord::login($request, Auth::user());
 
         return $this->done();
     }
@@ -55,6 +57,7 @@ class AuthController extends Controller
         });
         Auth::login($user, true);
         $request->session()->regenerate();
+        LoginRecord::login($request, $user);
         if ($user->centre_id && ($leader = $user->centre?->leader_id)) {
             Notice::send((int) $leader, "New person at your centre, waiting for approval: {$user->name}, {$user->phone}", "Mtu mpya kwenye kituo chako, anasubiri kuidhinishwa: {$user->name}, {$user->phone}", 'my-centre', 'member_new');
         }

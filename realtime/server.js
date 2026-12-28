@@ -16,7 +16,7 @@ const people = new Map();   // user id → its connections
 const EACH = 8;             // connections one person may have at a time
 
 const say = (ws, event, data) => { if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify({ event, data })); };
-const shown = (id) => [...(people.get(id) ?? [])].some((ws) => ws.shown);
+const shown = (id) => !!people.get(id)?.size;
 const all = (event, data) => { for (const set of people.values()) for (const ws of set) say(ws, event, data); };
 
 /** Asks Laravel something as this visitor. */
@@ -29,9 +29,20 @@ const ask = (path, headers) => new Promise((resolve) => {
 });
 const pass = (h) => Object.fromEntries(['host', 'cookie', 'x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'user-agent'].filter((k) => h[k]).map((k) => [k, h[k]]));
 
+/**
+ * The address of the visitor. The hosting platform puts machines of its own in between, so the last address is never the visitor's.
+ * Cloudflare, which is in front of Render, writes it down; a visitor cannot set that header. Laravel gets this one address only.
+ */
+let told = false;
+const visitor = (req) => {
+    const from = req.headers['cf-connecting-ip'] ? 'cf-connecting-ip' : req.headers['x-forwarded-for'] ? 'x-forwarded-for' : 'the connection';
+    if (!told && from !== 'the connection') { told = true; console.log(`Visitors are known by ${from}`); }
+    return String(req.headers[from] ?? req.socket.remoteAddress).split(',')[0].trim();
+};
+
 // ---------------------------------------------------------------- pages and data
 const web = http.createServer((req, res) => {
-    const to = http.request({ port: APP_PORT, host: '127.0.0.1', method: req.method, path: req.url, headers: req.headers, agent }, (answer) => {
+    const to = http.request({ port: APP_PORT, host: '127.0.0.1', method: req.method, path: req.url, headers: { ...req.headers, 'x-forwarded-for': visitor(req) }, agent }, (answer) => {
         const headers = { ...answer.headers }; delete headers.connection; delete headers['keep-alive'];
         res.writeHead(answer.statusCode, answer.statusMessage, headers); answer.pipe(res); answer.on('error', () => res.destroy());
     });
@@ -50,19 +61,19 @@ web.on('upgrade', async (req, socket, head) => {
     // Another website may not connect with a visitor's cookie.
     let from = ''; try { from = new URL(req.headers.origin).host; } catch { /* none */ }
     if (from !== (req.headers['x-forwarded-host'] ?? req.headers.host) && from !== req.headers.host) return no(socket, '403 Forbidden');
-    const headers = pass(req.headers); const who = await ask('/api/chat/session', headers);
+    const headers = { ...pass(req.headers), 'x-forwarded-for': visitor(req) }; const who = await ask('/api/chat/session', headers);
     if (!who?.id) return no(socket, '401 Unauthorized');
     if (!socket.destroyed) sockets.handleUpgrade(req, socket, head, (ws) => open(ws, who, headers));
 });
 
 function open(ws, who, headers) {
     const id = who.id; const was = shown(id);
-    Object.assign(ws, { id, shown: !!who.shown, alive: true, rooms: new Map(), since: Date.now(), sent: 0 });
+    Object.assign(ws, { id, alive: true, rooms: new Map(), since: Date.now(), sent: 0 });
     if (!people.has(id)) people.set(id, new Set());
     const mine = people.get(id); mine.add(ws);
     if (mine.size > EACH) [...mine][0].close(4001, 'too many');
     say(ws, 'hello', { online: [...people.keys()].filter(shown) });
-    if (!was && ws.shown) all('presence', { user_id: id, on: true });
+    if (!was) all('presence', { user_id: id, on: true });
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => ws.terminate());
     ws.on('message', async (raw) => {
@@ -82,9 +93,9 @@ function open(ws, who, headers) {
         for (const p of room.people) for (const other of people.get(p) ?? []) say(other, 'typing', { c, user_id: id, name: room.name });
     });
     ws.on('close', () => {
-        const before = shown(id); mine.delete(ws); if (!mine.size && people.get(id) === mine) people.delete(id);
+        mine.delete(ws); if (!mine.size && people.get(id) === mine) people.delete(id);
         // Someone who only opened another page is back within seconds.
-        if ((before || ws.shown) && !shown(id)) setTimeout(() => {
+        if (!shown(id)) setTimeout(() => {
             if (shown(id)) return;
             all('presence', { user_id: id, on: false, at: Math.floor(Date.now() / 1000) }); left(id);
         }, 4000);

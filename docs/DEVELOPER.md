@@ -181,3 +181,9 @@ System setup (`Setup.vue`, five parts) changes three things, all in `settings`:
 - Alerts on phones: `App\Services\WebPush` sends an empty push signed with VAPID keys (`settings` `webpush`, made the first time); `public/sw.js` then asks `GET /api/chat/waiting` who wrote. Unread private messages become a notice and an email after some minutes (`Chat::remind`, called by `ClassClock`).
 - Link previews (`LinkPreview`) never visit private addresses and use the address that was checked.
 - JSON answers are compressed in `SecurityHeaders::finish`, so that the browser does not wait for emails and previews that are made after the answer.
+
+## Where members log in
+
+- `LoginRecord` writes a row at each login and registration, and once a day (or when the place changes) for someone who stayed logged in. The address is not stored. Rows are deleted after 90 days (`Daily`). Members see their own on the profile; administrators see all on `/app/logins`.
+- `PlaceOfAddress` reads the DB-IP City Lite files (npm `@ip-location-db/dbip-city-mmdb`, CC BY 4.0: keep the link to db-ip.com on the page). Update the package a few times a year.
+- `realtime/server.js` finds the visitor's own address (`CF-Connecting-IP` on Render) and gives Laravel that one only, so `$request->ip()` and the limits for each address are right. On another host, check that function first.

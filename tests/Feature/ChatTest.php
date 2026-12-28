@@ -167,7 +167,7 @@ class ChatTest extends TestCase
         $this->assertStringNotContainsString($b->phone, $r->getContent());
         $this->assertSame(['Jumatatu asubuhi', null], [$r->json('people.0.hours'), $r->json('people.0.photo')]);
         $this->get("/api/chat/people/{$b->id}/photo")->assertNotFound();
-        $this->actingAs($b)->putJson('/api/chat/settings', ['hours' => null, 'open' => false, 'photo' => true, 'seen' => false])->assertOk();
+        $this->actingAs($b)->putJson('/api/chat/settings', ['hours' => null, 'open' => false, 'photo' => true])->assertOk();
         $this->actingAs($a)->get("/api/chat/people/{$b->id}/photo")->assertOk();
         $this->assertSame([], $this->getJson('/api/chat/people?q=%25%25')->json('people'));
     }
@@ -474,5 +474,29 @@ class ChatTest extends TestCase
         $this->assertNull(Notice::find($two)->read_at);
         $this->postJson('/api/notices/read')->assertOk();
         $this->assertSame([0, 1], [$new($a), $new($b)]);
+    }
+
+    public function test_administrators_and_the_member_see_where_an_account_was_used(): void
+    {
+        config(['kdtc.places' => base_path('node_modules/@ip-location-db/dbip-city-mmdb')]);
+        [$a, $admin] = [$this->person('member', ['phone' => '+255712345678']), $this->person('admin')];
+        $phone = ['User-Agent' => 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile Safari/537.36'];
+        $from = fn ($ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip]);
+        $from('41.222.176.1')->postJson('/api/login', ['phone' => $a->phone, 'password' => 'nenosiri1'], $phone)->assertOk();
+        $this->getJson('/api/state', $phone);   // the same day and place: nothing new
+        $this->assertSame(1, \App\Models\LoginRecord::where('user_id', $a->id)->count());
+        $from('8.8.8.8')->getJson('/api/state', $phone);
+        $this->travel(1)->days();
+        $from('10.1.2.3')->getJson('/api/state', $phone);
+        $rows = $this->getJson('/api/my-logins')->assertOk()->json();
+        $this->assertSame([[null, 'visit'], ['US', 'visit'], ['TZ', 'login']], array_map(fn ($r) => [$r['country'], $r['kind']], $rows));
+        $this->assertSame('Android, Chrome', $rows[0]['device']);
+        $this->getJson('/api/logins')->assertForbidden();
+        $this->getJson("/api/logins/{$admin->id}")->assertForbidden();
+        $this->actingAs($admin)->getJson('/api/logins')->assertOk()->assertDontSee('41.222');
+        $this->getJson("/api/logins/{$a->id}")->assertOk()->assertJsonCount(3);
+        $this->travel(91)->days();
+        app(\App\Services\Daily::class)->run(true);
+        $this->assertSame(0, \App\Models\LoginRecord::where('user_id', $a->id)->count());
     }
 }

@@ -9,6 +9,7 @@ export const chat = reactive({ badge: 0, ready: false, conversations: [], join: 
 
 const seconds = () => Math.floor(serverNow() / 1000);
 let socket = null; let since = 0; let tries = 0; let started = null; let timer; let beat; let polling = false; let listing = null; let paused = false;
+const reading = {};   // the newest message of each conversation that this screen has shown
 export const find = (id) => chat.conversations.find((c) => c.id === id);
 export const isOn = (id) => !!chat.online[id];
 watch(() => store.state?.counts?.chat, (n) => { if (n !== undefined) chat.badge = n; }, { immediate: true });
@@ -17,7 +18,11 @@ const sort = () => chat.conversations.sort((a, b) => b.at - a.at);
 
 /** The whole list. Calls at the same moment share one answer. */
 export function loadList() {
-    return listing ??= request('GET', 'chat').then((data) => { Object.assign(chat, data, { ready: true }); count(); }).finally(() => { listing = null; });
+    return listing ??= request('GET', 'chat').then((data) => { 
+        // An answer that left the server before a message was read must not bring its number back.
+        for (const c of data.conversations) if (c.last && (reading[c.id] ?? 0) >= c.last.id) c.unread = 0;
+        Object.assign(chat, data, { ready: true }); count();
+    }).finally(() => { listing = null; });
 }
 
 // ---------------------------------------------------------------- one conversation
@@ -51,13 +56,12 @@ export async function more(room, id, way) {
         if (way === 'before') { room.messages.unshift(...rows); room.older = data.older; } else { room.messages.push(...rows); room.newer = data.newer; }
     } finally { room.busy = false; }
 }
-const reading = {};
 /** Everything up to the newest is read. */
 export function read(id) {
     const room = chat.rooms[id]; const c = find(id); const last = room?.messages.findLast((m) => m.id)?.id;
     if (!last || room.newer || document.hidden || (reading[id] ?? 0) >= last || !(c?.unread > 0 || room.fresh)) return;
     reading[id] = last; room.fresh = false; if (c) c.unread = 0; count();
-    request('POST', `chat/${id}/read`, { up_to: last }).then((r) => { chat.badge = r.badge; }).catch(() => { reading[id] = 0; });
+    request('POST', `chat/${id}/read`, { up_to: last }).then((r) => { const now = find(id); if (now && (now.last?.id ?? 0) <= last) now.unread = 0; chat.badge = r.badge; }).catch(() => { reading[id] = 0; });
 }
 
 

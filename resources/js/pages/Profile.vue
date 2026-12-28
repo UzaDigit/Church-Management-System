@@ -1,4 +1,5 @@
 <script setup>
+import MyLogins from '../components/MyLogins.vue';
 import { ref } from 'vue';
 import { department, me, useForm } from '../store';
 import { place } from '../about';
@@ -29,6 +30,7 @@ const leave = useForm({ current_password: '' });
         <AboutCard />
         <SalvationCard v-if="me.about && me.about.saved !== 'yes'" />
         <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Password', 'Nenosiri') }}</h2><PasswordForm /></div></div>
+        <MyLogins />
         <div v-if="me.role !== 'admin'"><button class="btn btn-outline-danger" @click="leaving = true">{{ t('Delete my account', 'Futa akaunti yangu') }}</button></div>
         <AppModal v-if="leaving" :title="t('Delete my account', 'Futa akaunti yangu')" @close="leaving = false"><form class="d-grid gap-3" @submit.prevent="leave.send('DELETE', 'account')"><p class="mb-0">{{ t('Your details, testimonies and prayer requests are removed for good. Contribution amounts stay in KDTC accounts without your name.', 'Taarifa zako, shuhuda na maombi vitafutwa kabisa. Kiasi cha michango kitabaki kwenye hesabu za KDTC bila jina lako.') }}</p><FormField name="current_password" type="password" :form="leave" :label="t('Password', 'Nenosiri')" required /><p v-if="leave.problem" class="text-danger mb-0">{{ leave.problem }}</p><button class="btn btn-outline-danger" :disabled="leave.sending">{{ t('Delete for good', 'Futa kabisa') }}</button></form></AppModal>
     </div>

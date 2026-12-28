@@ -36,6 +36,7 @@ use App\Http\Controllers\LeaderController;
 use App\Http\Controllers\PhotoController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\PrayerController;
+use App\Http\Controllers\LoginRecordController;
 use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\PublicClassController;
 use App\Http\Controllers\RecordController;
@@ -47,13 +48,18 @@ use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TestimonyController;
+use App\Models\LoginRecord;
 use App\Services\StateBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // The JSON routes live here, not in routes/api.php, because the Vue app uses Laravel's own session and CSRF protection.
 Route::prefix('api')->group(function () {
-    Route::get('state', fn (Request $request, StateBuilder $state) => ['state' => $state->for($request->user())]);
+    Route::get('state', function (Request $request, StateBuilder $state) {
+        $request->user() && LoginRecord::visit($request, $request->user());
+
+        return ['state' => $state->for($request->user())];
+    });
     Route::get('public/classes', [PublicClassController::class, 'index']);
     Route::get('public/lessons/{week}', [PublicClassController::class, 'lesson'])->whereNumber('week');
     Route::get('public/leaders', [LeaderController::class, 'index']);
@@ -109,6 +115,11 @@ Route::prefix('api')->group(function () {
         Route::delete('photo', [PhotoController::class, 'destroy']);
         Route::post('notices/read', [SetupController::class, 'readNotices']);
 
+        Route::get('my-logins', [LoginRecordController::class, 'mine']);
+        Route::middleware('can:admin')->group(function () {
+            Route::get('logins', [LoginRecordController::class, 'index']);
+            Route::get('logins/{member}', [LoginRecordController::class, 'member'])->whereNumber('member');
+        });
         Route::get('my-centre', [CentreController::class, 'show']);
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::post('attendance', [AttendanceController::class, 'tick']);

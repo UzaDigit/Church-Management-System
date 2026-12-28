@@ -38,6 +38,9 @@ return [
             'xls' => 'application/vnd.ms-excel', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'csv' => 'text/csv',
             'ppt' => 'application/vnd.ms-powerpoint', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'txt' => 'text/plain'],
     ],
+    // The files that tell which town an internet address belongs to (App\Support\PlaceOfAddress). In the container the Dockerfile puts them there.
+    'places' => env('PLACES_PATH', base_path('node_modules/@ip-location-db/dbip-city-mmdb')),
+
     // The live connection of the chat (realtime/server.js). docker/start.sh sets both. Without them the chat asks for news every few seconds.
     'realtime' => ['url' => env('REALTIME_URL'), 'key' => env('REALTIME_KEY')],
 

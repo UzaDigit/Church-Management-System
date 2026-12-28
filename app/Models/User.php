@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean', 'wants_email' => 'boolean', 'last_seen' => 'datetime', 'chat_open' => 'boolean', 'chat_photo' => 'boolean', 'chat_seen' => 'boolean'];
+        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean', 'wants_email' => 'boolean', 'last_seen' => 'datetime', 'chat_open' => 'boolean', 'chat_photo' => 'boolean'];
     }
 
     public function department() { return $this->belongsTo(Department::class); }
