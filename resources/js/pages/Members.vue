@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { act, can, department, me, store, useForm, usePage } from '../store';
 import { POSITIONS, REGIONS, options } from '../labels';
 import { answer, questions, word } from '../about';
@@ -10,9 +11,9 @@ import MoreMenu from '../components/MoreMenu.vue';
 import MemberView from '../components/MemberView.vue';
 import MemberFigures from '../components/MemberFigures.vue';
 const about = usePage('members/details', { details: {} }); const of = (u) => about.data.details[u.id];
-const FILTERS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'saved', 'saved_ready']; const by = ref(Object.fromEntries(FILTERS.map((k) => [k, null]))); const filtering = ref(false); const used = computed(() => FILTERS.filter((k) => by.value[k]).length);
+const FILTERS = ['gender', 'age_group', 'marital', 'education', 'work', 'needs', 'free', 'baptised', 'heard', 'saved', 'saved_ready']; const by = ref(Object.fromEntries(FILTERS.map((k) => [k, null]))); const filtering = ref(false); const used = computed(() => FILTERS.filter((k) => by.value[k]).length);
 const suits = (u) => FILTERS.every((k) => { const want = by.value[k]; if (!want) return true; const v = of(u)?.[k]; return want === '-' ? !v || (Array.isArray(v) && !v.length) : Array.isArray(v) ? v.includes(want) : v === want; });
-const tab = ref('list'); const viewing = ref(null); const seen = computed(() => viewing.value && store.state.members.find((u) => u.id === viewing.value));
+const tab = ref('list'); const route = useRoute(); const viewing = ref(Number(route.query.view) || null); watch(() => route.query.view, (v) => { if (v) viewing.value = Number(v); }); const seen = computed(() => viewing.value && store.state.members.find((u) => u.id === viewing.value));
 const brief = (u) => [u.title_sw ? tr(u, 'title') : null, tr(department(u.department_id)), answer('gender', of(u)), answer('age_group', of(u)), answer('work', of(u))].filter(Boolean).join(' · ') || u.phone;
 const changing = ref(null); const change = (member, to) => { viewing.value = null; changing.value = { member, to }; };
 const state = ref(null); const everyone = computed(() => store.state.members.filter((u) => !['pending', 'declined'].includes(u.status))); const STATES = () => [[null, t('All', 'Wote')], ['active', t('Active', 'Hai')], ['suspended', t('Suspended', 'Waliosimamishwa')], ['inactive', t('Deactivated', 'Waliozimwa')]].map(([k, l]) => [k, l, everyone.value.filter((u) => !k || u.status === k).length]);
@@ -39,7 +40,7 @@ const depts = computed(() => store.state.departments.map((d) => ({ value: d.id, 
         <div><button class="btn btn-sm btn-outline-primary" :aria-expanded="filtering" @click="filtering = !filtering">{{ t('More filters', 'Chuja zaidi') }}{{ used ? ` (${used})` : '' }}</button><button v-if="used" class="btn btn-sm btn-link" @click="FILTERS.forEach((k) => { by[k] = null; })">{{ t('Clear', 'Ondoa vichujio') }}</button>
             <div v-if="filtering" class="row g-2 mt-1"><div v-for="k in FILTERS.filter((x) => !questions()[x].off)" :key="k" class="col-6 col-md-4 col-xl-3"><label class="form-label small mb-1" :for="`by-${k}`">{{ t(questions()[k].en, questions()[k].sw) }}</label><select :id="`by-${k}`" v-model="by[k]" class="form-select form-select-sm"><option :value="null">{{ t('All', 'Wote') }}</option><option v-for="(x, v) in questions()[k].options" :key="v" :value="v">{{ word(k, v) }}</option><option value="-">{{ t('Not answered', 'Hawajajibu') }}</option></select></div></div></div>
         <div class="d-flex gap-2"><button v-for="[k, l] in [['list', t('List', 'Orodha')], ['figures', t('Figures', 'Takwimu')]]" :key="k" class="btn" :class="tab === k ? 'btn-dark' : 'btn-outline-primary'" @click="tab = k">{{ l }}</button></div><p v-if="about.problem" class="text-danger mb-0">{{ about.problem }}</p>
-        <MemberFigures v-if="tab === 'figures' && about.ready" :members="rows" :details="about.data.details" />
+        <MemberFigures v-if="tab === 'figures' && about.ready" :members="rows" :details="about.data.details" @filter="(k, v) => { if (k === 'q') q = v; else { by[k] = v; filtering = true; } tab = 'list'; }" />
         <div v-if="tab === 'list'" class="card"><div class="card-body"><p class="text-secondary mb-2">{{ rows.length }} {{ t('members', 'wanachama') }}</p>
             <div class="states"><button v-for="[k, l, c] in STATES()" :key="l" type="button" :aria-pressed="state === k" @click="state = k">{{ l }} {{ c }}</button></div>
             <div v-for="u in rows.slice(0, shown)" :key="u.id" class="line"><button class="person" @click="viewing = u.id"><Avatar :src="u.photo" :name="u.name" :size="46" /><span class="who"><b>{{ u.name }}</b><span class="small text-secondary">{{ brief(u) }}</span><span class="small text-secondary">{{ t('Registered', 'Alijisajili') }} {{ moment(u.registered_at) }}</span></span><StatusBadge v-if="u.status !== 'active'" :status="u.status" /><span class="see d-none d-sm-inline">{{ t('View', 'Tazama') }}</span></button>

@@ -17,6 +17,7 @@ import PhoneCheck from '../components/PhoneCheck.vue';
 import PasswordForm from '../components/PasswordForm.vue';
 import PlaceAsk from '../components/PlaceAsk.vue';
 import ChatBubbleButton from '../components/chat/ChatBubbleButton.vue';
+import SourceView from '../components/SourceView.vue';
 import ChatToast from '../components/chat/ChatToast.vue';
 import { chat, start, stop } from '../chat';
 const route = useRoute();
@@ -50,7 +51,7 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
                 <template v-else><MeetingBar /><RouterView /></template>
             </main>
         </div>
-        <ChatToast /><ChatBubbleButton v-if="ready && !full" class="to-chat d-none d-lg-grid" :label="chat.badge ? t(`Chat, ${chat.badge} new`, `Mazungumzo, ${chat.badge} mpya`) : t('Chat', 'Mazungumzo')" :badge="chat.badge > 99 ? '99+' : chat.badge" @click="router.push({ name: 'chat' })" /><PlaceAsk v-if="ready" />
+        <SourceView v-if="ready" /><ChatToast /><ChatBubbleButton v-if="ready && !full" class="to-chat d-none d-lg-grid" :label="chat.badge ? t(`Chat, ${chat.badge} new`, `Mazungumzo, ${chat.badge} mpya`) : t('Chat', 'Mazungumzo')" :badge="chat.badge > 99 ? '99+' : chat.badge" @click="router.push({ name: 'chat' })" /><PlaceAsk v-if="ready" />
         <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" :class="{ on: route.name === i.to }"><span class="sign"><Icon :svg="MENU_ICONS[i.to]" :size="21" /><i v-if="i.n">{{ i.n }}</i></span>{{ i.short }}</RouterLink></nav>
     </div>
 </template>

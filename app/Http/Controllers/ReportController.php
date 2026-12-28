@@ -10,6 +10,7 @@ use App\Models\Department;
 use App\Models\Expense;
 use App\Services\Analytics;
 use App\Services\FinancialStatement;
+use App\Services\Sources;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,14 @@ class ReportController extends Controller
         abort_unless(in_array($section, Analytics::open($request->user()), true), 403);
 
         return $analytics->build($section, $from, $to, $request->user());
+    }
+
+    /** The records behind one figure. */
+    public function source(Request $request, string $kind, Sources $sources)
+    {
+        $data = $request->validate(['from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from', 'by' => 'nullable|array|max:4', 'by.*' => 'nullable|string|max:190']);
+
+        return $sources->build($kind, array_map(fn ($v) => (string) $v, $data['by'] ?? []), CarbonImmutable::parse($data['from']), CarbonImmutable::parse($data['to']), $request->user());
     }
 
     /** All the sections this person may open, or some of them, in one Word or Excel file. */

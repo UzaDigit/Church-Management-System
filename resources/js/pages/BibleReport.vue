@@ -5,6 +5,7 @@ import { STATE, nameOf, spread } from '../bible';
 import { date, t } from '../i18n';
 import { IN } from '../charts';
 import BibleProgress from '../components/BibleProgress.vue';
+import { src } from '../source';
 import ColumnChart from '../components/ColumnChart.vue';
 /** Who is reading the whole Bible and how far they are: together, and one by one. */
 const page = usePage('bible/report', { rows: [], weeks: [], all: 1189 });
@@ -15,6 +16,7 @@ const rows = computed(() => page.data.rows.filter((r) => (!status.value || r.sta
 const average = computed(() => (plans.value.length ? Math.round((plans.value.reduce((s, r) => s + r.percent, 0) / plans.value.length) * 10) / 10 : 0));
 const chapters = computed(() => page.data.rows.reduce((s, r) => s + (r.read ?? 0), 0));
 const week = computed(() => page.data.weeks.at(-1) ?? { chapters: 0, people: 0 });
+const sixLater = (day) => { const x = new Date(`${day}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 6); return x.toISOString().slice(0, 10); };
 const chart = (weeks) => weeks.map((w) => ({ label: date(w.from).replace(/ \d{4}$/, ''), title: t('Week of ', 'Wiki ya ') + date(w.from), values: [w.chapters] }));
 const say1 = (r) => (r.status === 'none' ? t('Has not started a calendar', 'Hajaanza kalenda') : [t(`${r.read} of 1,189 chapters`, `Sura ${r.read} kati ya 1,189`), r.last_on ? t('last read ', 'alisoma mwisho ') + date(r.last_on) : t('nothing read yet', 'bado hajasoma')].join(' · '));
 const open = async (r) => { try { one.value = { status: r.status, ...(await api('GET', `bible/report/${r.id}`)) }; } catch (e) { say(e.message); } };
@@ -25,7 +27,7 @@ const remind = async (who) => { await act('POST', 'bible/remind', { who }); };
 <template>
     <div class="d-grid gap-4"><div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Bible reading report', 'Ripoti ya kusoma Biblia') }}</h1><a class="btn btn-outline-primary" href="/export/bible.csv">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="page.ready"><div class="kpis"><div><b>{{ plans.length }}/{{ page.data.rows.length }}</b><span>{{ t('Have a plan to read it all', 'Wana mpango wa kuimaliza') }}</span></div><div><b>{{ n('finished') }}</b><span>{{ t('Finished', 'Wamemaliza') }}</span></div><div><b>{{ average }}%</b><span>{{ t('Average progress', 'Wastani wa maendeleo') }}</span></div><div><b>{{ chapters.toLocaleString('en-US') }}</b><span>{{ t('Chapters read now', 'Sura zilizosomwa') }}</span></div><div><b>{{ week.people }}</b><span>{{ t('Read this week', 'Wamesoma wiki hii') }}</span></div></div>
-            <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Chapters read each week', 'Sura zilizosomwa kila wiki') }}</h2><ColumnChart :rows="chart(page.data.weeks)" :series="[{ name: t('Chapters', 'Sura'), color: IN }]" unit="" /></div></div>
+            <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Chapters read each week', 'Sura zilizosomwa kila wiki') }}</h2><ColumnChart :rows="chart(page.data.weeks)" :series="[{ name: t('Chapters', 'Sura'), color: IN, src: (i) => src('chapters', {}, page.data.weeks[i].from, sixLater(page.data.weeks[i].from)) }]" unit="" /></div></div>
             <div class="d-flex flex-wrap gap-2"><button v-if="n('none')" class="btn btn-sm btn-outline-primary" @click="remind('none')">{{ t(`Invite the ${n('none')} without a plan`, `Waalike ${n('none')} wasio na mpango`) }}</button><button v-if="n('behind') + n('stopped')" class="btn btn-sm btn-outline-primary" @click="remind('late')">{{ t(`Encourage the ${n('behind') + n('stopped')} who are behind or stopped`, `Watie moyo ${n('behind') + n('stopped')} waliochelewa au kusimama`) }}</button></div>
             <div class="card"><div class="card-body"><input v-model="q" type="search" class="form-control mb-2" :aria-label="t('Search', 'Tafuta')" :placeholder="t('Name', 'Jina')"><div class="d-flex flex-wrap gap-2 mb-2"><button class="btn btn-sm" :class="!status ? 'btn-dark' : 'btn-outline-primary'" @click="status = ''">{{ t('All', 'Wote') }}</button><button v-for="(s, k) in STATE" :key="k" class="btn btn-sm" :class="status === k ? 'btn-dark' : 'btn-outline-primary'" @click="status = k">{{ s[1]() }} ({{ n(k) }})</button></div>
                 <component :is="r.status === 'none' ? 'div' : 'button'" v-for="r in rows.slice(0, shown)" :key="r.id" class="person" @click="r.status !== 'none' && open(r)"><span class="who"><b>{{ r.name }}</b><span class="small text-secondary">{{ say1(r) }}</span><span v-if="r.status !== 'none'" class="rail"><i :style="{ width: r.percent + '%' }"></i></span></span><span class="text-end"><b v-if="r.status !== 'none'" class="d-block fs-5">{{ r.percent }}%</b><span class="badge" :class="STATE[r.status][0]">{{ STATE[r.status][1]() }}</span></span></component>

@@ -84,8 +84,8 @@ class ReportBuilder
             'graduated' => $active->whereNotNull('completed_on')->whereBetween('completed_on', [$from->toDateString(), $upTo])->count(),
             'growth' => $this->months($from, $to)->map(fn ($m) => ['month' => $m, 'joined' => $active->filter(fn ($u) => substr((string) $u->joined_on, 0, 7) === $m)->count(), 'total' => $active->filter(fn ($u) => $u->joined_on && substr($u->joined_on, 0, 7) <= $m)->count()]),
             'regions' => $count('region')->sortDesc()->map(fn ($v, $k) => ['label' => $k, 'value' => $v])->values(),
-            'departments' => Department::orderBy('id')->get()->map(fn ($d) => $d->only(['name_sw', 'name_en']) + ['value' => $departments[$d->id] ?? 0])->push(['name_sw' => 'Bila idara', 'name_en' => 'No department', 'value' => $departments[''] ?? 0]),
-            'centres' => Centre::orderBy('name')->get()->map(fn ($c) => ['label' => $c->name, 'value' => $centres[$c->id] ?? 0]),
+            'departments' => Department::orderBy('id')->get()->map(fn ($d) => $d->only(['id', 'name_sw', 'name_en']) + ['value' => $departments[$d->id] ?? 0])->push(['name_sw' => 'Bila idara', 'name_en' => 'No department', 'value' => $departments[''] ?? 0]),
+            'centres' => Centre::orderBy('name')->get()->map(fn ($c) => ['id' => $c->id, 'label' => $c->name, 'value' => $centres[$c->id] ?? 0]),
             'journey' => collect([[0, 0], [1, 3], [4, 6], [7, 9], [10, 10]])->map(fn ($r) => ['from' => $r[0], 'to' => $r[1], 'value' => $active->whereBetween('weeks_completed', $r)->count()]),
         ];
     }

@@ -77,7 +77,7 @@ class OrganisationReport
             $told = $rows->pluck($key)->filter();
             $counts = $told->countBy();
 
-            return [$key => $told->count() < config('growth.smallest_group') ? [] : collect(config("about.$key.options"))->map(fn ($words, $k) => ['label_sw' => $words[0], 'label_en' => $words[1], 'value' => $counts[$k] ?? 0])->filter(fn ($r) => $r['value'])->values()->all()];
+            return [$key => $told->count() < config('growth.smallest_group') ? [] : collect(config("about.$key.options"))->map(fn ($words, $k) => ['key' => $k, 'label_sw' => $words[0], 'label_en' => $words[1], 'value' => $counts[$k] ?? 0])->filter(fn ($r) => $r['value'])->values()->all()];
         })->all();
     }
 

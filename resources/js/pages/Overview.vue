@@ -1,13 +1,17 @@
 <script setup>
 import { computed } from 'vue';
 import { store } from '../store';
-import { money, t } from '../i18n';
+import { money, t, today } from '../i18n';
+import { src } from '../source';
+import KpiBox from '../components/KpiBox.vue';
 import AnalyticsPanel from '../components/AnalyticsPanel.vue';
 import Announcements from '../components/Announcements.vue';
 import ColumnChart from '../components/ColumnChart.vue';
 import RecentActions from '../components/RecentActions.vue';
 import { MONEY, moneyRows } from '../charts';
 const r = computed(() => store.state.reports);
+const span = (m) => [`${m}-01`, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10)];
+const flows = computed(() => MONEY().map((x, k) => ({ ...x, src: (i) => src(k ? 'spent' : 'income', {}, ...span(r.value.months[i].month)) })));
 const month = computed(() => r.value.months.at(-1));
 const todo = computed(() => [
     [r.value.members.pending, t('membership requests', 'maombi ya uanachama'), 'members'], [store.state.expenses.filter((e) => e.status === 'requested').length, t('expense requests', 'maombi ya matumizi'), 'expenses'], [store.state.counts.partners, t('churches and organisations to answer', 'makanisa na taasisi za kujibu'), 'partners'], [store.state.counts.care, t('follow-ups to do', 'ufuatiliaji wa kufanya'), 'care'],
@@ -16,9 +20,9 @@ const todo = computed(() => [
 
 <template>
     <div class="overview d-grid"><h1 class="mb-0">{{ t('Overview', 'Muhtasari') }}</h1>
-        <div class="kpis"><div><b>{{ r.members.active }}</b><span>{{ t('Active members', 'Wanachama hai') }}</span></div><div><b class="num">{{ money(month.in) }}</b><span>{{ t('Received this month', 'Mapato mwezi huu') }}</span></div><div><b class="num">{{ money(month.out) }}</b><span>{{ t('Spent this month', 'Matumizi mwezi huu') }}</span></div><div><b class="num">{{ money(r.received - r.spent) }}</b><span>{{ t('Balance, all funds', 'Salio, mifuko yote') }}</span></div></div>
+        <div class="kpis"><KpiBox :value="r.members.active" :label="t('Active members', 'Wanachama hai')" :src="src('group', {}, today(), today())" /><KpiBox :value="money(month.in)" :label="t('Received this month', 'Mapato mwezi huu')" :src="src('income', {}, ...span(month.month))" /><KpiBox :value="money(month.out)" :label="t('Spent this month', 'Matumizi mwezi huu')" :src="src('spent', {}, ...span(month.month))" /><KpiBox :value="money(r.received - r.spent)" :label="t('Balance, all funds', 'Salio, mifuko yote')" :src="src('balance', {}, '2000-01-01', today())" /></div>
         <section :aria-label="t('Needs attention', 'Yanahitaji hatua')"><div class="todo"><RouterLink v-for="[n, label, to] in todo" :key="to" :to="{ name: to }" :class="{ some: n }"><b>{{ n }}</b><span>{{ label }}</span><i aria-hidden="true">›</i></RouterLink></div></section>
-        <div class="pair"><div class="card"><div class="card-body"><h2 class="card-title mb-2">{{ t('Money in and out, six months', 'Mapato na matumizi, miezi sita') }}</h2><ColumnChart :rows="moneyRows(r.months)" :series="MONEY()" /></div></div>
+        <div class="pair"><div class="card"><div class="card-body"><h2 class="card-title mb-2">{{ t('Money in and out, six months', 'Mapato na matumizi, miezi sita') }}</h2><ColumnChart :rows="moneyRows(r.months)" :series="flows" /></div></div>
             <RecentActions /></div>
         <Announcements can-post />
         <AnalyticsPanel inside class="deep" /></div>

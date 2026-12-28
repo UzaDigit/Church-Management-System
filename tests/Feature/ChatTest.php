@@ -627,4 +627,43 @@ class ChatTest extends TestCase
         $this->postJson('/api/register', ['name' => 'Neema Mgeni', 'phone' => '0754 111 222', 'region' => 'Mbeya', 'church' => 'KDTC', 'password' => 'secret-123', 'agree' => true, 'profession' => 'Mwalimu', 'children' => 0, 'district' => 'Chunya', 'ward' => 'Chunya', 'street' => 'A', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'saved' => 'no', 'saved_ready' => 'yes', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'])->assertOk();
         $this->assertSame(\App\Models\User::where('name', 'Neema Mgeni')->value('id'), \App\Models\FollowUp::sole()->user_id);
     }
+
+    public function test_the_records_behind_a_figure_follow_the_permissions(): void
+    {
+        $dept = \App\Models\Department::orderBy('id')->pluck('id');
+        [$a, $admin, $lead] = [$this->person('member', ['name' => 'Asha Siri', 'department_id' => $dept[0]]), $this->person('admin'), $this->person('leader', ['department_id' => $dept[0], 'position' => 'leader'])];
+        $fund = \App\Models\Fund::value('id');
+        foreach ([[$a->id, 5000], [$admin->id, 7000]] as [$id, $n]) {
+            \App\Models\Contribution::create(['user_id' => $id, 'payer_name' => 'x', 'fund_id' => $fund, 'amount' => $n, 'method' => 'Cash', 'paid_on' => now()->toDateString(), 'status' => 'confirmed']);
+        }
+        \App\Models\PrayerRequest::create(['user_id' => $a->id, 'body' => 'Siri yangu', 'visibility' => 'team']);
+        \App\Models\FollowUp::create(['user_id' => $a->id, 'reason' => 'salvation', 'note' => 'Maneno ya siri', 'created_by' => $a->id]);
+        $q = '?from='.now()->startOfYear()->toDateString().'&to='.now()->toDateString();
+
+        // a member: only their own
+        $this->actingAs($a)->getJson("/api/source/my_gifts$q")->assertOk()->assertJsonPath('figure', 5000)->assertJsonCount(1, 'rows');
+        foreach (['income', 'members', 'saving', 'tasks', 'nothing'] as $kind) {
+            $this->getJson("/api/source/$kind$q")->assertForbidden();
+        }
+        // the leader of one department: that one, and no other
+        $this->actingAs($lead)->getJson("/api/source/team$q&by[department]={$dept[0]}")->assertOk()->assertJsonPath('figure', 2);
+        $this->getJson("/api/source/team$q&by[department]={$dept[1]}")->assertForbidden();
+        $this->getJson("/api/source/spent$q")->assertForbidden();
+        // administrator: everything, but never the words of a prayer or who asked for it
+        $this->actingAs($admin)->getJson("/api/source/income$q")->assertOk()->assertJsonPath('figure', 12000)->assertSee('Asha Siri');
+        $this->getJson("/api/source/income$q&by[fund]=$fund&by[method]=Cash")->assertOk()->assertJsonPath('figure', 12000);
+        $this->assertStringNotContainsString('Siri', $this->getJson("/api/source/prayers$q")->assertOk()->assertJsonPath('figure', 1)->getContent());
+        $this->assertStringNotContainsString('Maneno', $this->getJson("/api/source/saving$q")->assertOk()->assertJsonPath('figure', 1)->assertSee('Asha Siri')->getContent());
+        // someone who only reads the KDTC report sees amounts and numbers, not names
+        $l = \App\Models\Leadership::create(['name_sw' => 'Msomaji', 'name_en' => 'Reader', 'permissions' => ['report']]);
+        $reader = $this->person('leader', ['leadership_id' => $l->id]);
+        $this->actingAs($reader)->getJson("/api/source/income$q")->assertOk()->assertJsonPath('figure', 12000)->assertDontSee('Asha');
+        $this->getJson("/api/source/saving$q")->assertOk()->assertJsonPath('hidden', true)->assertJsonPath('figure', 1)->assertJsonCount(0, 'rows');
+        $this->getJson("/api/source/givers$q")->assertOk()->assertJsonPath('hidden', true)->assertDontSee('Asha');
+        // every kind works
+        $this->actingAs($admin);
+        foreach (\App\Services\Sources::open($admin->fresh()) as $kind) {
+            $kind === 'came' || $this->getJson("/api/source/$kind$q")->assertOk()->assertJsonStructure(['figure', 'unit', 'rows']);
+        }
+    }
 }

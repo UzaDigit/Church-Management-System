@@ -36,7 +36,7 @@ class FinancialStatement
         $funds = Fund::orderBy('id')->get()->map(function ($f) use ($income, $incomeBefore, $openIn, $paid, $openOut) {
             $opening = ($openIn[$f->id] ?? 0) - ($openOut[$f->id] ?? 0);
 
-            return $f->only(['name_sw', 'name_en']) + ['opening' => $opening, 'in' => $income[$f->id] ?? 0, 'out' => $paid[$f->id] ?? 0, 'closing' => $opening + ($income[$f->id] ?? 0) - ($paid[$f->id] ?? 0), 'in_before' => $incomeBefore[$f->id] ?? 0];
+            return $f->only(['id', 'name_sw', 'name_en']) + ['opening' => $opening, 'in' => $income[$f->id] ?? 0, 'out' => $paid[$f->id] ?? 0, 'closing' => $opening + ($income[$f->id] ?? 0) - ($paid[$f->id] ?? 0), 'in_before' => $incomeBefore[$f->id] ?? 0];
         });
         $projects = Project::orderBy('id')->get()->map(fn ($p) => $p->only(['id', 'name_sw', 'name_en', 'nature']) + ['out' => $spent[$p->id] ?? 0, 'out_before' => $spentBefore[$p->id] ?? 0])
             // Expenses from before projects existed
