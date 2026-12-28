@@ -75,7 +75,7 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 .table { --bs-table-bg: transparent; }
 
 /* A red star on every field that must be filled. It follows the "required" of the field itself, so a new form gets it too. */
-.form-label:has(+ :required)::after, .form-check:has(> input:required) > .form-check-label::after, fieldset:has(:required) > legend::after, .star { content: ' *'; color: var(--t-star); font-weight: 800; }
+.form-label:has(+ :required)::after, .form-label:has(+ .secret > :required)::after, .form-check:has(> input:required) > .form-check-label::after, fieldset:has(:required) > legend::after, .star { content: ' *'; color: var(--t-star); font-weight: 800; }
 
 /* The full name beside the logo on public pages. */
 .site-name { flex: 1 1 0; min-width: 0; line-height: 1.15; font-size: 1rem; }
