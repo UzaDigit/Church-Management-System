@@ -25,7 +25,7 @@ class CareController extends Controller
         return [
             'follow_ups' => FollowUp::with(['user:id,name,phone', 'assignee:id,name'])->when(! $manage, fn ($q) => $q->where('assigned_to', $me->id))->when(! $me->isAdmin(), fn ($q) => $q->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', '!=', $me->id)))   // one's own is for others to handle
                 ->orderByRaw('done_on is not null')->latest('id')->limit(300)->get()
-                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to', 'result', 'call_time']) + ['user_id' => $f->user_id, 'name' => $f->name(), 'guest' => ! $f->user_id, 'region' => $f->guest_region, 'why_en' => $f->why('en'), 'why_sw' => $f->why('sw'), 'mine' => $f->assigned_to === $me->id,
+                ->map(fn (FollowUp $f) => $f->only(['id', 'reason', 'note', 'outcome', 'done_on', 'assigned_to', 'result', 'call_time', 'call_on', 'call_at']) + ['user_id' => $f->user_id, 'name' => $f->name(), 'guest' => ! $f->user_id, 'region' => $f->guest_region, 'why_en' => $f->why('en'), 'why_sw' => $f->why('sw'), 'mine' => $f->assigned_to === $me->id,
                     // The contact goes to the one who was given it, and to nobody else.
                     'phone' => $f->assigned_to === $me->id ? $f->phone() : null, 'assignee' => $f->assignee?->name, 'date' => $f->created_at->toDateString(), 'can_finish' => $manage || $f->assigned_to === $me->id]),
             'absent' => $manage ? $this->absent() : [],

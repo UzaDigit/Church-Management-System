@@ -55,8 +55,10 @@ class SafariController extends Controller
     public function yes(Request $request)
     {
         $user = $request->user();
-        $data = $request->validate(['call_time' => ['required', Rule::in(FollowUp::TIMES)], 'note' => 'nullable|string|max:500'] + ($user ? [] : ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted']),
-            ['agree.accepted' => __('Tick to agree, so that KDTC may contact you.')]);
+        $data = $request->validate(['call_time' => ['required', Rule::in(FollowUp::TIMES)], 'call_on' => 'nullable|required_if:call_time,chosen|date_format:Y-m-d|after_or_equal:today|before:+3 months', 'call_at' => 'nullable|required_if:call_time,chosen|date_format:H:i', 'note' => 'nullable|string|max:500'] + ($user ? [] : ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted']),
+            ['call_on.*' => __('Choose a day from today, within three months.'), 'call_at.*' => __('Choose the time.'), 'agree.accepted' => __('Tick to agree, so that KDTC may contact you.')]);
+        $set = $data['call_time'] === 'chosen';
+        $set && $data['call_on'].' '.$data['call_at'] <= now()->format('Y-m-d H:i') && throw ValidationException::withMessages(['call_at' => __('This time has passed. Choose a later one.')]);
         if ($user) {
             $who = ['user_id' => $user->id];
             MemberDetail::where('user_id', $user->id)->value('saved') === 'yes' || MemberDetail::updateOrCreate(['user_id' => $user->id], ['saved' => 'no', 'saved_when' => null, 'saved_ready' => 'yes']);
@@ -65,7 +67,7 @@ class SafariController extends Controller
             Phone::valid($phone) || throw ValidationException::withMessages(['phone' => __('Check the phone number.')]);
             $who = ['user_id' => null, 'guest_phone' => $phone];
         }
-        $row = $this->keep($who, $data['note'] ?? null, ['call_time' => $data['call_time']] + ($user ? [] : ['guest_name' => $data['name'], 'guest_region' => $data['region'] ?? null]));
+        $row = $this->keep($who, $data['note'] ?? null, ['call_time' => $data['call_time'], 'call_on' => $set ? $data['call_on'] : null, 'call_at' => $set ? $data['call_at'] : null] + ($user ? [] : ['guest_name' => $data['name'], 'guest_region' => $data['region'] ?? null]));
         $name = $row->name();
         $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $row->assigned_to)->pluck('id');
         Notice::send($team, "$name wants to be saved and asks for prayer. Please choose who will contact them.", "$name anataka kuokoka na anaomba kuombewa. Tafadhali chagua wa kuwasiliana naye.", 'care', 'salvation');

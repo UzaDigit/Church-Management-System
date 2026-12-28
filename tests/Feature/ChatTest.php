@@ -572,6 +572,13 @@ class ChatTest extends TestCase
         $this->postJson('/api/public/safari/finished', ['was_saved' => true])->assertOk();
         $guest = \App\Models\FollowUp::sole();
         $this->assertSame([null, '+255754111222', 'evening'], [$guest->user_id, $guest->guest_phone, $guest->call_time]);
+        // a day and a time of their own
+        $on = now()->addDays(2)->toDateString();
+        $this->postJson('/api/public/safari/yes', ['call_time' => 'chosen', 'agree' => true] + $me)->assertStatus(422)->assertJsonValidationErrors(['call_on', 'call_at']);
+        $this->postJson('/api/public/safari/yes', ['call_time' => 'chosen', 'call_on' => now()->toDateString(), 'call_at' => '00:00', 'agree' => true] + $me)->assertStatus(422)->assertJsonValidationErrors('call_at');
+        $this->postJson('/api/public/safari/yes', ['call_time' => 'chosen', 'call_on' => $on, 'call_at' => '16:30', 'agree' => true] + $me)->assertOk();
+        $this->assertStringContainsString('saa 10:30 jioni', $guest->fresh()->when('sw'));
+        $this->assertStringContainsString('at 4:30 PM', $guest->fresh()->when('en'));
         // members
         $this->actingAs($a)->postJson('/api/public/safari/yes', ['call_time' => 'any'])->assertOk()->assertJsonPath('state.me.about.saved_ready', 'yes');
         $this->postJson('/api/public/safari/finished', ['was_saved' => false])->assertOk();
@@ -584,7 +591,7 @@ class ChatTest extends TestCase
         $this->assertTrue($rows['Neema Mgeni']['guest']);
         $this->assertNull($rows['Neema Mgeni']['phone']);
         $this->putJson("/api/care/{$guest->id}", ['assigned_to' => $helper->id])->assertOk();
-        $this->assertSame(1, Notice::where('user_id', $helper->id)->where('text_en', 'like', '%Neema Mgeni%255754111222%')->count());
+        $this->assertSame(1, Notice::where('user_id', $helper->id)->where('text_en', 'like', '%Neema Mgeni%4:30 PM%255754111222%')->count());
         $this->actingAs($helper)->postJson("/api/care/{$guest->id}/finish", ['outcome' => 'Tumeomba'])->assertStatus(422)->assertJsonValidationErrors('result');
         $this->postJson("/api/care/{$guest->id}/finish", ['result' => 'saved'])->assertOk();
         $mine = \App\Models\FollowUp::where('user_id', $a->id)->sole();
