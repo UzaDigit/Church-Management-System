@@ -37,7 +37,7 @@ const toClass = async (id) => {
 };
 // Whoever logs in is signed up at once (App.vue).
 const remember = () => { try { sessionStorage.setItem('kdtc-programme', String(gate.value.sign)); } catch { /* private mode */ } };
-const groups = computed(() => [['programmes', t('This week', 'Wiki hii'), page.data.weekly], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
+const groups = computed(() => [['programmes', t('This week', 'Wiki hii'), [...page.data.weekly].sort((a, b) => (a.next_on ?? '9').localeCompare(b.next_on ?? '9'))], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
 </script>
 
 <template>
