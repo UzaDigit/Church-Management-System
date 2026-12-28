@@ -21,6 +21,8 @@ const route = useRoute();
 const menu = ref(false);
 watch(() => route.fullPath, () => { menu.value = false; });
 watch(menu, (on) => { document.body.style.overflow = on ? 'hidden' : ''; });
+// Logging out takes the open menu away with the whole page: let the next page scroll again.
+onBeforeUnmount(() => { document.body.style.overflow = ''; document.documentElement.style.removeProperty('--view'); });
 const ready = computed(() => me.value?.status === 'active' && !me.value.must_change_password);
 // The chat stays connected on every page. It is a screen of its own: it fills the height, and scrolls inside.
 watch(ready, (on) => { on ? start() : stop(); }, { immediate: true }); onBeforeUnmount(stop);
