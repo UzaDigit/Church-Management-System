@@ -44,6 +44,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportShareController;
 use App\Http\Controllers\ReportSignatureController;
 use App\Http\Controllers\SeriesController;
+use App\Http\Controllers\SafariController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SiteController;
 use App\Http\Controllers\TaskController;
@@ -79,6 +80,7 @@ Route::prefix('api')->group(function () {
     Route::middleware('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::post('membership/again', [AuthController::class, 'again'])->middleware('throttle:10,60');   // declined, and asks once more
+        Route::post('safari/question', [SafariController::class, 'question'])->middleware('throttle:10,60,safari');
         Route::put('about/salvation', [AuthController::class, 'salvation']);   // also while waiting for approval
         Route::put('password', [AuthController::class, 'password'])->middleware('throttle:20,15');
         Route::post('phone/code', [CodeController::class, 'checkPhone'])->middleware('throttle:3,15,phone-code');

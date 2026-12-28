@@ -112,7 +112,7 @@ class AuthController extends Controller
     /** The answer given when registering, changed later: someone who was not saved yet may be now. */
     public function salvation(Request $request)
     {
-        $this->keepSalvation($request->user(), $request->validate(self::salvationRules()));
+        $this->keepSalvation($request->user(), $request->validate(self::salvationRules()), $request->boolean('prayed'));
 
         return $this->done(__('Saved'));
     }
@@ -125,14 +125,14 @@ class AuthController extends Controller
     }
 
     /** Someone ready, or who wants to talk, is given to those who care for members. */
-    private function keepSalvation(User $user, array $data): void
+    private function keepSalvation(User $user, array $data, bool $prayed = false): void
     {
         $before = $user->details()->first()?->only(['saved', 'saved_ready']);
         $now = ['saved' => $data['saved'], 'saved_when' => $data['saved'] === 'yes' ? $data['saved_when'] : null, 'saved_ready' => $data['saved'] === 'no' ? $data['saved_ready'] : null];
         MemberDetail::updateOrCreate(['user_id' => $user->id], $now);
 
         $wants = in_array($now['saved_ready'], ['yes', 'talk'], true) && ($before['saved_ready'] ?? null) !== $now['saved_ready'];
-        $new = $now['saved'] === 'yes' && ($before['saved'] ?? null) === 'no';
+        $new = $now['saved'] === 'yes' && (($before['saved'] ?? null) === 'no' || ($prayed && ($before['saved'] ?? null) !== 'yes'));   // prayed just now, in the short journey
         if (! $wants && ! $new) {
             return;
         }

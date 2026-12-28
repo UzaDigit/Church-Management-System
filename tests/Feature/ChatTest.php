@@ -518,4 +518,32 @@ class ChatTest extends TestCase
         $this->actingAs($young)->getJson('/api/state')->assertJsonPath('state.me.place', 'no');
         $this->postJson('/api/my-place', $at + ['agree' => true])->assertForbidden();
     }
+
+    public function test_a_question_from_the_short_journey_reaches_member_care(): void
+    {
+        [$a, $admin, $other] = [$this->person(), $this->person('admin'), $this->person()];
+        $this->postJson('/api/safari/question', ['question' => 'Je, naweza kusamehewa?'])->assertUnauthorized();
+        $this->actingAs($a)->postJson('/api/safari/question', ['question' => 'Je, naweza kusamehewa?', 'stop' => 3])->assertOk();
+        $this->postJson('/api/safari/question', ['question' => 'Na nikianguka tena?'])->assertOk();
+        $rows = \App\Models\FollowUp::where('user_id', $a->id)->get();
+        $this->assertCount(1, $rows);
+        $this->assertStringContainsString('kusamehewa', $rows[0]->note);
+        $this->assertStringContainsString('nikianguka', $rows[0]->note);
+        $this->assertSame(2, Notice::where('user_id', $admin->id)->where('page', 'care')->count());
+        $this->assertSame(0, Notice::where('text_en', 'like', '%kusamehewa%')->count());
+        $this->assertSame(0, Notice::where('user_id', $other->id)->count());
+    }
+
+    public function test_someone_who_prays_in_the_short_journey_is_welcomed(): void
+    {
+        [$a, $old, $admin] = [$this->person(), $this->person(), $this->person('admin')];
+        $told = fn () => Notice::where('user_id', $admin->id)->where('text_en', 'like', '%has received Jesus%')->count();
+        $yes = ['saved' => 'yes', 'saved_when' => now()->format('Y-m'), 'saved_ready' => null];
+        $this->actingAs($old)->putJson('/api/about/salvation', ['saved_when' => '2003'] + $yes)->assertOk();   // only says when it was
+        $this->assertSame(0, $told());
+        $this->actingAs($a)->putJson('/api/about/salvation', $yes + ['prayed' => true])->assertOk();           // never answered before
+        $this->assertSame(1, $told());
+        $this->putJson('/api/about/salvation', $yes + ['prayed' => true])->assertOk();
+        $this->assertSame(1, $told());
+    }
 }

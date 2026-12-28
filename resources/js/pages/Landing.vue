@@ -50,6 +50,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
     <PublicProgrammes />
 
+    <section id="safari" class="band"><div class="container-xl"><RouterLink class="course" to="/safari"><span aria-hidden="true">🧭</span><div><h2 class="mb-1">{{ t('A short journey of salvation', 'Safari Fupi ya Wokovu') }}</h2><p class="mb-0">{{ t('Four short stops, five minutes. For anyone: with faith, with questions, or just looking.', 'Vituo vinne vifupi, dakika tano. Kwa yeyote: mwenye imani, mwenye maswali, au anayeangalia tu.') }}</p></div><b class="btn btn-gold">{{ t('Begin', 'Anza safari') }}</b></RouterLink></div></section>
     <section id="testimonies" class="band dark"><div class="container-xl">
         <div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><h2 class="mb-0">{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
         <PublicTestimonies />
@@ -65,7 +66,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     <SiteFooter />
 </template>
 
-<style scoped>
+<style scoped>.course { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; padding: 1.4rem; border-radius: 1.1rem; background: var(--k-deep); color: #f4f1e6; text-decoration: none; } .course > span { font-size: 2.8rem; } .course div { flex: 1 1 260px; } .course h2 { color: inherit; }
+
 .site-top { background: var(--k-teal); color: var(--k-cream); } .who .words { font-size: 1.25rem; line-height: 1.5; max-width: 46em; }
 .hero { position: relative; overflow: hidden; color: var(--k-cream); background: linear-gradient(#142E36, #1C3D47 45%, #3d6a6c 78%, #c99a4a); }
 .hero-in { position: relative; z-index: 1; } .hero-text { padding: clamp(28px, 6vw, 84px) 0 12px; } .hero h1 { font-size: clamp(42px, 5vw, 76px); line-height: .98; } .hero p { font-size: 1.25rem; line-height: 1.4; max-width: 34em; color: #dfe9e3; margin: 1rem 0 1.4rem; }

@@ -20,6 +20,7 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Welcome', 'Karibu') }}, {{ me.name }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="giving = true">{{ t('Contribute', 'Changia') }}</button><RouterLink class="btn btn-outline-primary" :to="{ name: 'testimonies', query: { new: 1 } }">{{ t('Share a testimony', 'Toa ushuhuda') }}</RouterLink></div></div>
         <div v-if="ask" class="card tell"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2"><div><b>{{ !missing ? t('Are your details still right?', 'Je, taarifa zako bado ni sahihi?') : t('Complete your details', 'Kamilisha taarifa zako') }}</b><div>{{ t('Two minutes, and KDTC can serve you better.', 'Dakika mbili tu, ili KDTC ikuhudumie vizuri zaidi.') }}</div></div><RouterLink class="btn btn-dark" :to="{ name: 'profile', hash: '#about' }">{{ t('Fill in', 'Jaza sasa') }}</RouterLink></div></div>
+        <RouterLink class="journey" :to="{ name: 'journey' }"><span aria-hidden="true">🧭</span><div><b>{{ t('Short journey of salvation', 'Safari Fupi ya Wokovu') }}</b><small>{{ me.about?.saved === 'yes' ? t('Go back to the foundation: four short stops, five minutes', 'Rudi kwenye msingi: vituo vinne vifupi, dakika tano') : t('Four short stops, five minutes. Everyone is welcome', 'Vituo vinne vifupi, dakika tano. Kila mtu anakaribishwa') }}</small></div></RouterLink>
         <div class="kpis"><div><b class="num">{{ money(total) }}</b><span>{{ t('Your confirmed contributions', 'Michango yako iliyothibitishwa') }}</span></div><div><b>{{ store.state.my_attendance }}</b><span>{{ t('Sessions attended', 'Vipindi ulivyohudhuria') }}</span></div><div><b>{{ me.department_id ? tr(department(me.department_id)) : '–' }}</b><span>{{ t('Your department', 'Idara yako') }}</span></div></div>
         <div class="row g-4">
             <div class="col-xl-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Coming up', 'Yanayokuja') }}</h2><ActivityRow v-for="a in next" :key="a.id" :activity="a" /><p v-if="!next.length" class="text-secondary mb-0">{{ t('Nothing planned yet.', 'Bado hakuna kilichopangwa.') }}</p><RouterLink class="btn btn-sm btn-outline-primary mt-2" :to="{ name: 'activities' }">{{ t('Open the calendar', 'Fungua kalenda') }}</RouterLink></div></div></div>
@@ -33,7 +34,7 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
     </div>
 </template>
 
-<style scoped>
+<style scoped>.journey { display: flex; align-items: center; gap: 1rem; padding: .9rem 1.1rem; border-radius: .9rem; border: 1px solid var(--k-gold); background: var(--c-note); color: inherit; text-decoration: none; } .journey > span { font-size: 2rem; } .journey div { display: grid; } .journey b { font-size: 1.1rem; } 
 .tell { background: var(--c-note); }
 .weeks { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .weeks span { text-align: center; padding: .5rem 0; border-radius: 5px; background: var(--c-soft); font-weight: 800; } .weeks .done { background: var(--k-gold); color: var(--k-ink); }
 </style>

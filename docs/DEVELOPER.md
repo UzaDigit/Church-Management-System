@@ -188,3 +188,7 @@ System setup (`Setup.vue`, five parts) changes three things, all in `settings`:
 - `PlaceOfAddress` reads the DB-IP City Lite files (npm `@ip-location-db/dbip-city-mmdb`, CC BY 4.0: keep the link to db-ip.com on the page). Update the package a few times a year.
 - `realtime/server.js` finds the visitor's own address (`CF-Connecting-IP` on Render) and gives Laravel that one only, so `$request->ip()` and the limits for each address are right. On another host, check that function first.
 - The phone's own place (`POST my-place`) is asked for by `PlaceAsk.vue` and accepted only with `users.place_agreed_at`, never for members under 18. It is rounded to two decimals; `NearestTown` finds the town in `resources/places/towns.tsv` (GeoNames, CC BY 4.0). Stopping it deletes what was given.
+
+## Short journey of salvation
+
+`resources/js/safari.js` has every word, in English and Kiswahili: openings for each `saved` answer, the four stops, common questions and the words that find them. `SafariCourse.vue` shows one stop at a time, at `/safari` for anyone and `/app/safari` for members. There is no AI in it. Progress and the one-line reflection stay in the browser. Only two things reach the server: "I have prayed this" (`PUT about/salvation`, as in the profile) and a question a member sends (`POST safari/question`, a follow-up for member care).
