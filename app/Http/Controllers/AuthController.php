@@ -51,6 +51,8 @@ class AuthController extends Controller
         $user = DB::transaction(function () use ($data, $about) {
             $user = User::create($data + ['terms_accepted_at' => now(), 'role' => 'member', 'position' => 'member', 'status' => 'pending', 'joined_on' => now()->toDateString()]);
             MemberDetail::keep($user->id, array_diff_key($about, self::salvationRules()));
+            // What they sent as a visitor, from the short journey, now belongs to the member.
+            FollowUp::whereNull('user_id')->where('guest_phone', $user->phone)->update(['user_id' => $user->id]);
             $this->keepSalvation($user, $about);
 
             return $user;

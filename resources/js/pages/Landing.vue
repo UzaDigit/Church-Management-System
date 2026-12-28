@@ -8,6 +8,7 @@ import { money, t, tr } from '../i18n';
 import LangSwitch from '../components/LangSwitch.vue';
 import ThemeSwitch from '../components/ThemeSwitch.vue';
 import TentScene from '../components/TentScene.vue';
+import ShareJourney from '../components/ShareJourney.vue';
 import InstallApp from '../components/InstallApp.vue';
 import SiteFooter from '../components/SiteFooter.vue';
 import SiteNav from '../components/SiteNav.vue';
@@ -37,9 +38,12 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         <p class="after">{{ t(page.front.intro.en, page.front.intro.sw) }}</p>
         <div class="after d-flex flex-wrap gap-2">
             <RouterLink class="btn btn-gold" to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink>
+            <RouterLink class="btn btn-outline-light" to="/safari">🧭 {{ t('Short journey of salvation', 'Safari Fupi ya Wokovu') }}</RouterLink>
             <InstallApp v-slot="{ install }"><button class="btn btn-outline-light" @click="install">{{ t('Install the app', 'Weka app kwenye simu') }}</button></InstallApp>
         </div>
     </div></div><TentScene class="hero-art" /></section>
+
+    <section id="safari" class="band"><div class="container-xl"><div class="course"><span aria-hidden="true">🧭</span><div><h2 class="mb-1">{{ t('A short journey of salvation', 'Safari Fupi ya Wokovu') }}</h2><p class="mb-0">{{ t('Four short stops, five minutes. For anyone: with faith, with questions, or just looking. You do not need to register.', 'Vituo vinne vifupi, dakika tano. Kwa yeyote: mwenye imani, mwenye maswali, au anayeangalia tu. Huhitaji kujisajili.') }}</p></div><p class="d-flex flex-wrap gap-2 mb-0"><RouterLink class="btn btn-gold" to="/safari">{{ t('Begin', 'Anza safari') }}</RouterLink><ShareJourney plain /></p></div></div></section>
 
     <section id="who" class="band who"><div class="container-xl"><div class="intro"><img class="art" src="/art/journey.svg" alt="" width="1000" height="760"><div><h2>{{ t('Who we are', 'Sisi ni nani') }}</h2><p class="words">{{ t(page.front.about.en, page.front.about.sw) }}</p><RouterLink class="btn btn-primary" to="/about">{{ t('Read our story', 'Soma hadithi yetu') }}</RouterLink></div></div>
         <ul v-if="pillars.length" class="pillars"><li v-for="(x, i) in pillars" :key="i"><Icon :name="x.icon" :size="30" /><div><h3>{{ t(x.name.en, x.name.sw) }}</h3><p>{{ t(x.text.en, x.text.sw) }}</p></div></li></ul></div></section>
@@ -50,7 +54,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
     <PublicProgrammes />
 
-    <section id="safari" class="band"><div class="container-xl"><RouterLink class="course" to="/safari"><span aria-hidden="true">🧭</span><div><h2 class="mb-1">{{ t('A short journey of salvation', 'Safari Fupi ya Wokovu') }}</h2><p class="mb-0">{{ t('Four short stops, five minutes. For anyone: with faith, with questions, or just looking.', 'Vituo vinne vifupi, dakika tano. Kwa yeyote: mwenye imani, mwenye maswali, au anayeangalia tu.') }}</p></div><b class="btn btn-gold">{{ t('Begin', 'Anza safari') }}</b></RouterLink></div></section>
     <section id="testimonies" class="band dark"><div class="container-xl">
         <div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><h2 class="mb-0">{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>
         <PublicTestimonies />

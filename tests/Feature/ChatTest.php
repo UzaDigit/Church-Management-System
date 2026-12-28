@@ -611,4 +611,20 @@ class ChatTest extends TestCase
         $this->getJson('/api/growth/analysis');
         $this->actingAs($a)->getJson("/api/analytics/salvation$q")->assertForbidden();
     }
+
+    public function test_a_visitor_asks_a_question_and_then_registers(): void
+    {
+        $this->get('/safari')->assertOk()->assertSee('og:image', false)->assertSee('/share/safari.jpg', false);
+        $this->person('admin');
+        $ask = ['question' => 'Je, naweza kusamehewa?', 'name' => 'Neema Mgeni', 'phone' => '0754111222'];
+        $this->postJson('/api/public/safari/question', $ask)->assertStatus(422)->assertJsonValidationErrors('agree');
+        $this->postJson('/api/public/safari/question', $ask + ['agree' => true])->assertOk()->assertJsonMissingPath('state');
+        $row = \App\Models\FollowUp::sole();
+        $this->assertSame('wants to talk to someone about salvation', $row->why('en'));
+        $this->assertStringContainsString('kusamehewa', $row->note);
+        $this->postJson('/api/public/safari/yes', ['call_time' => 'any', 'agree' => true] + $ask)->assertOk();
+        $this->assertSame('is ready to be saved', $row->fresh()->why('en'));
+        $this->postJson('/api/register', ['name' => 'Neema Mgeni', 'phone' => '0754 111 222', 'region' => 'Mbeya', 'church' => 'KDTC', 'password' => 'secret-123', 'agree' => true, 'profession' => 'Mwalimu', 'children' => 0, 'district' => 'Chunya', 'ward' => 'Chunya', 'street' => 'A', 'baptised' => 'yes', 'church_role' => 'sina', 'needs' => ['word'], 'free' => ['sunday'], 'heard' => 'friend', 'contact_name' => 'Mama', 'contact_phone' => '0755000999', 'saved' => 'no', 'saved_ready' => 'yes', 'gender' => 'female', 'age_group' => '25-34', 'marital' => 'married', 'education' => 'degree', 'work' => 'business'])->assertOk();
+        $this->assertSame(\App\Models\User::where('name', 'Neema Mgeni')->value('id'), \App\Models\FollowUp::sole()->user_id);
+    }
 }

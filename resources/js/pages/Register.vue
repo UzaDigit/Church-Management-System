@@ -10,6 +10,8 @@ import AboutFields from '../components/AboutFields.vue';
 import SalvationQuestion from '../components/SalvationQuestion.vue';
 const query = useRoute().query; const wanted = Number(query.class) || null; const programme = Number(query.programme) || null;
 const form = useForm({ wants_class_id: wanted, wants_activity_id: programme, name: '', phone: '', email: '', region: null, ...place(), church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
+// Sent already at the end of the short journey of salvation.
+try { Object.assign(form.data, JSON.parse(sessionStorage.getItem('kdtc-join') ?? '{}')); } catch { /* nothing kept */ }
 const step = ref(1); const one = ref(null);
 const two = ref(null);
 const ok = (box) => [...box.querySelectorAll('input, select')].every((x) => x.reportValidity());
@@ -18,7 +20,7 @@ const back = () => { step.value -= 1; scrollTo(0, 0); };
 const send = async () => {
     if (step.value < 3) return next();
     tidy(form.data);
-    if (await form.send('POST', 'register')) return;
+    if (await form.send('POST', 'register')) { try { sessionStorage.removeItem('kdtc-join'); } catch { /* fine */ } return; }
     const wrong = Object.keys(form.errors);   // go to the step that has the problem
     if (wrong.some((k) => ['name', 'phone', 'email', 'region', 'district', 'ward', 'street', 'church', 'password'].includes(k))) step.value = 1; else if (wrong.some((k) => !k.startsWith('saved') && k !== 'agree')) step.value = 2;
     await nextTick(); document.querySelector('.is-invalid')?.scrollIntoView({ block: 'center' });

@@ -17,12 +17,20 @@ use Illuminate\Validation\ValidationException;
 /** The short journey of salvation (resources/js/safari.js). Only what someone chooses to send comes here, and that they finished; the rest stays on the phone. */
 class SafariController extends Controller
 {
+    private const GUEST = ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted'];
+
     /** Only what an administrator changed; the original words are in the app itself. */
     public function words()
     {
         $own = Setting::read('safari');
 
         return ['texts' => (object) ($own['texts'] ?? []), 'questions' => $own['questions'] ?? null];
+    }
+
+    /** The address people send to each other, with a title and picture for WhatsApp and Facebook. */
+    public function page()
+    {
+        return view('app', ['share' => ['title' => 'Safari Fupi ya Wokovu', 'text' => 'Vituo vinne vifupi, dakika tano. Kila mtu anakaribishwa: mwenye imani, mwenye maswali, au anayeangalia tu.', 'picture' => url('/share/safari.jpg')]]);
     }
 
     public function save(Request $request)
@@ -39,23 +47,26 @@ class SafariController extends Controller
         return ['message' => __('Saved')];
     }
 
+    /** A question for a real person. A visitor leaves a name and phone, so that someone can answer. */
     public function question(Request $request)
     {
-        $data = $request->validate(['question' => 'required|string|min:3|max:500', 'stop' => 'nullable|integer|between:1,4']);
         $user = $request->user();
-        $open = $this->keep(['user_id' => $user->id], 'Safari Fupi: '.$data['question']);
+        $data = $request->validate(['question' => 'required|string|min:3|max:500', 'stop' => 'nullable|integer|between:1,4'] + ($user ? [] : self::GUEST), ['agree.accepted' => __('Tick to agree, so that KDTC may contact you.')]);
+        [$who, $more] = $user ? [['user_id' => $user->id], []] : $this->guest($data);
+        $open = $this->keep($who, 'Safari Fupi: '.$data['question'], $more);
+        $name = $open->name();
         // The question itself is only on the page of member care, not in the notice or its email.
         $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $open->assigned_to)->pluck('id');
-        Notice::send($team, "{$user->name} has a question about salvation. Open it to read.", "{$user->name} ana swali kuhusu wokovu. Fungua kulisoma.", 'care', 'salvation');
+        Notice::send($team, "$name has a question about salvation. Open it to read.", "$name ana swali kuhusu wokovu. Fungua kulisoma.", 'care', 'salvation');
 
-        return $this->done();
+        return $user ? $this->done() : ['message' => __('Sent')];
     }
 
     /** "Yes, I want to be saved": someone from KDTC will pray with them. A member is known already; a visitor gives a name and phone. */
     public function yes(Request $request)
     {
         $user = $request->user();
-        $data = $request->validate(['call_time' => ['required', Rule::in(FollowUp::TIMES)], 'call_on' => 'nullable|required_if:call_time,chosen|date_format:Y-m-d|after_or_equal:today|before:+3 months', 'call_at' => 'nullable|required_if:call_time,chosen|date_format:H:i', 'note' => 'nullable|string|max:500'] + ($user ? [] : ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted']),
+        $data = $request->validate(['call_time' => ['required', Rule::in(FollowUp::TIMES)], 'call_on' => 'nullable|required_if:call_time,chosen|date_format:Y-m-d|after_or_equal:today|before:+3 months', 'call_at' => 'nullable|required_if:call_time,chosen|date_format:H:i', 'note' => 'nullable|string|max:500'] + ($user ? [] : self::GUEST),
             ['call_on.*' => __('Choose a day from today, within three months.'), 'call_at.*' => __('Choose the time.'), 'agree.accepted' => __('Tick to agree, so that KDTC may contact you.')]);
         $set = $data['call_time'] === 'chosen';
         $set && $data['call_on'].' '.$data['call_at'] <= now()->format('Y-m-d H:i') && throw ValidationException::withMessages(['call_at' => __('This time has passed. Choose a later one.')]);
@@ -63,11 +74,9 @@ class SafariController extends Controller
             $who = ['user_id' => $user->id];
             MemberDetail::where('user_id', $user->id)->value('saved') === 'yes' || MemberDetail::updateOrCreate(['user_id' => $user->id], ['saved' => 'no', 'saved_when' => null, 'saved_ready' => 'yes']);
         } else {
-            $phone = Phone::normalize($data['phone']);
-            Phone::valid($phone) || throw ValidationException::withMessages(['phone' => __('Check the phone number.')]);
-            $who = ['user_id' => null, 'guest_phone' => $phone];
+            [$who, $more] = $this->guest($data);
         }
-        $row = $this->keep($who, $data['note'] ?? null, ['call_time' => $data['call_time'], 'call_on' => $set ? $data['call_on'] : null, 'call_at' => $set ? $data['call_at'] : null] + ($user ? [] : ['guest_name' => $data['name'], 'guest_region' => $data['region'] ?? null]));
+        $row = $this->keep($who, $data['note'] ?? null, ['call_time' => $data['call_time'], 'call_on' => $set ? $data['call_on'] : null, 'call_at' => $set ? $data['call_at'] : null] + ($user ? [] : $more));
         $name = $row->name();
         $team = User::active()->with('department')->get()->filter(fn (User $u) => $u->managesCare() || $u->id === $row->assigned_to)->pluck('id');
         Notice::send($team, "$name wants to be saved and asks for prayer. Please choose who will contact them.", "$name anataka kuokoka na anaomba kuombewa. Tafadhali chagua wa kuwasiliana naye.", 'care', 'salvation');
@@ -88,6 +97,15 @@ class SafariController extends Controller
         }
 
         return ['message' => ''];
+    }
+
+    /** Who a visitor is, and what is kept about them. */
+    private function guest(array $data): array
+    {
+        $phone = Phone::normalize($data['phone']);
+        Phone::valid($phone) || throw ValidationException::withMessages(['phone' => __('Check the phone number.')]);
+
+        return [['user_id' => null, 'guest_phone' => $phone], ['guest_name' => $data['name']] + (filled($data['region'] ?? null) ? ['guest_region' => $data['region']] : [])];
     }
 
     /** One open salvation follow-up for each person; what they write later is added to it. */

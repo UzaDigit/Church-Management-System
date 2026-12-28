@@ -69,6 +69,7 @@ Route::prefix('api')->group(function () {
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
     Route::get('public/safari', [SafariController::class, 'words']);
     Route::post('public/safari/yes', [SafariController::class, 'yes'])->middleware('throttle:8,60,safari-yes');
+    Route::post('public/safari/question', [SafariController::class, 'question'])->middleware('throttle:10,60,safari-ask');
     Route::post('public/safari/finished', [SafariController::class, 'finished'])->middleware('throttle:20,60,safari-end');
     Route::get('public/partners', [PartnerPageController::class, 'index']);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
@@ -451,4 +452,5 @@ Route::middleware('throttle:60,1')->group(function () {
 
 // Every other address opens the Vue app, which draws the right screen.
 Route::get('/somo/{week}', [PublicClassController::class, 'lessonPage'])->whereNumber('week');
+Route::get('/safari', [SafariController::class, 'page']);
 Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|files/|up$).*');

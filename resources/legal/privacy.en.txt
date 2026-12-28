@@ -9,7 +9,7 @@ This policy explains what information Kingdom Discipleship Training Centre (KDTC
 - If you use the chat: your messages, pictures, documents and voice notes, when you were last in the app, and whom you have blocked. If you turn on alerts on your phone, the address your browser gives for them.
 - When you log in or come back: the day and time, the kind of phone or computer, and the approximate town and country, found from your internet address. The address itself is not kept. If you allow it, your phone also tells us the area you are in (about one kilometre, not the exact point) when you use the system. You can stop this at any time in "My profile", and those places are then deleted. We do not ask this of anyone under 18.
 - When a church or faith-based organisation asks for partnership or training: its details, the body it is under, its leader and a contact person. If the church allows it, its name, logo, place and results are shown on the public page.
-- When you ask to be saved at the end of the short journey: your name and phone, and if you like your region, a good time to call and what you want prayer for, so that KDTC can contact you. You do not have to be a member. We also count who finishes the journey; a visitor is counted without a name.
+- When you ask to be saved, or send a question, in the short journey: your name and phone, and if you like your region, a good time to call and what you want prayer for, so that KDTC can contact you. You do not have to be a member. We also count who finishes the journey; a visitor is counted without a name.
 - On your device: cookies that keep you logged in, and one that counts a device that visited the site without identifying you. We use no advertising cookies.
 
 ## 2. Sensitive information

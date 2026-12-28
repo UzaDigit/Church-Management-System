@@ -16,8 +16,9 @@ import HelpLine from '../components/HelpLine.vue';
 import PhoneCheck from '../components/PhoneCheck.vue';
 import PasswordForm from '../components/PasswordForm.vue';
 import PlaceAsk from '../components/PlaceAsk.vue';
+import ChatBubbleButton from '../components/chat/ChatBubbleButton.vue';
 import ChatToast from '../components/chat/ChatToast.vue';
-import { start, stop } from '../chat';
+import { chat, start, stop } from '../chat';
 const route = useRoute();
 const menu = ref(false);
 watch(() => route.fullPath, () => { menu.value = false; });
@@ -49,7 +50,7 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
                 <template v-else><MeetingBar /><RouterView /></template>
             </main>
         </div>
-        <ChatToast /><PlaceAsk v-if="ready" />
+        <ChatToast /><ChatBubbleButton v-if="ready && !full" class="to-chat d-none d-lg-grid" :label="chat.badge ? t(`Chat, ${chat.badge} new`, `Mazungumzo, ${chat.badge} mpya`) : t('Chat', 'Mazungumzo')" :badge="chat.badge > 99 ? '99+' : chat.badge" @click="router.push({ name: 'chat' })" /><PlaceAsk v-if="ready" />
         <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" :class="{ on: route.name === i.to }"><span class="sign"><Icon :svg="MENU_ICONS[i.to]" :size="21" /><i v-if="i.n">{{ i.n }}</i></span>{{ i.short }}</RouterLink></nav>
     </div>
 </template>
@@ -63,5 +64,6 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
 @media (min-width: 992px) { .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); } .side, .side.open { position: sticky; inset: 0 auto auto auto; z-index: 1; width: auto; height: 100vh; transform: none; visibility: visible; transition: none; box-shadow: none; } }
 .shell.full { min-height: 0; } .full .work { display: flex; flex-direction: column; height: calc(var(--view, 100dvh) - 61px); min-height: 0; } .full main { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: column; padding: 0 !important; } .full.talk .work { height: var(--view, 100dvh); } .full.talk .tabs { display: none; } .full .bar { position: static; }
 @media (max-width: 991px) { .full.talk .bar { display: none; } } @media (min-width: 992px) { .full .work, .full.talk .work { height: var(--view, 100vh); } }
-@media print { .side, .bar, .tabs { display: none !important; } .shell { display: block; min-height: 0; } main { padding: 0 !important; } }
+.to-chat { position: fixed; right: 26px; bottom: 28px; z-index: 1030; }
+@media print { .side, .bar, .tabs, .to-chat { display: none !important; } .shell { display: block; min-height: 0; } main { padding: 0 !important; } }
 </style>

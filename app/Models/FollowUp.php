@@ -29,7 +29,7 @@ class FollowUp extends Model
     public function why(string $lang): string
     {
         $sw = $lang === 'sw';
-        $ready = $this->reason === 'salvation' ? ($this->user_id ? $this->user->details()->value('saved_ready') : 'yes') : null;
+        $ready = $this->reason === 'salvation' ? ($this->user_id ? $this->user->details()->value('saved_ready') : ($this->call_time ? 'yes' : 'talk')) : null;
 
         return match ($ready) {
             'yes' => $sw ? 'yuko tayari kuokoka' : 'is ready to be saved',
