@@ -6,6 +6,7 @@ This policy explains what information Kingdom Discipleship Training Centre (KDTC
 - When you use the system: your photo (if you add one), attendance, classes, certificate, contributions and transaction references, pledges, testimonies, prayer requests, tasks and follow-up.
 - If you start the Bible reading calendar: the chapters you say you have read, and the day.
 - If you choose to take an assessment: your answers and results for spiritual growth and the Calling Discovery.
+- If you use the chat: your messages, pictures, documents and voice notes, when you were last in the app, and whom you have blocked. If you turn on alerts on your phone, the address your browser gives for them.
 - When a church or faith-based organisation asks for partnership or training: its details, the body it is under, its leader and a contact person. If the church allows it, its name, logo, place and results are shown on the public page.
 - On your device: cookies that keep you logged in, and one that counts a device that visited the site without identifying you. We use no advertising cookies.
 
@@ -30,12 +31,14 @@ We do not sell your information.
 - Your contributions are seen by you, administrators and those given the finance work. If a pledge passes its date, those who handle the money also see your phone and email, to remind you.
 - Spiritual growth results are seen by leaders or your teacher only if you agreed.
 - Calling results are seen by you, administrators and leaders given that permission. What you write about your life experiences is seen by administrators only.
+- A private chat is read by the two people in it, and a group chat by its members. Administrators do not have them in the app; they see a message only when someone in the chat reports it, with the five before it if that person allows. The technicians who look after the database could reach the messages, so do not write passwords or bank details in the chat.
+- Members can find your name, department and leadership role in the chat, never your phone. Your photo is shown there only if you allow it, and you can hide when you were last online. By rule, an adult member and someone under 18 cannot chat alone, unless KDTC changes this.
 - Prayer requests marked "prayer team only" are seen by administrators and the prayer team.
 - A testimony and photo are public only if you agreed and KDTC approved them.
 - Anyone who has the link to your certificate can see your name, the certificate number and its date.
 
 ## 5. Services we rely on
-The system and its data are kept by internet service companies outside Tanzania: Render (runs the system) and Neon (database and files). Emails are sent through the email service KDTC has chosen, and SMS (when used) through an SMS company. Each day a locked copy of the records is made, so that nothing is lost, and kept for up to six months. When a YouTube video or Google Drive file is opened, Google may receive information about your device. If you open WhatsApp, WhatsApp's own terms apply. By registering, you agree that your information is kept outside Tanzania for these purposes.
+The system and its data are kept by internet service companies outside Tanzania: Render (runs the system) and Neon (database and files). Emails are sent through the email service KDTC has chosen, and SMS (when used) through an SMS company. Each day a locked copy of the records is made, so that nothing is lost, and kept for up to six months. If you turn on phone alerts, Google, Apple or Mozilla carry an empty signal to your phone; they do not see who wrote or what. When a YouTube video or Google Drive file is opened, Google may receive information about your device. If you open WhatsApp, WhatsApp's own terms apply. By registering, you agree that your information is kept outside Tanzania for these purposes.
 
 ## 6. Security
 Communication with the system is encrypted (HTTPS), passwords are stored in a form that cannot be read, and library files open only for members. No system is completely secure. If a problem affects your information, we will act and inform you as the law requires.
@@ -43,6 +46,7 @@ Communication with the system is encrypted (HTTPS), passwords are stored in a fo
 ## 7. How long we keep it
 - Membership information: for as long as you are a member.
 - If you delete your account: your details, testimonies and prayer requests are deleted. Contribution amounts stay in the accounts without your name.
+- Chat messages stay with the people who received them, without your name, until they or KDTC delete them.
 - Records of emails sent are deleted after about 90 days.
 - Declined partnership applications are deleted when the church asks.
 

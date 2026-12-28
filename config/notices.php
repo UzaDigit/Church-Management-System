@@ -11,7 +11,7 @@ $office = ['admin', 'treasurer', 'leader'];
 return [
     'limit' => 250,   // emails in a day at the start; many free plans allow 300, and certificates need room too
     'groups' => ['admin' => ['sw' => 'Wasimamizi', 'en' => 'Administrators'], 'treasurer' => ['sw' => 'Mhazini', 'en' => 'Treasurer'], 'leader' => ['sw' => 'Viongozi', 'en' => 'Leaders'], 'member' => ['sw' => 'Wanachama', 'en' => 'Members']],
-    'sections' => ['security' => ['sw' => 'Usalama', 'en' => 'Security'], 'money' => ['sw' => 'Fedha', 'en' => 'Money'], 'people' => ['sw' => 'Wanachama', 'en' => 'Members'], 'classes' => ['sw' => 'Madarasa', 'en' => 'Classes'], 'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry']],
+    'sections' => ['security' => ['sw' => 'Usalama', 'en' => 'Security'], 'money' => ['sw' => 'Fedha', 'en' => 'Money'], 'people' => ['sw' => 'Wanachama', 'en' => 'Members'], 'classes' => ['sw' => 'Madarasa', 'en' => 'Classes'], 'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry'], 'chat' => ['sw' => 'Mazungumzo', 'en' => 'Chat']],
     'events' => [
         'password' => ['in' => 'security', 'sw' => 'Nenosiri limebadilishwa', 'en' => 'Password changed or reset', 'to' => $all, 'email' => $all],
         'leadership' => ['in' => 'security', 'sw' => 'Uteuzi wa kiongozi au ruhusa kubadilika', 'en' => 'A leader appointed, or permissions changed', 'to' => $all, 'email' => $all],
@@ -55,5 +55,10 @@ return [
         'bible_done' => ['in' => 'ministry', 'sw' => 'Mwanachama amemaliza Biblia nzima', 'en' => 'A member finished the whole Bible', 'to' => $all, 'email' => ['admin']],
         'bible' => ['in' => 'ministry', 'sw' => 'Kumbusho la kusoma Biblia', 'en' => 'Bible reading reminder', 'to' => $all, 'email' => []],
         'growth' => ['in' => 'ministry', 'sw' => 'Kumbusho la kujitathmini', 'en' => 'Self-check reminder', 'to' => $all, 'email' => []],
+        'chat_report' => ['in' => 'chat', 'sw' => 'Ujumbe umeripotiwa', 'en' => 'A chat message was reported', 'to' => ['admin'], 'email' => ['admin']],
+        'chat_announce' => ['in' => 'chat', 'sw' => 'Tangazo kwenye mazungumzo', 'en' => 'Announcement in the chat', 'to' => $all, 'email' => []],
+        'chat_group' => ['in' => 'chat', 'sw' => 'Kuongezwa kwenye kikundi, maombi ya kujiunga na majibu yake', 'en' => 'Added to a group, requests to join and their answers', 'to' => $all, 'email' => []],
+        'chat_mention' => ['in' => 'chat', 'sw' => 'Umetajwa kwenye mazungumzo', 'en' => 'Mentioned in a chat', 'to' => $all, 'email' => $all],
+        'chat_missed' => ['in' => 'chat', 'sw' => 'Ujumbe ambao haujasomwa', 'en' => 'Messages not read yet', 'to' => $all, 'email' => $all],
     ],
 ];

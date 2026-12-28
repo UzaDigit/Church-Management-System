@@ -20,4 +20,7 @@ return [
     'upload_video' => ['more', 500, 20, 2000, 1, 'Ukubwa wa video, MB', 'Largest video, MB'],
     'upload_audio' => ['more', 150, 5, 500, 1, 'Ukubwa wa sauti, MB', 'Largest audio, MB'],
     'upload_document' => ['more', 50, 1, 300, 1, 'Ukubwa wa hati, MB', 'Largest document, MB'],
+    'chat_image' => ['more', 8, 1, 25, 1, 'Mazungumzo: ukubwa wa picha, MB', 'Chat: largest picture, MB'],
+    'chat_voice' => ['more', 10, 1, 50, 1, 'Mazungumzo: ukubwa wa sauti, MB', 'Chat: largest voice note, MB'],
+    'chat_file' => ['more', 20, 1, 100, 1, 'Mazungumzo: ukubwa wa hati, MB', 'Chat: largest document, MB'],
 ];

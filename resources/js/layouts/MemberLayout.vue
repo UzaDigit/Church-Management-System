@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { can, me } from '../store';
 import AskAgain from '../components/AskAgain.vue';
 import { t } from '../i18n';
@@ -15,30 +15,39 @@ import SalvationCard from '../components/SalvationCard.vue';
 import HelpLine from '../components/HelpLine.vue';
 import PhoneCheck from '../components/PhoneCheck.vue';
 import PasswordForm from '../components/PasswordForm.vue';
+import ChatToast from '../components/chat/ChatToast.vue';
+import { start, stop } from '../chat';
 const route = useRoute();
 const menu = ref(false);
 watch(() => route.fullPath, () => { menu.value = false; });
 watch(menu, (on) => { document.body.style.overflow = on ? 'hidden' : ''; });
 const ready = computed(() => me.value?.status === 'active' && !me.value.must_change_password);
+// The chat stays connected on every page. It is a screen of its own: it fills the height, and scrolls inside.
+watch(ready, (on) => { on ? start() : stop(); }, { immediate: true }); onBeforeUnmount(stop);
+const full = computed(() => ready.value && route.name === 'chat');
+const router = useRouter(); const go = (e) => { if (/^\/app\/chat(\/\d+)?$/.test(e.data?.go ?? '')) router.push(e.data.go); }; navigator.serviceWorker?.addEventListener('message', go); onBeforeUnmount(() => navigator.serviceWorker?.removeEventListener('message', go));
+// With the keyboard open, only the part above it is left.
+const view = window.visualViewport; const size = () => { if (!full.value) return; document.documentElement.style.setProperty('--view', `${view.height - (document.querySelector('.demo-bar')?.offsetHeight ?? 0)}px`); if (view.offsetTop) window.scrollTo(0, 0); }; view?.addEventListener('resize', size); onBeforeUnmount(() => view?.removeEventListener('resize', size)); watch(full, () => view && size(), { immediate: true });
 const { pages, unread } = useMenu();
 const find = (k) => pages.value.find((i) => i.to === k);
-const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expenses'], treasurer: ['home', 'finance', 'expenses', 'reports'], leader: ['home', can.value.attendance && 'attendance', 'activities', 'departments', 'expenses', 'classes'] }[me.value.role] ?? ['home', 'activities', 'my-contributions', 'testimonies']).map(find).filter(Boolean).slice(0, 4));
+const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'], treasurer: ['home', 'chat', 'finance', 'expenses'], leader: ['home', 'chat', can.value.attendance && 'attendance', 'activities', 'departments'] }[me.value.role] ?? ['home', 'chat', 'activities', 'my-contributions']).map(find).filter(Boolean).slice(0, 4));
 </script>
 
 <template>
-    <div v-if="me" class="shell">
+    <div v-if="me" class="shell" :class="{ full, talk: full && route.params.id }">
         <div v-if="menu" class="shade d-lg-none" @click="menu = false"></div>
         <aside class="side" :class="{ open: menu }" @keydown.esc="menu = false"><SideMenu :ready="ready" @close="menu = false" /></aside>
         <div class="work">
             <header class="bar sticky-top"><button type="button" class="top-btn d-lg-none" :aria-label="t('Menu', 'Menyu')" @click="menu = true"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><RouterLink v-if="ready" :to="{ name: 'notices' }" class="top-btn" :aria-label="t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></RouterLink><ThemeSwitch /><LangSwitch /></header>
-            <main class="p-3 p-lg-4">
+            <main :class="full ? '' : 'p-3 p-lg-4'">
                 <template v-if="me.status === 'pending'"><div class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><PhoneCheck class="mt-3" /><SalvationCard v-if="me.about?.saved === 'no'" class="mt-3" /></template>
                 <AskAgain v-else-if="me.status === 'declined'" />
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
                 <template v-else><MeetingBar /><RouterView /></template>
             </main>
         </div>
-        <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" exact-active-class="on" active-class=""><span class="sign"><Icon :svg="MENU_ICONS[i.to]" :size="21" /><i v-if="i.n">{{ i.n }}</i></span>{{ i.short }}</RouterLink></nav>
+        <ChatToast />
+        <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" :class="{ on: route.name === i.to }"><span class="sign"><Icon :svg="MENU_ICONS[i.to]" :size="21" /><i v-if="i.n">{{ i.n }}</i></span>{{ i.short }}</RouterLink></nav>
     </div>
 </template>
 
@@ -49,5 +58,7 @@ const quick = computed(() => ({ admin: ['overview', 'members', 'finance', 'expen
 .tabs { position: fixed; inset: auto 0 0; z-index: 1030; display: flex; background: var(--c-card); border-top: 1px solid var(--bs-border-color); } .tabs a { flex: 1; min-width: 0; min-height: 60px; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; border-top: 3px solid transparent; color: var(--t-dim); font-size: .84rem; line-height: 1; font-weight: 700; text-decoration: none; text-align: center; } .tabs .on { color: var(--t-deep); border-color: var(--k-gold); }
 .sign { position: relative; display: block; line-height: 1; } .sign i { position: absolute; left: 60%; top: -7px; font-style: normal; background: var(--k-gold); color: var(--k-ink); border-radius: 10px; min-width: 18px; padding: 2px 5px; font-size: .72rem; line-height: 14px; }
 @media (min-width: 992px) { .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); } .side, .side.open { position: sticky; inset: 0 auto auto auto; z-index: 1; width: auto; height: 100vh; transform: none; visibility: visible; transition: none; box-shadow: none; } }
+.full .work { display: flex; flex-direction: column; height: calc(var(--view, 100dvh) - 61px); min-height: 0; } .full main { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: column; padding: 0 !important; } .full.talk .work { height: var(--view, 100dvh); } .full.talk .tabs { display: none; } .full .bar { position: static; }
+@media (max-width: 991px) { .full.talk .bar { display: none; } } @media (min-width: 992px) { .full .work, .full.talk .work { height: var(--view, 100vh); } }
 @media print { .side, .bar, .tabs { display: none !important; } .shell { display: block; min-height: 0; } main { padding: 0 !important; } }
 </style>

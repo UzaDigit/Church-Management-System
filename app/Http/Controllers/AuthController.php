@@ -205,5 +205,6 @@ class AuthController extends Controller
     {
         $user->forceFill(['remember_token' => Str::random(60)])->save();
         DB::table('sessions')->where('user_id', $user->id)->when($exceptSession, fn ($q) => $q->where('id', '!=', $exceptSession))->delete();
+        app(\App\Services\Realtime::class)->drop($user->id);
     }
 }

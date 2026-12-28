@@ -25,6 +25,10 @@ class ClassClock
         }
         // Once a day there is more to do, after the answer was sent (Daily).
         app()->runningUnitTests() || app()->terminating(fn () => app(Daily::class)->run());
+        app()->runningUnitTests() || app()->terminating(function () {
+            rescue(fn () => app(Chat::class)->remind());
+            app(Emails::class)->flush();   // this one was made after the others had gone
+        });
         $today = now()->toDateString();
         foreach (ClassWeek::with('studyClass')->whereNull('activated_at')->whereNull('ended_at')->where('held_on', '<=', $today)->whereHas('studyClass', fn ($q) => $q->where('is_open', true))->orderBy('held_on')->get() as $week) {
             if ($week->startsAt()->lessThanOrEqualTo(now())) {

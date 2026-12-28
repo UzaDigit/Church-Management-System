@@ -18,7 +18,8 @@ export class ApiError extends Error {
     constructor(message, status, errors) { super(message); this.status = status; this.errors = errors ?? {}; }
 }
 
-async function request(method, url, body) {
+/** One call to the server, without a message on the screen or a new state. */
+export async function request(method, url, body) {
     const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
     let response;
     try {

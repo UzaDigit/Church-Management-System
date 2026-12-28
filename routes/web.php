@@ -14,6 +14,8 @@ use App\Http\Controllers\BibleController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\ChatGroupController;
 use App\Http\Controllers\ChoiceController;
 use App\Http\Controllers\ClassController;
 use App\Http\Controllers\ContributionController;
@@ -66,6 +68,7 @@ Route::prefix('api')->group(function () {
     Route::post('password/forgot', [CodeController::class, 'forgot'])->middleware('throttle:code');
     Route::post('password/reset', [CodeController::class, 'reset'])->middleware('throttle:login');
     Route::post('demo', [AuthController::class, 'demo']);
+    Route::post('realtime/left', [ChatController::class, 'left']);   // only from the live server, with its key
 
     Route::middleware('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
@@ -121,6 +124,59 @@ Route::prefix('api')->group(function () {
         Route::post('classes/{class}/weeks/{week}/activate', [ClassController::class, 'activate'])->whereNumber('week');
         Route::post('classes/{class}/weeks/{week}/done', [ClassController::class, 'claim'])->whereNumber('week');
         Route::delete('classes/{class}/weeks/{week}/materials/{resource}', [ClassController::class, 'removeMaterial'])->whereNumber('week');
+
+        Route::prefix('chat')->group(function () {
+            Route::get('/', [ChatController::class, 'index']);
+            Route::get('people', [ChatController::class, 'people']);
+            Route::get('people/{member}/photo', [ChatController::class, 'personPhoto'])->whereNumber('member');
+            Route::get('search', [ChatController::class, 'search'])->middleware('throttle:40,1,chat-search');
+            Route::get('changes', [ChatController::class, 'changes']);
+            Route::get('session', [ChatController::class, 'session']);
+            Route::get('waiting', [ChatController::class, 'waiting']);
+            Route::post('received', [ChatController::class, 'received']);
+            Route::post('direct', [ChatController::class, 'direct'])->middleware('throttle:60,60,chat-direct');
+            Route::put('settings', [ChatController::class, 'settings']);
+            Route::post('block/{member}', [ChatController::class, 'block'])->whereNumber('member');
+            Route::get('push', [ChatController::class, 'pushKey']);
+            Route::post('push', [ChatController::class, 'subscribe'])->middleware('throttle:30,60,chat-push');
+            Route::delete('push', [ChatController::class, 'unsubscribe']);
+            Route::put('messages/{message}', [ChatController::class, 'update'])->whereNumber('message');
+            Route::delete('messages/{message}', [ChatController::class, 'destroy'])->whereNumber('message');
+            Route::post('messages/{message}/react', [ChatController::class, 'react'])->whereNumber('message')->middleware('throttle:120,1,chat-react');
+            Route::post('messages/{message}/pin', [ChatController::class, 'pin'])->whereNumber('message');
+            Route::post('messages/{message}/report', [ChatController::class, 'report'])->whereNumber('message')->middleware('throttle:20,60,chat-report');
+            Route::get('files/{message}', [ChatController::class, 'file'])->whereNumber('message');
+
+            Route::middleware('can:admin')->group(function () {
+                Route::get('admin', [ChatGroupController::class, 'index']);
+                Route::put('admin/setting', [ChatGroupController::class, 'setting']);
+                Route::post('admin/announcements', [ChatGroupController::class, 'announcements']);
+                Route::put('admin/reports/{report}', [ChatGroupController::class, 'review'])->whereNumber('report');
+                Route::post('groups', [ChatGroupController::class, 'save']);
+                Route::delete('{conversation}', [ChatGroupController::class, 'destroy'])->whereNumber('conversation');
+                Route::post('{conversation}/archive', [ChatGroupController::class, 'archive'])->whereNumber('conversation');
+                Route::post('{conversation}/members', [ChatGroupController::class, 'add'])->whereNumber('conversation');
+                Route::put('{conversation}/members/{member}/leader', [ChatGroupController::class, 'lead'])->whereNumber(['conversation', 'member']);
+            });
+
+            // Everything below is for people of that conversation only; the controllers check it (App\Services\Chat).
+            Route::whereNumber('conversation')->prefix('{conversation}')->group(function () {
+                Route::get('/', [ChatController::class, 'show']);
+                Route::put('/', [ChatGroupController::class, 'save']);
+                Route::get('messages', [ChatController::class, 'messages']);
+                Route::post('messages', [ChatController::class, 'store'])->middleware('throttle:60,1,chat-send');
+                Route::post('upload', [ChatController::class, 'upload'])->middleware('throttle:60,10,chat-upload');
+                Route::post('read', [ChatController::class, 'read']);
+                Route::post('mute', [ChatController::class, 'mute']);
+                Route::post('ask', [ChatController::class, 'ask'])->middleware('throttle:20,60,chat-ask');
+                Route::post('leave', [ChatController::class, 'leave']);
+                Route::get('picture', [ChatController::class, 'picture']);
+                Route::get('audience', [ChatController::class, 'audience']);
+                Route::delete('members/{member}', [ChatGroupController::class, 'remove'])->whereNumber('member');
+                Route::put('members/{member}/silence', [ChatGroupController::class, 'silence'])->whereNumber('member');
+                Route::post('requests/{member}', [ChatGroupController::class, 'answer'])->whereNumber('member');
+            });
+        });
 
         Route::get('pledges', [PledgeController::class, 'index']);
         Route::post('pledges', [PledgeController::class, 'store']);

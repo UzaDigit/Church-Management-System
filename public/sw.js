@@ -20,3 +20,19 @@ self.addEventListener('fetch', (e) => {
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
     }
 });
+
+// A new chat message while KDTC is closed. The push is empty; the phone asks KDTC who wrote, and never shows what was written.
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open.some((c) => c.visibilityState === 'visible')) return;
+    const news = await fetch('/api/chat/waiting', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (news && !news.n) return;
+    await self.registration.showNotification(news?.from ?? 'KDTC', { body: news ? (news.n > 1 ? `Ujumbe ${news.n} mpya · ${news.n} new messages` : 'Ujumbe mpya · New message') : 'Una ujumbe mpya · You have a new message', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'kdtc-chat', renotify: true, data: { url: news?.c ? `/app/chat/${news.c}` : '/app/chat' } });
+})()));
+self.addEventListener('notificationclick', (e) => {
+    e.notification.close();
+    e.waitUntil((async () => {
+        const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        if (open[0]) { await open[0].focus(); open[0].postMessage({ go: e.notification.data.url }); } else await self.clients.openWindow(e.notification.data.url);
+    })());
+});

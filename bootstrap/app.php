@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: env('TRUSTED_PROXIES') ?: null);
         $middleware->web(append: [SetLocale::class, SecurityHeaders::class]);
         $middleware->alias(['active' => EnsureMemberIsActive::class]);
+        $middleware->validateCsrfTokens(except: ['api/realtime/left']);
         $middleware->redirectGuestsTo('/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

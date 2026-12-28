@@ -2,7 +2,12 @@
 # Runs each time the hosting platform starts the app.
 set -e
 export PORT="${PORT:-10000}"
-echo "Listen ${PORT}" > /etc/apache2/ports.conf
+# The world reaches realtime/server.js, which passes pages on to Apache and keeps the chat live. Apache itself is only for this machine.
+export APP_PORT=8081 REALTIME_PORT=8090
+[ "$PORT" != "$APP_PORT" ] && [ "$PORT" != "$REALTIME_PORT" ] || { export APP_PORT=8181 REALTIME_PORT=8190; }
+echo "Listen 127.0.0.1:${APP_PORT}" > /etc/apache2/ports.conf
+export REALTIME_URL="http://127.0.0.1:${REALTIME_PORT}"
+REALTIME_KEY="$(php -r 'echo bin2hex(random_bytes(24));')"; export REALTIME_KEY
 
 # APP_SECRET is any long random text; Laravel needs 32 bytes made from it.
 if [ -z "$APP_KEY" ]; then
@@ -21,4 +26,6 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 chown -R www-data:www-data storage bootstrap/cache
+# Started again if it ever stops.
+( while true; do setpriv --reuid=www-data --regid=www-data --clear-groups node --max-old-space-size=96 realtime/server.js || true; echo "realtime stopped, starting again"; sleep 1; done ) &
 exec apache2-foreground

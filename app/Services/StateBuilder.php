@@ -81,6 +81,8 @@ class StateBuilder
             'notices' => Notice::where('user_id', $user->id)->latest('id')->limit(20)->get()
                 ->map(fn ($n) => $n->only(['id', 'text_sw', 'text_en', 'page']) + ['read' => (bool) $n->read_at, 'date' => $n->created_at->toDateString(), 'time' => $n->created_at->format('H:i')]),
             'counts' => [
+                'chat' => app(Chat::class)->badge($user),
+                'chat_reports' => $user->isAdmin() ? app(Chat::class)->openReports($user) : 0,
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
                 'bible' => app(BibleReading::class)->waits($user) ? 1 : 0,
                 'growth' => $this->growth->isDue($user) ? 1 : 0,

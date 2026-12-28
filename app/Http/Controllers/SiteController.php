@@ -19,7 +19,7 @@ class SiteController extends Controller
     public const TEXTS = ['terms', 'privacy', 'salvation', 'prayer'];
 
     /** The day the texts in resources/legal were written. */
-    private const DRAFTED = '2026-12-27';
+    private const DRAFTED = '2026-12-28';
 
     /** What a support number is for. 'other' has its own words. */
     public const TOPICS = ['join', 'password', 'giving', 'classes', 'prayer', 'partners', 'other'];

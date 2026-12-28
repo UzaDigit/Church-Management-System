@@ -30,6 +30,17 @@ return [
             'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'epub' => 'application/epub+zip', 'txt' => 'text/plain']],
     ],
 
+    // What may be sent in a chat. The largest sizes are in config/operating.php.
+    'chat' => [
+        'image' => ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'],
+        'voice' => ['webm' => 'audio/webm', 'm4a' => 'audio/mp4', 'mp4' => 'audio/mp4', 'mp3' => 'audio/mpeg', 'aac' => 'audio/aac', 'ogg' => 'audio/ogg'],
+        'file' => ['pdf' => 'application/pdf', 'doc' => 'application/msword', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls' => 'application/vnd.ms-excel', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'csv' => 'text/csv',
+            'ppt' => 'application/vnd.ms-powerpoint', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'txt' => 'text/plain'],
+    ],
+    // The live connection of the chat (realtime/server.js). docker/start.sh sets both. Without them the chat asks for news every few seconds.
+    'realtime' => ['url' => env('REALTIME_URL'), 'key' => env('REALTIME_KEY')],
+
     // Opens resources/certificate/template.signed, the certificate design with the signatures. Keep it out of the code.
     'certificate_key' => env('CERTIFICATE_KEY'),
 
