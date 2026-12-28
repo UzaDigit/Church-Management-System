@@ -115,6 +115,8 @@ Route::prefix('api')->group(function () {
         Route::delete('photo', [PhotoController::class, 'destroy']);
         Route::post('notices/read', [SetupController::class, 'readNotices']);
 
+        Route::post('my-place', [LoginRecordController::class, 'phone'])->middleware('throttle:30,60,my-place');
+        Route::delete('my-place', [LoginRecordController::class, 'stop']);
         Route::get('my-logins', [LoginRecordController::class, 'mine']);
         Route::middleware('can:admin')->group(function () {
             Route::get('logins', [LoginRecordController::class, 'index']);

@@ -7,7 +7,7 @@ This policy explains what information Kingdom Discipleship Training Centre (KDTC
 - If you start the Bible reading calendar: the chapters you say you have read, and the day.
 - If you choose to take an assessment: your answers and results for spiritual growth and the Calling Discovery.
 - If you use the chat: your messages, pictures, documents and voice notes, when you were last in the app, and whom you have blocked. If you turn on alerts on your phone, the address your browser gives for them.
-- When you log in or come back: the day and time, the kind of phone or computer, and the approximate town and country, found from your internet address. The address itself is not kept, and we do not use the GPS of your phone.
+- When you log in or come back: the day and time, the kind of phone or computer, and the approximate town and country, found from your internet address. The address itself is not kept. If you allow it, your phone also tells us the area you are in (about one kilometre, not the exact point) when you use the system. You can stop this at any time in "My profile", and those places are then deleted. We do not ask this of anyone under 18.
 - When a church or faith-based organisation asks for partnership or training: its details, the body it is under, its leader and a contact person. If the church allows it, its name, logo, place and results are shown on the public page.
 - On your device: cookies that keep you logged in, and one that counts a device that visited the site without identifying you. We use no advertising cookies.
 

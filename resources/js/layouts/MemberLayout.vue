@@ -15,6 +15,7 @@ import SalvationCard from '../components/SalvationCard.vue';
 import HelpLine from '../components/HelpLine.vue';
 import PhoneCheck from '../components/PhoneCheck.vue';
 import PasswordForm from '../components/PasswordForm.vue';
+import PlaceAsk from '../components/PlaceAsk.vue';
 import ChatToast from '../components/chat/ChatToast.vue';
 import { start, stop } from '../chat';
 const route = useRoute();
@@ -48,7 +49,7 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
                 <template v-else><MeetingBar /><RouterView /></template>
             </main>
         </div>
-        <ChatToast />
+        <ChatToast /><PlaceAsk v-if="ready" />
         <nav v-if="ready" class="tabs d-lg-none"><RouterLink v-for="i in quick" :key="i.to" :to="{ name: i.to }" :class="{ on: route.name === i.to }"><span class="sign"><Icon :svg="MENU_ICONS[i.to]" :size="21" /><i v-if="i.n">{{ i.n }}</i></span>{{ i.short }}</RouterLink></nav>
     </div>
 </template>

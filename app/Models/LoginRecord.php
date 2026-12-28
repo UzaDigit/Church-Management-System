@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\NearestTown;
 use App\Support\PlaceOfAddress;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -41,6 +42,21 @@ class LoginRecord extends Model
         static::create(['user_id' => $user->id, 'kind' => $kind, 'device' => self::device((string) $request->userAgent()), 'created_at' => now()] + ($place ?? PlaceOfAddress::of($request->ip())));
     }
 
+    /** The place the phone itself gave, after its owner agreed. About one kilometre is kept, not the exact point. */
+    public static function phone(Request $request, User $user, float $lat, float $lng): void
+    {
+        [$lat, $lng] = [round($lat, 2), round($lng, 2)];
+        $near = NearestTown::to($lat, $lng);
+        $row = ['gps_lat' => $lat, 'gps_lng' => $lng, 'gps_town' => $near['town'] ?? null, 'gps_region' => $near['region'] ?? null, 'gps_country' => $near['country'] ?? null, 'gps_km' => $near['km'] ?? null];
+        $last = static::where('user_id', $user->id)->latest('id')->first();
+        if ($last?->created_at->isToday() && ($last->gps_lat === null || ((float) $last->gps_lat === $lat && (float) $last->gps_lng === $lng))) {
+            $last->update($row);
+        } else {
+            static::keep('visit', $request, $user);
+            static::where('user_id', $user->id)->latest('id')->first()->update($row);
+        }
+    }
+
     public static function device(string $agent): ?string
     {
         $on = collect(['iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Mac' => 'Macintosh', 'Linux' => 'Linux'])->search(fn ($w) => str_contains($agent, $w));
@@ -49,5 +65,5 @@ class LoginRecord extends Model
         return trim(implode(', ', array_filter([$on ?: null, trim((string) $with) ?: null]))) ?: null;
     }
 
-    public function present(): array { return $this->only(['kind', 'city', 'region', 'country', 'device']) + ['at' => $this->created_at->format('Y-m-d H:i')]; }
+    public function present(): array { return $this->only(['kind', 'city', 'region', 'country', 'device']) + ($this->gps_lat === null ? [] : ['gps' => ['town' => $this->gps_town, 'region' => $this->gps_region, 'country' => $this->gps_country, 'km' => $this->gps_km, 'lat' => (float) $this->gps_lat, 'lng' => (float) $this->gps_lng]]) + ['at' => $this->created_at->format('Y-m-d H:i')]; }
 }

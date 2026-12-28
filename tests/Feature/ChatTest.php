@@ -499,4 +499,23 @@ class ChatTest extends TestCase
         app(\App\Services\Daily::class)->run(true);
         $this->assertSame(0, \App\Models\LoginRecord::where('user_id', $a->id)->count());
     }
+
+    public function test_the_place_of_a_phone_only_with_consent_and_rounded(): void
+    {
+        [$a, $young, $admin] = [$this->person(), $this->person(), $this->person('admin')];
+        MemberDetail::updateOrCreate(['user_id' => $young->id], ['age_group' => 'u18']);
+        $at = ['lat' => -8.531234, 'lng' => 33.434321];
+        $this->actingAs($a)->postJson('/api/my-place', $at)->assertForbidden();
+        $this->postJson('/api/my-place', $at + ['agree' => true])->assertOk()->assertJsonPath('state.me.place', 'on');
+        $this->postJson('/api/my-place', $at)->assertOk();
+        $this->assertSame(1, \App\Models\LoginRecord::where('user_id', $a->id)->count());
+        $row = collect($this->actingAs($admin)->getJson('/api/logins')->json())->firstWhere('id', $a->id);
+        $this->assertSame(['town' => 'Chunya', 'region' => 'Mbeya', 'country' => 'TZ', 'km' => 1, 'lat' => -8.53, 'lng' => 33.43], $row['last']['gps']);
+        $this->actingAs($a)->postJson('/api/my-place', ['lat' => -6.17, 'lng' => 35.74])->assertOk();   // moved
+        $this->assertSame('Dodoma', $this->getJson('/api/my-logins')->json('0.gps.town'));
+        $this->deleteJson('/api/my-place')->assertOk()->assertJsonPath('state.me.place', 'ask');
+        $this->assertSame(0, \App\Models\LoginRecord::whereNotNull('gps_lat')->count());
+        $this->actingAs($young)->getJson('/api/state')->assertJsonPath('state.me.place', 'no');
+        $this->postJson('/api/my-place', $at + ['agree' => true])->assertForbidden();
+    }
 }
