@@ -67,6 +67,7 @@ Route::prefix('api')->group(function () {
     Route::get('public/programmes', [ProgrammeController::class, 'index']);
     Route::get('public/info', [InfoController::class, 'show']);
     Route::get('public/legal/{name}', [SiteController::class, 'legal'])->whereIn('name', SiteController::TEXTS);
+    Route::get('public/safari', [SafariController::class, 'words']);
     Route::get('public/partners', [PartnerPageController::class, 'index']);
     Route::post('public/partners', [PartnerController::class, 'store'])->middleware('throttle:partners');
     Route::post('public/visit', [NumberController::class, 'visit'])->middleware('throttle:60,1');
@@ -122,6 +123,7 @@ Route::prefix('api')->group(function () {
         Route::get('my-logins', [LoginRecordController::class, 'mine']);
         Route::middleware('can:admin')->group(function () {
             Route::get('logins', [LoginRecordController::class, 'index']);
+            Route::put('safari/words', [SafariController::class, 'save']);
             Route::get('logins/{member}', [LoginRecordController::class, 'member'])->whereNumber('member');
         });
         Route::get('my-centre', [CentreController::class, 'show']);

@@ -82,4 +82,30 @@ export const ANSWERS = [
 export const HARD = ['kill myself', 'suicide', 'end my life', 'want to die', 'hurt myself', 'no reason to live', 'kujiua', 'nijiue', 'nataka kufa', 'kujidhuru', 'nimechoka kuishi', 'sitaki kuishi', 'kujitoa uhai'];
 const plain = (s) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ')} `;
 export const isHard = (s) => HARD.some((w) => plain(s).includes(w));
-export const answerTo = (s) => { const w = plain(s); const best = ANSWERS.map((a) => [a, a.words.filter((x) => w.includes(x)).length]).sort((a, b) => b[1] - a[1])[0]; return best[1] ? best[0] : null; };
+export const answerTo = (s, all = ANSWERS) => { const w = plain(s); const best = all.map((a) => [a, a.words.filter((x) => w.includes(x.toLowerCase())).length]).sort((a, b) => b[1] - a[1])[0]; return best?.[1] ? best[0] : null; };
+
+// ---------------------------------------------------------------- words an administrator changed (settings 'safari')
+/** Every text that can be changed: where it is, what it is, and the text itself. */
+export function fields() {
+    const out = []; const add = (group, path, label, pair, long = false) => out.push({ group, path, label, pair, long });
+    const who = { not_saved: ['Welcome: not saved yet', 'Makaribisho: hajaokoka'], unsure: ['Welcome: has questions', 'Makaribisho: ana maswali'], saved: ['Welcome: already saved', 'Makaribisho: ameokoka'], unknown: ['Welcome: not known', 'Makaribisho: haijulikani'] };
+    for (const k in OPEN) add('start', `open.${k}`, who[k], OPEN[k], true);
+    add('start', 'meaning', ['What salvation is', 'Wokovu ni nini'], MEANING, true);
+    STOPS.forEach((s, n) => {
+        const g = `stop${n + 1}`; const at = (x) => `stop${n + 1}.${x}`;
+        add(g, at('title'), ['Title', 'Kichwa'], s.title); add(g, at('hook'), ['First bold line', 'Mstari wa kwanza'], s.hook); s.text.forEach((p, i) => add(g, at(`text${i}`), [`Paragraph ${i + 1}`, `Aya ya ${i + 1}`], p, true));
+        add(g, at('verse'), ['Bible verse', 'Andiko'], s.verse[0], true); add(g, at('place'), ['Where the verse is', 'Andiko lilipo'], s.verse[1]); if (s.ask) add(g, at('ask'), ['Question or activity', 'Swali au zoezi'], s.ask, true);
+        s.options?.forEach((o, i) => { add(g, at(`pick${i}`), [`Choice ${i + 1}`, `Chaguo la ${i + 1}`], o[0]); add(g, at(`say${i}`), [`Reply to choice ${i + 1}`, `Jibu la chaguo la ${i + 1}`], o[1], true); });
+        if (s.after) { add(g, at('after'), ['Reply after writing', 'Jibu baada ya kuandika'], s.after, true); add(g, at('skipped'), ['Reply when nothing is written', 'Jibu asipoandika'], s.skipped, true); }
+    });
+    add('stop4', 'thanks', ['Prayer of thanks, for someone already saved', 'Sala ya shukrani, kwa aliyeokoka'], THANKS, true);
+    return out;
+}
+/** The course as it is shown: the original, with the changed words in their places. */
+export function course(own) {
+    const w = own?.texts ?? {}; const is = (path, pair) => w[path] ?? pair;
+    return {
+        open: Object.fromEntries(Object.entries(OPEN).map(([k, v]) => [k, is(`open.${k}`, v)])), meaning: is('meaning', MEANING), thanks: is('thanks', THANKS), answers: own?.questions ?? ANSWERS,
+        stops: STOPS.map((s, n) => { const at = (x) => `stop${n + 1}.${x}`; return { ...s, title: is(at('title'), s.title), hook: is(at('hook'), s.hook), text: s.text.map((p, i) => is(at(`text${i}`), p)), verse: [is(at('verse'), s.verse[0]), is(at('place'), s.verse[1])], ask: s.ask && is(at('ask'), s.ask), options: s.options?.map((o, i) => [is(at(`pick${i}`), o[0]), is(at(`say${i}`), o[1])]), after: s.after && is(at('after'), s.after), skipped: s.skipped && is(at('skipped'), s.skipped) }; }),
+    };
+}

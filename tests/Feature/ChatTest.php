@@ -546,4 +546,16 @@ class ChatTest extends TestCase
         $this->putJson('/api/about/salvation', $yes + ['prayed' => true])->assertOk();
         $this->assertSame(1, $told());
     }
+
+    public function test_an_administrator_changes_the_words_of_the_short_journey(): void
+    {
+        $new = ['texts' => ['stop1.title' => ['New', 'Mpya']], 'questions' => [['q' => ['A?', 'B?'], 'a' => ['a', 'b'], 'words' => ['neno']]]];
+        $this->actingAs($this->person())->putJson('/api/safari/words', $new)->assertForbidden();
+        $this->actingAs($this->person('admin'))->putJson('/api/safari/words', $new)->assertOk();
+        $this->getJson('/api/public/safari')->assertOk()->assertJsonPath('texts', ['stop1.title' => ['New', 'Mpya']])->assertJsonPath('questions.0.q.1', 'B?');
+        $this->putJson('/api/safari/words', ['texts' => ['stop1.title' => ['New', '']], 'questions' => null])->assertStatus(422);
+        $this->putJson('/api/safari/words', ['texts' => ['other' => ['a', 'b']], 'questions' => null])->assertStatus(422);
+        $this->putJson('/api/safari/words', ['texts' => [], 'questions' => null])->assertOk();
+        $this->assertNull($this->getJson('/api/public/safari')->json('questions'));
+    }
 }

@@ -2,18 +2,20 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import Icon from './Icon.vue';
 import HelpLine from './HelpLine.vue';
-import { ANSWERS, answerTo, isHard, MEANING, OPEN, STOPS, THANKS } from '../safari';
-import { api, me, say, useForm } from '../store';
+import { answerTo, course, isHard, STOPS } from '../safari';
+import { api, can, me, request, say, useForm } from '../store';
 import { locale, t, today } from '../i18n';
 /** The short journey, one stop at a time. What is written or chosen here stays on this phone, until the member sends a question or says they prayed. */
-const x = (pair) => t(pair[0], pair[1]);
+const c = ref(course()); const shown = ref(false);
+onMounted(async () => { try { c.value = course(await request('GET', 'public/safari')); } catch { /* the original words */ } shown.value = true; });
+const raw = (pair) => t(pair[0], pair[1]); const x = (pair) => raw(pair).replaceAll('**', '');
 const bits = (text) => text.split('**').map((s, i) => ({ s, b: i % 2 === 1 }));
 const KEY = `kdtc-safari-${me.value?.id ?? 'guest'}`; const blank = { at: 0, way: null, picks: {}, line: '', done: false };
 const saved = (() => { try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...blank }; } })();
 const state = ref(saved); const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state.value)); } catch { /* a private window: it is only not remembered */ } };
 const known = computed(() => { const a = me.value?.about; return a?.saved === 'yes' ? 'saved' : a?.saved === 'no' ? (a.saved_ready === 'talk' ? 'unsure' : 'not_saved') : null; });
 const way = computed(() => known.value ?? state.value.way ?? 'unknown');
-const stop = computed(() => STOPS[state.value.at - 1]); const picked = computed(() => state.value.picks[state.value.at]); const ready = computed(() => stop.value?.kind === 'end' || picked.value !== undefined);
+const stop = computed(() => c.value.stops[state.value.at - 1]); const picked = computed(() => state.value.picks[state.value.at]); const ready = computed(() => stop.value?.kind === 'end' || picked.value !== undefined);
 const top = ref(null); const back = ref(null); const line = ref(state.value.line);
 const go = async (n) => { state.value.at = n; closing.value = null; asking.value = false; reply.value = null; line.value = n === 2 ? state.value.line : ''; keep(); await nextTick(); top.value?.scrollIntoView({ block: 'start', behavior: 'smooth' }); top.value?.querySelector('h1, h2')?.focus({ preventScroll: true }); };
 const pick = async (v) => { state.value.picks[state.value.at] = v; if (stop.value.kind === 'line') state.value.line = v ? line.value.trim() : ''; keep(); await nextTick(); back.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
@@ -22,7 +24,7 @@ const again = () => { state.value = { ...blank, way: state.value.way }; line.val
 // Questions
 const asking = ref(false); const q = ref(''); const reply = ref(null); const form = useForm({ question: '', stop: null }); const sent = ref(false);
 const answer = (a) => { reply.value = { q: x(a.q), pair: a }; sent.value = false; };
-const ask = () => { const w = q.value.trim(); if (!w) return; sent.value = false; reply.value = isHard(w) ? { q: w, hard: true } : { q: w, pair: answerTo(w) }; };
+const ask = () => { const w = q.value.trim(); if (!w) return; sent.value = false; reply.value = isHard(w) ? { q: w, hard: true } : { q: w, pair: answerTo(w, c.value.answers) }; };
 const send = async () => { form.data.question = reply.value.q; form.data.stop = state.value.at || null; if (await form.send('POST', 'safari/question')) { sent.value = true; q.value = ''; } };
 
 // The end
@@ -39,20 +41,21 @@ onMounted(() => { if (state.value.at > STOPS.length) state.value.at = 0; });
 </script>
 
 <template>
-    <article ref="top" class="safari">
+    <article v-if="shown" ref="top" class="safari">
         <template v-if="!state.at">
-            <div class="first"><div class="big" aria-hidden="true">🧭</div><h1 tabindex="-1">{{ t('A short journey of salvation', 'Safari Fupi ya Wokovu') }}</h1><p class="lead mb-0">{{ me ? t(`Welcome, ${me.name}.`, `Karibu, ${me.name}.`) : t('Welcome.', 'Karibu.') }} {{ x(OPEN[way]) }}</p></div>
-            <div class="mean"><p class="mb-0"><template v-for="(b, i) in bits(x(MEANING))" :key="i"><b v-if="b.b">{{ b.s }}</b><template v-else>{{ b.s }}</template></template></p></div>
+            <div class="first"><div class="big" aria-hidden="true">🧭</div><h1 tabindex="-1">{{ t('A short journey of salvation', 'Safari Fupi ya Wokovu') }}</h1><p class="lead mb-0">{{ me ? t(`Welcome, ${me.name}.`, `Karibu, ${me.name}.`) : t('Welcome.', 'Karibu.') }} {{ x(c.open[way]) }}</p></div>
+            <div class="mean"><p class="mb-0"><template v-for="(b, i) in bits(raw(c.meaning))" :key="i"><b v-if="b.b">{{ b.s }}</b><template v-else>{{ b.s }}</template></template></p></div>
             <fieldset v-if="!known"><legend class="h5">{{ t('Where are you today? You do not have to answer.', 'Uko wapi leo? Si lazima ujibu.') }}</legend><div class="chips"><button v-for="[k, l] in [['not_saved', t('I am starting fresh', 'Naanza upya')], ['unsure', t('I have questions', 'Nina maswali')], ['saved', t('I am saved already', 'Tayari nimeokoka')]]" :key="k" type="button" :aria-pressed="state.way === k" @click="state.way = state.way === k ? null : k; keep()">{{ l }}</button></div></fieldset>
-            <ol class="map"><li v-for="(s, i) in STOPS" :key="i"><span aria-hidden="true">{{ s.icon }}</span>{{ x(s.title) }}</li></ol>
+            <ol class="map"><li v-for="(s, i) in c.stops" :key="i"><span aria-hidden="true">{{ s.icon }}</span>{{ x(s.title) }}</li></ol>
             <button type="button" class="btn btn-primary btn-lg" @click="go(1)">{{ t('Begin', 'Anza safari') }}</button>
+            <RouterLink v-if="me && can.admin" class="btn btn-outline-primary" :to="{ name: 'journey-words' }">{{ t('Change the words', 'Badili maneno') }}</RouterLink>
         </template>
 
         <template v-else>
             <div class="way" role="img" :aria-label="t(`Stop ${state.at} of 4`, `Kituo cha ${state.at} kati ya 4`)"><i v-for="n in 4" :key="n" :class="{ on: n <= state.at }"></i></div>
             <header><span class="big" aria-hidden="true">{{ stop.icon }}</span><div><small>{{ t(`Stop ${state.at} of 4`, `Kituo cha ${state.at} kati ya 4`) }}</small><h2 tabindex="-1" class="mb-0">{{ x(stop.title) }}</h2></div></header>
-            <p class="hook"><b>{{ x(stop.hook).replaceAll('**', '') }}</b></p>
-            <p v-for="(p, i) in stop.text" :key="i" class="mb-0"><template v-for="(b, j) in bits(x(p))" :key="j"><b v-if="b.b">{{ b.s }}</b><template v-else>{{ b.s }}</template></template></p>
+            <p class="hook"><b>{{ x(stop.hook) }}</b></p>
+            <p v-for="(p, i) in stop.text" :key="i" class="mb-0"><template v-for="(b, j) in bits(raw(p))" :key="j"><b v-if="b.b">{{ b.s }}</b><template v-else>{{ b.s }}</template></template></p>
             <blockquote class="mb-0"><p class="mb-1">“{{ x(stop.verse[0]) }}”</p><footer>{{ x(stop.verse[1]) }}</footer></blockquote>
 
             <div v-if="stop.kind === 'choice'" class="ask"><h3 class="h5">{{ x(stop.ask) }}</h3><div class="d-grid gap-2"><button v-for="(o, i) in stop.options" :key="i" type="button" class="opt" :aria-pressed="picked === i" @click="pick(i)">{{ x(o[0]) }}</button></div></div>
@@ -63,7 +66,7 @@ onMounted(() => { if (state.value.at > STOPS.length) state.value.at = 0; });
                 <p v-if="stop.kind === 'choice' && picked !== undefined" class="said mb-0">{{ x(stop.options[picked][1]) }}</p><p v-if="stop.kind === 'line' && picked !== undefined" class="said mb-0">{{ x(picked ? stop.after : stop.skipped) }}</p>
                 <div v-if="closing === 'pray'" class="said"><b>{{ t('Say this slowly, from your heart. Your own words are good too.', 'Sema hivi polepole, kutoka moyoni. Maneno yako mwenyewe pia ni mazuri.') }}</b><p class="pray">{{ prayer?.[locale.lang] ?? '…' }}</p><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-primary" :disabled="busy || !prayer" @click="prayed">{{ t('I have prayed this', 'Nimeomba hivi') }}</button><button type="button" class="btn btn-outline-primary" @click="closing = null">{{ t('Not yet', 'Bado') }}</button></div><p v-if="me && me.about?.saved !== 'yes'" class="small mb-0 mt-2">{{ t('When you press “I have prayed this”, those who care for members are told, so that someone can welcome you.', 'Ukibonyeza “Nimeomba hivi”, wanaofuatilia wanachama wataarifiwa ili mtu akukaribishe.') }}</p></div>
                 <div v-if="closing === 'home'" class="said"><h3 class="h4">{{ t('Welcome home. 🏠', 'Karibu nyumbani. 🏠') }}</h3><p>{{ t('We rejoice with you. Like a new plant, grow a little each day: talk to God, read the Bible, and walk with others.', 'Tunafurahi pamoja nawe. Kama mche mpya, kua kidogo kila siku: zungumza na Mungu, soma Biblia, na tembea na wengine.') }}</p><div class="d-flex flex-wrap gap-2 mb-3"><template v-if="me?.status === 'active'"><RouterLink class="btn btn-primary" :to="{ name: 'bible' }">{{ t('Read the Bible', 'Soma Biblia') }}</RouterLink><RouterLink class="btn btn-outline-primary" :to="{ name: 'classes' }">{{ t('Join a class', 'Jiunge na darasa') }}</RouterLink></template><RouterLink v-else-if="!me" class="btn btn-primary" :to="{ name: 'register' }">{{ t('Join KDTC', 'Jiunge na KDTC') }}</RouterLink></div><HelpLine topic="prayer" :label="t('Talk to someone', 'Zungumza na mtu')" :words="t('Shalom KDTC, I have just prayed to receive Jesus.', 'Shalom KDTC, nimeomba sasa hivi kumpokea Yesu.')" /></div>
-                <div v-if="closing === 'thank'" class="said"><b>{{ t('Stand on the same foundation again, and give thanks:', 'Simama tena kwenye msingi uleule, na umshukuru:') }}</b><p class="pray mb-0">{{ x(THANKS) }}</p></div>
+                <div v-if="closing === 'thank'" class="said"><b>{{ t('Stand on the same foundation again, and give thanks:', 'Simama tena kwenye msingi uleule, na umshukuru:') }}</b><p class="pray mb-0">{{ x(c.thanks) }}</p></div>
                 <div v-if="closing === 'share'" class="said"><p>{{ words }}</p><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" :href="`https://wa.me/?text=${encodeURIComponent(words)}`" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a><button type="button" class="btn btn-outline-primary" @click="copy">{{ t('Copy the message', 'Nakili ujumbe') }}</button></div></div>
                 <div v-if="closing === 'later'" class="said"><p class="mb-0">{{ t('Kept. 🔖 This phone remembers where you are. Come back whenever you like; the door stays open.', 'Imehifadhiwa. 🔖 Simu hii itakumbuka ulipofika. Rudi wakati wowote; mlango unabaki wazi.') }}</p></div>
             </div>
@@ -74,7 +77,7 @@ onMounted(() => { if (state.value.at > STOPS.length) state.value.at = 0; });
                     <template v-else><p class="mt-2 mb-2">{{ reply.pair ? x(reply.pair.a) : t('That is a good question, and it deserves a real person. Someone from KDTC can answer you.', 'Hilo ni swali zuri, na linastahili mtu halisi. Mtu wa KDTC anaweza kukujibu.') }}</p></template>
                     <p v-if="sent" class="mb-0"><b>{{ t('Sent. Someone from KDTC will contact you.', 'Limetumwa. Mtu kutoka KDTC atawasiliana nawe.') }}</b></p><template v-else-if="me"><p v-if="form.problem" class="text-danger mb-2">{{ form.problem }}</p><button type="button" class="btn btn-sm" :class="reply.pair ? 'btn-outline-primary' : 'btn-primary'" :disabled="form.sending" @click="send">{{ t('Send it to KDTC, to talk with someone', 'Itume KDTC, nizungumze na mtu') }}</button></template><HelpLine v-else-if="!reply.hard" topic="prayer" :label="t('Ask a person', 'Muulize mtu')" :words="reply.q" />
                     <p v-if="state.at < 4 && !reply.hard" class="mt-3 mb-0">{{ t('Are you ready for the next stop?', 'Uko tayari kwa kituo kinachofuata?') }}</p></div>
-                <p class="mt-3 mb-2"><b>{{ t('Others have asked', 'Wengine wameuliza') }}</b></p><div class="chips"><button v-for="(a, i) in ANSWERS" :key="i" type="button" @click="answer(a)">{{ x(a.q) }}</button></div></div>
+                <p class="mt-3 mb-2"><b>{{ t('Others have asked', 'Wengine wameuliza') }}</b></p><div class="chips"><button v-for="(a, i) in c.answers" :key="i" type="button" @click="answer(a)">{{ x(a.q) }}</button></div></div>
 
             <div class="move"><button type="button" class="btn btn-outline-primary" @click="go(state.at - 1)">{{ t('Back', 'Rudi') }}</button><button v-if="stop.kind !== 'end' && !asking" type="button" class="btn btn-link" @click="asking = true">{{ t('I have a question', 'Nina swali') }}</button><button v-if="stop.kind !== 'end'" type="button" class="btn btn-primary" :disabled="!ready" @click="go(state.at + 1)">{{ t('Next stop', 'Kituo kinachofuata') }}</button><button v-else type="button" class="btn btn-link" @click="again">{{ t('Start again', 'Anza tena') }}</button></div>
         </template>

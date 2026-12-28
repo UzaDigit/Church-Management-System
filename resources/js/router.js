@@ -42,6 +42,7 @@ const router = createRouter({
                 page('shared-reports/:id(\\d+)?', 'shared-reports', () => import('./pages/SharedReports.vue')),
                 page('statement', 'statement', () => import('./pages/Statement.vue'), 'seeFinance'),
                 page('safari', 'journey', () => import('./components/SafariCourse.vue')),
+                page('safari/words', 'journey-words', () => import('./pages/SafariWords.vue'), 'admin'),
                 page('library', 'library', () => import('./pages/Library.vue')),
                 page('chat/:id(\\d+)?', 'chat', () => import('./pages/Chat.vue')),
                 page('logins', 'logins', () => import('./pages/Logins.vue'), 'admin'),
