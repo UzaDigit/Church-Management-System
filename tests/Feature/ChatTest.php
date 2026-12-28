@@ -460,4 +460,19 @@ class ChatTest extends TestCase
         $this->postJson('/api/realtime/left', ['id' => $x->id], ['X-Key' => 'k1'])->assertOk();
         $this->assertNotNull($x->fresh()->last_seen);
     }
+
+    public function test_opening_one_notice_leaves_the_others_new(): void
+    {
+        [$a, $b] = [$this->person(), $this->person()];
+        Notice::send([$a->id, $b->id], 'One', 'Moja', 'home', 'task');
+        Notice::send($a->id, 'Two', 'Mbili', 'home', 'task');
+        [$one, $two] = Notice::where('user_id', $a->id)->orderBy('id')->pluck('id');
+        $new = fn ($u) => Notice::where('user_id', $u->id)->whereNull('read_at')->count();
+        $this->actingAs($b)->postJson('/api/notices/read', ['id' => $two])->assertOk();   // not theirs
+        $this->assertSame([2, 1], [$new($a), $new($b)]);
+        $this->actingAs($a)->postJson('/api/notices/read', ['id' => $one])->assertOk();
+        $this->assertNull(Notice::find($two)->read_at);
+        $this->postJson('/api/notices/read')->assertOk();
+        $this->assertSame([0, 1], [$new($a), $new($b)]);
+    }
 }

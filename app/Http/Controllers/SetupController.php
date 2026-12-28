@@ -169,7 +169,9 @@ class SetupController extends Controller
     /** Any member: marks their own notices as read. */
     public function readNotices(Request $request)
     {
-        Notice::where('user_id', $request->user()->id)->whereNull('read_at')->update(['read_at' => now()]);
+        // The one that was opened, or all of them when the person says so.
+        $id = $request->validate(['id' => 'nullable|integer'])['id'] ?? null;
+        Notice::where('user_id', $request->user()->id)->whereNull('read_at')->when($id, fn ($q) => $q->whereKey($id))->update(['read_at' => now()]);
 
         return $this->done();
     }
