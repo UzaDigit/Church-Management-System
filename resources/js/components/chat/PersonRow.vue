@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { isOn, seenWords } from '../../chat';
+import { isOn, seenWords, tone } from '../../chat';
 import { department } from '../../store';
 import { t, tr } from '../../i18n';
 /** A person in the chat: face with a green dot when online, their part in KDTC, and for leaders when they can be reached. Never a phone number. */
@@ -9,7 +9,7 @@ const what = computed(() => [props.p.leader ? tr(props.p, 'role') : null, props.
 </script>
 
 <template>
-    <span class="who"><span class="face"><Avatar :name="p.name" :src="p.photo" :size="44" /><i v-if="isOn(p.id)" :title="t('online', 'yupo mtandaoni')"></i></span>
+    <span class="who"><span class="face"><Avatar :name="p.name" :src="p.photo" :tone="tone(p.name)" :size="46" /><i v-if="isOn(p.id)" :title="t('online', 'yupo mtandaoni')"></i></span>
         <span class="words"><b>{{ p.name }} <span v-if="p.leader" class="badge b-ok">{{ t('Leader', 'Kiongozi') }}</span></b><small>{{ what }}</small><small v-if="hours && p.leader && (p.hours || p.open === false)" :class="{ off: p.open === false }">{{ p.open === false ? t('Not available now', 'Hapatikani kwa sasa') : t('Available: ', 'Anapatikana: ') + p.hours }}</small><small v-else-if="hours && seenWords(p)">{{ seenWords(p) }}</small><slot /></span></span>
 </template>
 

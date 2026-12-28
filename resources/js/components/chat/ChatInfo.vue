@@ -5,7 +5,7 @@ import MoreMenu from '../MoreMenu.vue';
 import PersonRow from './PersonRow.vue';
 import GroupForm from './GroupForm.vue';
 import MemberPicker from './MemberPicker.vue';
-import { change, chat, find, line, loadList, refreshInfo } from '../../chat';
+import { change, chat, find, line, loadList, refreshInfo, tone } from '../../chat';
 import { ask, me, say } from '../../store';
 import { word } from '../../labels';
 import { t } from '../../i18n';
@@ -24,7 +24,7 @@ const may = (p) => p.id !== me.value.id && info.value.leads && (info.value.admin
 <template>
     <aside class="info" :aria-label="t('About this chat', 'Kuhusu mazungumzo haya')"><header><b>{{ t('About this chat', 'Kuhusu mazungumzo haya') }}</b><button type="button" :aria-label="t('Close', 'Funga')" @click="$emit('close')"><Icon name="close" :size="18" /></button></header>
         <div v-if="info" class="in">
-            <div class="top"><Avatar :name="info.type === 'announcement' ? 'KDTC' : info.name" :src="info.type === 'announcement' ? '/logo.png' : info.picture" :size="92" /><h2 class="h4 mb-0">{{ info.type === 'announcement' ? t('All members', 'Wanachama wote') : info.name }}</h2><span v-if="info.type === 'group'" class="badge b-plain">{{ word('groups', info.purpose) }}</span><span v-if="info.closed" class="badge b-no">{{ t('Closed', 'Kimefungwa') }}</span></div>
+            <div class="top"><Avatar :name="info.type === 'announcement' ? 'KDTC' : info.name" :src="info.type === 'announcement' ? '/logo.png' : info.picture" :tone="tone(info.name)" :size="104" /><h2 class="h4 mb-0">{{ info.type === 'announcement' ? t('All members', 'Wanachama wote') : info.name }}</h2><span v-if="info.type === 'group'" class="badge b-plain">{{ word('groups', info.purpose) }}</span><span v-if="info.closed" class="badge b-no">{{ t('Closed', 'Kimefungwa') }}</span></div>
             <p v-if="info.description" class="words mb-0">{{ info.description }}</p><p v-if="info.type === 'announcement'" class="mb-0">{{ t('Messages for every member of KDTC.', 'Ujumbe kwa kila mwanachama wa KDTC.') }}</p>
             <PersonRow v-if="info.person" :p="info.person" hours />
             <div><label class="form-label" for="chat-mute">{{ t('Alerts from this chat', 'Taarifa za mazungumzo haya') }}</label><select id="chat-mute" class="form-select" :value="info.muted ? 'on' : 'off'" @change="mute"><option value="off">{{ t('On', 'Zimewashwa') }}</option><option v-if="info.muted" value="on" disabled>{{ t('Off now', 'Zimezimwa sasa') }}</option><option value="hour">{{ t('Off for 1 hour', 'Zima kwa saa 1') }}</option><option value="night">{{ t('Off for 8 hours', 'Zima kwa saa 8') }}</option><option value="always">{{ t('Off always', 'Zima daima') }}</option></select></div>

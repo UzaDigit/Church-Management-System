@@ -85,7 +85,9 @@ function message(m) {
     }
 }
 let popTimer;
-function pop(m, c) { chat.toast = { id: m.c, name: !c || c.type === 'direct' ? m.name : `${m.name ?? ''} · ${c.type === 'announcement' ? 'KDTC' : c.name}`, text: line(m) }; clearTimeout(popTimer); popTimer = setTimeout(() => { chat.toast = null; }, 6000); }
+function pop(m, c) { if (chat.here && !chat.open && !document.hidden) return; chat.toast = { id: m.c, name: !c || c.type === 'direct' ? m.name : `${m.name ?? ''} · ${c.type === 'announcement' ? 'KDTC' : c.name}`, text: line(m) }; clearTimeout(popTimer); popTimer = setTimeout(() => { chat.toast = null; }, 6000); }
+/** Each person keeps one of six colours, for the circle and the name in a group. */
+export const tone = (name) => [...(name ?? '')].reduce((s, x) => (s * 31 + x.codePointAt(0)) % 9973, 7) % 6;
 /** One line about a message. */
 export const line = (m) => !m ? '' : m.type === 'system' ? t(m.data?.en, m.data?.sw) : m.deleted ? t('Message deleted', 'Ujumbe umefutwa') : m.text || { image: t('Picture', 'Picha'), voice: t('Voice note', 'Ujumbe wa sauti'), file: t('Document', 'Hati') }[m.type] || '';
 
