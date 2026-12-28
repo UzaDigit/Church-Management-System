@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { act, clockNow, me, store, usePage } from '../store';
-import { clock, date, dayName, named, t, today, tr } from '../i18n';
+import { clock, date, dayName, named, t, today, tr, weekday } from '../i18n';
 import { columns } from '../fit';
 import Icon from './Icon.vue';
 import LegalText from './LegalText.vue';
@@ -17,7 +17,9 @@ const editing = ref(null); const saved = async () => { editing.value = null; awa
 const plain = (x) => (x ?? '').replace(/^\s*(## |- )/gm, '');
 const open = ref(null); const gate = ref(null);
 const active = computed(() => me.value?.status === 'active');
-const day = (p) => (p.weekday === undefined ? date(p.starts_on, p.month_only) + (p.ends_on ? ` – ${date(p.ends_on)}` : '') : `${t('Every', 'Kila')} ${dayName(p.weekday)}`);
+// The week goes from Monday to Sunday. When the session of this week is over, the card already tells of the next one.
+const sunday = () => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + ((7 - d.getUTCDay()) % 7)); return d.toISOString().slice(0, 10); };
+const day = (p) => (p.weekday === undefined ? date(p.starts_on, p.month_only) + (p.ends_on ? ` – ${date(p.ends_on)}` : '') : p.next_on ? `${p.next_on > sunday() ? t('Next week, ', 'Wiki ijayo, ') : ''}${weekday(p.next_on)} ${date(p.next_on)}` : `${t('Every', 'Kila')} ${dayName(p.weekday)}`);
 const when = (p) => [day(p), p.start_time && clock(p.start_time), p.weekday !== undefined && tr(p, 'place'), p.weekday === undefined && p.online && t('Online', 'Mtandaoni')].filter(Boolean).join(' · ');
 // Without a picture, the date itself is the picture.
 const big = (p) => (p.weekday === undefined ? date(p.starts_on.slice(0, 7) + '-01', true).split(' ') : [dayName(p.weekday), p.start_time && clock(p.start_time)]);
@@ -35,7 +37,7 @@ const toClass = async (id) => {
 };
 // Whoever logs in is signed up at once (App.vue).
 const remember = () => { try { sessionStorage.setItem('kdtc-programme', String(gate.value.sign)); } catch { /* private mode */ } };
-const groups = computed(() => [['programmes', t('Every week', 'Kila wiki'), page.data.weekly], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
+const groups = computed(() => [['programmes', t('This week', 'Wiki hii'), page.data.weekly], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
 </script>
 
 <template>
