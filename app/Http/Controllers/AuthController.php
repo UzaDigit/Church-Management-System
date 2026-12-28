@@ -27,9 +27,9 @@ class AuthController extends Controller
         if (! Auth::attempt(['phone' => Phone::normalize($data['phone']), 'password' => $data['password']], true)) {
             $this->refuse('password', __('The phone number or password is not right.'));
         }
-        if (Auth::user()->status === 'suspended') {
+        if (in_array($off = Auth::user()->status, ['suspended', 'inactive'], true)) {
             Auth::logout();
-            $this->refuse('phone', __('This account is suspended.'));
+            $this->refuse('phone', $off === 'suspended' ? __('This account is suspended.') : __('This account is closed. Contact KDTC if you want to come back.'));
         }
         $request->session()->regenerate();
         LoginRecord::login($request, Auth::user());

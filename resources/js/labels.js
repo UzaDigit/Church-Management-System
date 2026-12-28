@@ -15,7 +15,7 @@ export const KINDS = { video: () => t('Video', 'Video'), audio: () => t('Audio',
 export const STATUS = {
     pending: ['b-wait', () => t('Waiting', 'Inasubiri')], confirmed: ['b-ok', () => t('Confirmed', 'Imethibitishwa')], rejected: ['b-no', () => t('Not approved', 'Haijakubaliwa')], voided: ['b-no', () => t('Voided', 'Imebatilishwa')],
     requested: ['b-wait', () => t('Waiting for approval', 'Inasubiri idhini')], approved: ['b-ok', () => t('Approved', 'Imekubaliwa')], paid: ['b-ok', () => t('Paid', 'Imelipwa')],
-    active: ['b-ok', () => t('Active', 'Hai')], suspended: ['b-no', () => t('Suspended', 'Amesimamishwa')], declined: ['b-no', () => t('Not accepted', 'Hakukubaliwa')],
+    active: ['b-ok', () => t('Active', 'Hai')], suspended: ['b-no', () => t('Suspended', 'Amesimamishwa')], inactive: ['b-plain', () => t('Deactivated', 'Imezimwa')], declined: ['b-no', () => t('Not accepted', 'Hakukubaliwa')],
 };
 export const REGIONS = ['Arusha', 'Dar es Salaam', 'Dodoma', 'Geita', 'Iringa', 'Kagera', 'Katavi', 'Kigoma', 'Kilimanjaro', 'Lindi', 'Manyara', 'Mara', 'Mbeya', 'Morogoro', 'Mtwara', 'Mwanza', 'Njombe', 'Pwani', 'Rukwa', 'Ruvuma', 'Shinyanga', 'Simiyu', 'Singida', 'Songwe', 'Tabora', 'Tanga', 'Kaskazini Unguja', 'Kusini Unguja', 'Mjini Magharibi', 'Kaskazini Pemba', 'Kusini Pemba', 'Nje ya Tanzania'];
 export const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label: label() }));

@@ -233,7 +233,7 @@ class Analytics
 
         return [
             'total' => $this->standing($users->pluck('joined_on')), 'joined' => $this->spread($users->pluck('joined_on')->filter()->map(fn ($d) => [$d, 1])),
-            'waiting' => User::where('status', 'pending')->count(), 'suspended' => User::where('status', 'suspended')->count(),
+            'waiting' => User::where('status', 'pending')->count(), 'suspended' => User::where('status', 'suspended')->count(), 'inactive' => User::where('status', 'inactive')->count(),
             'gender' => $answers('gender'), 'age' => $answers('age_group'), 'work' => $answers('work'), 'heard' => $answers('heard'),
             'regions' => $users->groupBy(fn ($u) => $u->region ?: '')->map(fn ($g, $r) => ['name' => $r, 'members' => $g->count(), 'joined' => $g->filter(fn ($u) => $u->joined_on && $this->inPeriod($u->joined_on))->count(), 'graduated' => $g->whereNotNull('completed_on')->count()])->sortByDesc('members')->values(),
             'journey' => collect(Growth::STEPS)->map(fn ($s) => ['key' => $s, 'value' => $steps->where($s, true)->count()]),

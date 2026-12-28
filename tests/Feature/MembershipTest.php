@@ -320,4 +320,28 @@ class MembershipTest extends TestCase
         $this->assertTrue(User::where('phone', '+255755123456')->first()->isAdmin());
         $this->assertSame(1, User::count());
     }
+
+    public function test_a_member_is_suspended_deactivated_activated_and_deleted(): void
+    {
+        [$a, $admin] = [$this->person(), $this->person('admin')];
+        $url = "/api/members/{$a->id}";
+        $this->actingAs($a)->putJson("$url/status", ['status' => 'suspended', 'reason' => 'x'])->assertForbidden();
+        $this->deleteJson($url, ['reason' => 'x'])->assertForbidden();
+        $this->actingAs($admin)->putJson("$url/status", ['status' => 'inactive'])->assertJsonValidationErrors('reason');
+        foreach (['suspended', 'inactive'] as $off) {
+            $this->actingAs($admin)->putJson("$url/status", ['status' => $off, 'reason' => 'Amehama'])->assertOk();
+            $this->assertSame([$off, 'Amehama'], [$a->fresh()->status, $a->fresh()->status_reason]);
+            auth()->logout();
+            $this->postJson('/api/login', ['phone' => $a->phone, 'password' => 'secret-123'])->assertJsonValidationErrors('phone');
+        }
+        $this->actingAs($admin)->putJson("$url/status", ['status' => 'active'])->assertOk();
+        $this->assertSame(['active', null], [$a->fresh()->status, $a->fresh()->status_reason]);
+        // not oneself, and never the last administrator
+        $this->putJson("/api/members/{$admin->id}/status", ['status' => 'suspended', 'reason' => 'x'])->assertStatus(409);
+        $this->deleteJson("/api/members/{$admin->id}", ['reason' => 'x'])->assertStatus(409);
+        $this->deleteJson($url, ['reason' => 'Aliomba'])->assertOk();
+        $this->assertNull($a->fresh());
+        $this->postJson('/api/records-bin/'.\App\Models\DeletedRecord::sole()->id)->assertOk();
+        $this->assertSame('active', $a->fresh()->status);
+    }
 }

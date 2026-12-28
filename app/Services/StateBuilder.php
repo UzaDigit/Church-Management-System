@@ -111,7 +111,7 @@ class StateBuilder
             $state['calling_amount'] = app(CallingGift::class)->amount();
         }
         if ($user->may('members')) {
-            $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u) + ['can_manage' => $user->managesAccountOf($u)]);
+            $state['members'] = User::orderBy('name')->get()->map(fn ($u) => $this->profile($u) + ['can_manage' => $user->managesAccountOf($u)] + $u->only(['status_reason', 'status_on']));
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();

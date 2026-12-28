@@ -282,6 +282,8 @@ Route::prefix('api')->group(function () {
             Route::put('members/{member}/details', [MemberController::class, 'saveDetails']);
             Route::post('members', [MemberController::class, 'store']);
             Route::put('members/{member}', [MemberController::class, 'update']);
+            Route::put('members/{member}/status', [MemberController::class, 'status']);
+            Route::delete('members/{member}', [MemberController::class, 'destroy']);
             Route::post('members/{member}/approve', [MemberController::class, 'approve']);
             Route::post('members/{member}/decline', [MemberController::class, 'decline']);
             Route::post('members/{member}/reset-password', [MemberController::class, 'resetPassword']);

@@ -9,6 +9,7 @@ use App\Models\MemberDetail;
 use App\Models\Notice;
 use App\Models\StudyClass;
 use App\Models\User;
+use App\Services\Records;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -38,9 +39,9 @@ class MemberController extends Controller
     public function update(Request $request, User $member)
     {
         abort_unless($request->user()->managesAccountOf($member), 403);
-        $data = $request->validate(self::RULES + ['status' => 'required|in:active,suspended']);
+        $data = $request->validate(self::RULES);   // the status has its own door, with a reason
         $category = $this->category($request, $data, $member);
-        if ($request->user()->isAdmin() && $member->is($request->user()) && ($category?->key !== 'admin' || $data['status'] !== 'active')) {
+        if ($request->user()->isAdmin() && $member->is($request->user()) && $category?->key !== 'admin') {
             $this->refuse('role', __('You cannot remove your own administrator access.'));
         }
         abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
@@ -51,12 +52,41 @@ class MemberController extends Controller
         $member->placeIn($category)->fill($data);
         $member->setWeeks($weeks);
         LeadershipController::tell($member, $category, $before);
-        if ($data['status'] === 'suspended') {
-            AuthController::endSessions($member);
-        }
         AuditEntry::record('Updated member', $member->name);
 
         return $this->done(__('Saved'));
+    }
+
+    /** Suspended for a time, deactivated because they left, or active again. */
+    public function status(Request $request, User $member, Records $records)
+    {
+        abort_unless($request->user()->managesAccountOf($member), 403);
+        $data = $request->validate(['status' => 'required|in:active,suspended,inactive', 'reason' => 'nullable|required_unless:status,active|string|max:300'], ['reason.required_unless' => __('Write the reason.')]);
+        abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
+        abort_if($member->status === $data['status'], 409, __('Already handled.'));
+        $on = $data['status'] === 'active';
+        $on || $records->guardUser($member);
+        $reason = $on ? null : $data['reason'];
+        $member->forceFill(['status' => $data['status'], 'status_reason' => $reason, 'status_on' => now()->toDateString()])->save();
+        AuditEntry::record(['active' => 'Activated member', 'suspended' => 'Suspended member', 'inactive' => 'Deactivated member'][$data['status']], $member->name, $reason ? ['reason' => $reason] : null);
+        if ($on) {
+            Notice::send($member->id, 'Your account is active again. Welcome back.', 'Akaunti yako imewashwa tena. Karibu tena.', 'home', 'member_approved');
+        } else {
+            AuthController::endSessions($member);
+        }
+
+        return $this->done($on ? __('It works again') : ($data['status'] === 'inactive' ? __('Deactivated') : __('Suspended')));
+    }
+
+    /** To the bin of "All records", for thirty days. Administrators only. */
+    public function destroy(Request $request, User $member, Records $records)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        $reason = $request->validate(['reason' => 'required|string|max:300'], ['reason.required' => __('Write the reason.')])['reason'];
+        AuthController::endSessions($member);
+        $records->delete('users', $member, $reason);
+
+        return $this->done(__('Deleted. You can put it back from the bin within 30 days.'));
     }
 
     /** Everyone's answers, for the details, the filters and the figures on the members page. */

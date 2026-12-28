@@ -37,7 +37,7 @@ class Records
         $value = $row->getAttribute($column);
 
         // Something in between, such as a member still waiting, has no switch.
-        return $off === 'now' ? $value === null : ($value == $on ? true : ($value == $off ? false : null));
+        return $off === 'now' ? $value === null : ($value == $on ? true : ($value == $off || $value === 'inactive' ? false : null));
     }
 
     public function title(string $type, Model $row, ?string $from = null): string
@@ -73,7 +73,7 @@ class Records
         $type === 'users' && $this->guardUser($row);
         [$column, $yes, $no] = config("records.$type.switch");
         DB::transaction(function () use ($type, $row, $on, $reason, $column, $yes, $no) {
-            $row->forceFill([$column => $on ? $yes : ($no === 'now' ? now() : $no)])->save();
+            $row->forceFill([$column => $on ? $yes : ($no === 'now' ? now() : $no)] + ($type === 'users' ? ['status_reason' => $on ? null : $reason, 'status_on' => now()->toDateString()] : []))->save();
             if ($type === 'weekly_sessions') {
                 // Its coming days leave the calendar, or come back.
                 $on ? $this->schedule->fill(0, 371) : Activity::where('weekly_session_id', $row->id)->where('starts_on', '>=', now()->toDateString())->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->delete();
@@ -142,7 +142,7 @@ class Records
 
     // ---------- Rules ----------
 
-    private function guardUser(User $user): void
+    public function guardUser(User $user): void
     {
         abort_if($user->id === auth()->id(), 409, __('You cannot do this to your own account.'));
         abort_if($user->role === 'admin' && User::active()->where('role', 'admin')->whereKeyNot($user->id)->doesntExist(), 409, __('KDTC needs at least one administrator.'));

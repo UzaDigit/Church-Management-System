@@ -64,7 +64,7 @@ class Emails
 
     public function gets(User $user, string $event, array $setting): bool
     {
-        return filled($user->email) && $user->wants_email && $user->status !== 'suspended' && $user->email_rule !== 'never'
+        return filled($user->email) && $user->wants_email && ! in_array($user->status, ['suspended', 'inactive'], true) && $user->email_rule !== 'never'
             && ($user->email_rule === 'always' || in_array($user->role, $setting['events'][$event] ?? [], true));
     }
 

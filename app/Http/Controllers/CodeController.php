@@ -22,7 +22,7 @@ class CodeController extends Controller
         abort_unless($this->codes->available(), 409, __('Ask the administrator for a temporary password.'));
         $phone = Phone::normalize($request->validate(['phone' => 'required|string|max:30'])['phone']);
         app()->terminating(function () use ($phone) {
-            $user = User::where('phone', $phone)->where('status', '!=', 'suspended')->first();
+            $user = User::where('phone', $phone)->whereNotIn('status', ['suspended', 'inactive'])->first();
             $user && $this->codes->send($user, 'password');
         });
 
@@ -32,7 +32,7 @@ class CodeController extends Controller
     public function reset(Request $request)
     {
         $data = $request->validate(['phone' => 'required|string|max:30', 'code' => ['required', 'string', 'regex:/^\s*\d{3}\s*\d{3}\s*$/'], 'password' => ['required', 'string', 'max:200', Password::defaults()]]);
-        $user = User::where('phone', Phone::normalize($data['phone']))->where('status', '!=', 'suspended')->first();
+        $user = User::where('phone', Phone::normalize($data['phone']))->whereNotIn('status', ['suspended', 'inactive'])->first();
         if (! $user || ! $this->codes->fits($user, 'password', preg_replace('/\D/', '', $data['code']))) {
             $this->refuse('code', __('This code is not right, or its time is over. Ask for a new one.'));
         }

@@ -108,7 +108,7 @@ class AnalyticsDocument
         $months = collect($d['cohorts'])->max(fn ($c) => count($c['kept'])) ?? 0;
 
         return [
-            [$this->card('Active members', 'Wanachama hai', $d['total']), $this->card('Joined', 'Waliojiunga', $d['joined']), [$this->t('Waiting for approval', 'Wanaosubiri idhini'), $d['waiting'], null], [$this->t('Suspended', 'Waliosimamishwa'), $d['suspended'], null]],
+            [$this->card('Active members', 'Wanachama hai', $d['total']), $this->card('Joined', 'Waliojiunga', $d['joined']), [$this->t('Waiting for approval', 'Wanaosubiri idhini'), $d['waiting'], null], [$this->t('Suspended', 'Waliosimamishwa'), $d['suspended'], null], [$this->t('Deactivated', 'Akaunti zilizozimwa'), $d['inactive'], null]],
             [$this->movement($this->t('Growth of membership', 'Ukuaji wa wanachama'), [$this->t('Members', 'Wanachama') => $d['total']['now'], $this->t('New', 'Wapya') => $d['joined']['now']]),
                 $this->table($this->t('Do new members stay? Percentage taking part in each month after joining', 'Je, wanachama wapya wanabaki? Asilimia walioshiriki kila mwezi baada ya kujiunga'), [$this->t('Joined in', 'Walijiunga'), $this->t('People', 'Watu'), ...array_map('strval', $months ? range(0, $months - 1) : [])], collect($d['cohorts'])->map(fn ($c) => [substr($this->date($c['month'].'-01'), 2), $c['size'], ...array_pad(array_map(fn ($v) => "$v%", $c['kept']), $months, '')])),
                 $this->table($this->t('Steps on the journey', 'Hatua za safari'), [$this->t('Step', 'Hatua'), $this->t('Members', 'Wanachama'), '%'], collect($d['journey'])->map(fn ($s) => [$this->word('steps', $s['key']), $s['value'], $this->percent($s['value'], $all)]), 1, true),
