@@ -58,7 +58,7 @@ class ClassClock
         $about = fn ($part, $title, $name) => $part === $title ? $name : $title;
         $live = $week->start_time ?? $class->start_time ? $week->phase() === 'live' : false;
         Notice::send($class->students()->pluck('users.id'), ($live ? 'The class is on now, '.lcfirst($en).': ' : "$en is open: ").$about($en, $words['title_en'], $class->english()), ($live ? 'Darasa linaendelea sasa, '.lcfirst($sw).': ' : $sw.($class->isJourney() ? ' imefunguliwa: ' : ' limefunguliwa: ')).$about($sw, $words['title_sw'], $class->name), 'classes', 'class_week', $by === null);
-        if ($week->week === StudyClass::WEEKS) {
+        if ($week->week === $class->lessons) {
             $this->graduate($class);
         }
     }
@@ -67,6 +67,8 @@ class ClassClock
     public function graduate(StudyClass $class): void
     {
         if (! $class->isJourney()) {
+            $class->students()->get()->each(fn ($s) => $this->progress->settle($class, $s));
+
             return;
         }
         $class->students()->get()->each(fn ($s) => $this->progress->update($s, $s->weeks_completed));

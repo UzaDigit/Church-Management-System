@@ -4,7 +4,7 @@
  * Numbers KDTC works by, which an administrator may change in System setup (App\Support\Operating). [where, start, smallest, largest, step, Swahili, English]
  */
 return [
-    'graduate_weeks' => ['teaching', 7, 1, 10, 1, 'Wiki za kuhitimu, kati ya 10', 'Weeks needed to graduate, of 10'],
+    'graduate_weeks' => ['teaching', 7, 1, 10, 1, 'Masomo ya kuhudhuria ili kuhitimu, kwa kila darasa', 'Lessons to take before graduating, in every class'],
     'meeting_hours' => ['teaching', 3, 1, 12, 1, 'Saa ambazo kitufe cha mkutano wa mtandaoni kinabaki wazi', 'Hours the button of an online meeting stays open'],
     'bible_late' => ['teaching', 3, 1, 60, 1, 'Biblia: siku za kuchelewa kabla ya kuitwa amechelewa', 'Bible: days behind before someone counts as behind'],
     'bible_stopped' => ['teaching', 14, 3, 120, 1, 'Biblia: siku bila kusoma kabla ya kuitwa amesimama', 'Bible: days without reading before someone counts as stopped'],

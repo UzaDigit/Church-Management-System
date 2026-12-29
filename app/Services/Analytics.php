@@ -321,8 +321,8 @@ class Analytics
             'certificates' => $this->by(Certificate::valid(), 'awarded_on'), 'readers' => $this->people($reads), 'chapters' => $this->spread($reads->countBy('day')->map(fn ($n, $d) => [$d, $n])->values()),
             // How far the members have come: a person at week 6 also passed weeks 1 to 5.
             'weeks' => collect(range(1, StudyClass::WEEKS))->map(fn ($w) => ['week' => $w, 'value' => $users->where('weeks_completed', '>=', $w)->count()]),
-            'classes' => StudyClass::with(['teacher:id,name', 'weeks:id,study_class_id,week,held_on'])->withCount(['students', 'students as graduated' => fn ($q) => $q->whereNotNull('completed_on')])->where('starts_on', '<=', $this->to->toDateString())->latest('starts_on')->limit(12)->get()
-                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'name_en' => $c->name_en, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'graduated' => $c->isJourney() ? $c->graduated : null,
+            'classes' => StudyClass::with(['teacher:id,name', 'weeks:id,study_class_id,week,held_on'])->withCount(['students', 'graduates', 'students as graduated' => fn ($q) => $q->whereNotNull('completed_on')])->where('starts_on', '<=', $this->to->toDateString())->latest('starts_on')->limit(12)->get()
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'name_en' => $c->name_en, 'teacher' => $c->teacher?->name, 'starts_on' => $c->starts_on, 'students' => $c->students_count, 'graduated' => $c->isJourney() ? $c->graduated : $c->graduates_count,
                     'weeks' => $c->weeks->map(fn ($w) => $w->held_on > now()->toDateString() ? null : (int) (($took[$c->id] ?? collect())->firstWhere('week', $w->week)->n ?? 0))]),
             'growth' => collect(config('growth.areas'))->map(fn ($a, $k) => ['name_sw' => $a['sw'], 'name_en' => $a['en'], 'first' => $growth['first'][$k] ?? null, 'now' => ($growth['last'] ?? $growth['now'])[$k] ?? null])->values(),
             'growth_people' => ['took' => $growth['took_part'], 'compared' => $growth['compared'], 'least' => $growth['least'], 'of' => $ids->count()],

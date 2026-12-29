@@ -15,6 +15,7 @@ class ClassProgress
         if (! $class->isJourney()) {
             $id = $class->weeks()->where('week', $week)->value('id');
             $took ? DB::table('class_attendance')->insertOrIgnore(['class_week_id' => $id, 'user_id' => $student->id, 'created_at' => now()]) : DB::table('class_attendance')->where(['class_week_id' => $id, 'user_id' => $student->id])->delete();
+            $this->settle($class, $student);
 
             return;
         }
@@ -28,6 +29,27 @@ class ClassProgress
             // Weeks an administrator entered by hand before the class are kept.
             $this->update($student, $was > $before ? max($was, $count) : $count);
         });
+    }
+
+    /** Whether this student has graduated from a class that is not the journey. The rule is the one of User::setWeeks. */
+    public function settle(StudyClass $class, User $student): void
+    {
+        $took = DB::table('class_attendance')->join('class_weeks', 'class_weeks.id', '=', 'class_week_id')->where('study_class_id', $class->id)->where('user_id', $student->id)->count();
+        $row = DB::table('class_graduates')->where(['study_class_id' => $class->id, 'user_id' => $student->id]);
+        if ($took < $class->needed()) {
+            // Taken away only by a correction to fewer lessons than one graduated with, not by a rule that asks for more later.
+            $took < (int) (clone $row)->value('lessons') && $row->delete();
+
+            return;
+        }
+        if ((clone $row)->exists()) {
+            return;
+        }
+        if ($took >= $class->lessons || $class->isFinishing()) {
+            DB::table('class_graduates')->insertOrIgnore(['study_class_id' => $class->id, 'user_id' => $student->id, 'lessons' => $class->needed(), 'graduated_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
+            Notice::send($student->id, 'Congratulations, you have graduated from the class: '.$class->english(), 'Hongera, umehitimu darasa: '.$class->name, 'classes', 'graduate', true);
+            Notice::send(User::office(null), $student->name.' has graduated from the class: '.$class->english(), $student->name.' amehitimu darasa: '.$class->name, 'classes', 'graduate');
+        }
     }
 
     /** Which weeks each of these people took: [user => [weeks]]. The weeks of the journey count wherever they were taken. */

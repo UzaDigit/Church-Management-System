@@ -6,6 +6,7 @@ use App\Models\AuditEntry;
 use App\Models\Lesson;
 use App\Models\StudyClass;
 use App\Models\User;
+use App\Services\ClassClock;
 use App\Support\Choices;
 use App\Support\Operating;
 use App\Support\Series;
@@ -66,6 +67,7 @@ class ChoiceController extends Controller
             // Fewer weeks are needed now, so some have enough already. Nobody loses a certificate when more are needed.
             if (($changed['graduate_weeks'] ?? 99) < $before['graduate_weeks']) {
                 User::active()->whereNull('completed_on')->where('weeks_completed', '>=', $changed['graduate_weeks'])->get()->each(fn (User $u) => $u->setWeeks($u->weeks_completed));
+                StudyClass::where('kind', '!=', 'journey')->whereHas('students')->get()->each(fn (StudyClass $c) => app(ClassClock::class)->graduate($c));
             }
         });
 

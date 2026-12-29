@@ -128,4 +128,37 @@ class ReadyClassTest extends TestCase
             }
         }
     }
+
+    public function test_every_class_has_the_same_rule_for_graduating(): void
+    {
+        $admin = $this->person('admin');
+        [$enough, $few, $all] = [$this->person('member'), $this->person('member'), $this->person('member')];
+        $class = StudyClass::create(['name' => 'Karama', 'kind' => 'training', 'ready' => 'karama', 'starts_on' => now()->subDays(60)->toDateString(), 'is_open' => true]);
+        $class->students()->attach([$enough->id, $few->id, $all->id]);
+        $class->weeks()->where('week', '<', 10)->update(['activated_at' => now()]);
+        $this->actingAs($admin);
+        $mark = fn (int $week, array $who) => $this->putJson("/api/classes/{$class->id}/week", ['week' => $week, 'ids' => array_map(fn ($u) => $u->id, $who)])->assertOk();
+        $rows = fn () => collect(collect($this->actingAs($admin)->getJson('/api/classes')->json('classes'))->firstWhere('id', $class->id)['students'])->pluck('graduated_on', 'id');
+        foreach (range(1, 6) as $n) {
+            $mark($n, [$enough, $few, $all]);
+        }
+        foreach (range(7, 9) as $n) {
+            $mark($n, $n === 7 ? [$enough, $all] : [$all]);
+        }
+        $this->assertSame([null, null, null], $rows()->values()->all());   // seven, but the class is still going on
+
+        $this->postJson("/api/classes/{$class->id}/weeks/10/activate", ['active' => true])->assertOk();
+        $this->assertSame([now()->toDateString(), null, now()->toDateString()], [$rows()[$enough->id], $rows()[$few->id], $rows()[$all->id]]);
+        $this->assertTrue(Notice::where('user_id', $enough->id)->where('text_sw', 'Hongera, umehitimu darasa: Karama')->exists());
+        $this->assertNull($enough->fresh()->completed_on);   // the journey and its certificate are apart
+        $mine = $this->actingAs($enough)->getJson('/api/state')->json('my_classes') ?? $this->getJson('/api/state')->json('state.my_classes');
+        $this->assertSame([7, [1, 2, 3, 4, 5, 6, 7], now()->toDateString()], [$mine[0]['needed'], $mine[0]['weeks'], $mine[0]['graduated_on']]);
+
+        $this->actingAs($admin);
+        $mark(7, [$all]);   // a correction
+        $this->assertNull($rows()[$enough->id]);
+        $mark(10, [$few]);   // the seventh, after the last lesson opened
+        $this->assertNotNull($rows()[$few->id]);
+        $this->assertSame(5, StudyClass::create(['name' => 'Fupi', 'kind' => 'training', 'lessons' => 5, 'starts_on' => now()->toDateString()])->needed());
+    }
 }

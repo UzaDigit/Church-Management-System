@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Http\Controllers\ProgrammeController;
 use App\Support\Agenda;
+use App\Support\Operating;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -38,7 +39,7 @@ class StudyClass extends Model
         });
     }
 
-    /** Safari ya Kugundua Kusudi: ten weeks that lead to graduation. Any other class has its own number of lessons and only counts who came. */
+    /** Safari ya Kugundua Kusudi: ten weeks, and its graduates get the KDTC certificate. Any other class has its own number of lessons and its own graduates. */
     public function isJourney(): bool { return $this->kind === 'journey'; }
 
     /** Makes the lessons that are still missing, each some days after the one before. $topics are the names of the lessons, in order. */
@@ -56,6 +57,15 @@ class StudyClass extends Model
 
     /** The day of one lesson by the plan: the first day, and then every so many days. */
     public function dayOf(int $week): string { return Carbon::parse($this->starts_on)->addDays(($week - 1) * $this->every)->toDateString(); }
+
+    /** Lessons a student must take to graduate: the same rule for every class (config/operating.php), or all of them in a shorter one. */
+    public function needed(): int { return min((int) Operating::get('graduate_weeks'), $this->lessons); }
+
+    /** The last lesson has come, or the class was ended. Until then nobody graduates who has not taken all. */
+    public function isFinishing(): bool { return ! $this->is_open || $this->weeks()->where('week', $this->lessons)->where(fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at'))->exists(); }
+
+    /** Graduates of a class that is not the journey. */
+    public function graduates() { return $this->belongsToMany(User::class, 'class_graduates')->withPivot('graduated_on')->withTimestamps(); }
 
     /** Which facilitator guide this class follows (config/agenda.php), if any. */
     public function guide(): ?string { return $this->isJourney() ? 'journey' : ($this->ready && Agenda::has($this->ready) ? $this->ready : null); }
