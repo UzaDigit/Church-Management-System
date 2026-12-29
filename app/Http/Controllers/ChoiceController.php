@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
 use App\Models\Lesson;
+use App\Models\StudyClass;
 use App\Models\User;
 use App\Support\Choices;
 use App\Support\Operating;
+use App\Support\Series;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** System setup: the lists people choose from, the numbers KDTC works by, and the plan of the ten weeks. Administrators only (see routes/web.php). */
+/** System setup: the lists people choose from, the numbers KDTC works by, and the lessons of the ready classes. Administrators only (see routes/web.php). */
 class ChoiceController extends Controller
 {
     public function index()
@@ -26,7 +28,7 @@ class ChoiceController extends Controller
                     'items' => array_map(fn ($i) => $i + ['fixed' => in_array($i['key'], $c['fixed'], true), 'stays' => isset($came[$i['key']]) || isset($used[$i['key']])], $present[$list])];
             })->values(),
             'rules' => collect(config('operating'))->map(fn ($r, $key) => ['key' => $key, 'in' => $r[0], 'start' => $r[1], 'min' => $r[2], 'max' => $r[3], 'step' => $r[4], 'sw' => $r[5], 'en' => $r[6], 'value' => Operating::get($key)])->values(),
-            'lessons' => Lesson::inOrder()->get(['week', 'title_sw', 'title_en', 'verse', 'verse_en']),
+            'plans' => $this->plans(),
         ];
     }
 
@@ -70,18 +72,36 @@ class ChoiceController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** The usual topics of the ten weeks. A week that a class renamed for itself keeps its own words. */
-    public function lessons(Request $request)
+    /** The usual lessons of every class KDTC has ready, the journey first. Classes KDTC made itself have their words inside the class, so they are only named. */
+    private function plans(): array
     {
-        $data = $request->validate(['lessons' => 'required|array|size:10', 'lessons.*' => 'array:week,title_sw,title_en,verse,verse_en', 'lessons.*.week' => 'required|integer|between:1,10|distinct',
-            'lessons.*.title_sw' => 'required|string|max:120', 'lessons.*.title_en' => 'required|string|max:120', 'lessons.*.verse' => 'nullable|string|max:120', 'lessons.*.verse_en' => 'nullable|string|max:120']);
-        foreach ($data['lessons'] as $l) {
-            $row = Lesson::where('week', $l['week'])->firstOrFail();
-            $row->fill($l);
-            $row->own_topic = $row->own_topic || $row->isDirty(['title_sw', 'title_en']);
-            $row->save();
-        }
-        AuditEntry::record('Changed the plan of the ten weeks');
+        $ready = collect(config('series.classes'))->map(fn ($c, $key) => ['key' => $key, 'name_sw' => $c['name'], 'name_en' => $c['name_en'], 'picture' => "/weeks/$key/sw-0.jpg", 'picture_en' => "/weeks/$key/en-0.jpg",
+            'lessons' => collect($c['lessons'])->keys()->map(fn ($i) => ['week' => $i + 1] + Series::lesson($key, $i + 1))]);
+
+        return [
+            ['key' => 'journey', 'name_sw' => 'Safari ya Kugundua Kusudi', 'name_en' => 'Purpose Discovery Journey', 'picture' => '/weeks/sw-1.jpg', 'picture_en' => '/weeks/en-1.jpg',
+                'lessons' => Lesson::inOrder()->get()->map(fn (Lesson $l) => $l->only(['week', 'title_sw', 'title_en', 'verse', 'verse_en']) + Series::journeyAbout($l->week, $l->own_topic))],
+            ...$ready->values(),
+            ...StudyClass::whereNull('ready')->where('kind', '!=', 'journey')->where('is_open', true)->orderBy('id')->get()->map(fn (StudyClass $c) => ['key' => null, 'id' => $c->id, 'name_sw' => $c->name, 'name_en' => $c->english(), 'count' => $c->lessons] + $c->cover()),
+        ];
+    }
+
+    /** The usual topics, scriptures and descriptions of one class. A lesson that a class renamed for itself keeps its own words. */
+    public function lessons(Request $request, string $key = 'journey')
+    {
+        $of = $key === 'journey' ? 10 : count(config("series.classes.$key.lessons") ?? abort(404));
+        $data = $request->validate(['lessons' => "required|array|size:$of", 'lessons.*' => 'array:week,title_sw,title_en,verse,verse_en,about,about_en,renamed', 'lessons.*.week' => "required|integer|between:1,$of|distinct",
+            'lessons.*.title_sw' => 'required|string|max:120', 'lessons.*.title_en' => 'required|string|max:120', 'lessons.*.verse' => 'nullable|string|max:120', 'lessons.*.verse_en' => 'nullable|string|max:120', 'lessons.*.about' => 'nullable|string|max:600', 'lessons.*.about_en' => 'nullable|string|max:600']);
+        DB::transaction(function () use ($data, $key) {
+            foreach ($key === 'journey' ? $data['lessons'] : [] as $l) {
+                $row = Lesson::where('week', $l['week'])->firstOrFail();
+                $row->fill(array_intersect_key($l, array_flip(['title_sw', 'title_en', 'verse', 'verse_en'])));
+                $row->own_topic = $row->own_topic || $row->isDirty(['title_sw', 'title_en']);
+                $row->save();
+            }
+            Series::save($key, collect($data['lessons'])->keyBy('week')->all());
+        });
+        AuditEntry::record('Changed the plan of a class', $key === 'journey' ? 'Safari ya Kugundua Kusudi' : config("series.classes.$key.name"));
 
         return $this->done(__('Saved'));
     }

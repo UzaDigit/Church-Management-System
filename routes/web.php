@@ -392,7 +392,7 @@ Route::prefix('api')->group(function () {
             Route::get('settings/choices', [ChoiceController::class, 'index']);
             Route::put('settings/choices/{list}', [ChoiceController::class, 'save'])->whereAlpha('list');
             Route::put('settings/rules', [ChoiceController::class, 'rules']);
-            Route::put('settings/lessons', [ChoiceController::class, 'lessons']);
+            Route::put('settings/lessons/{key?}', [ChoiceController::class, 'lessons']);
             Route::get('settings/site', [SiteController::class, 'show']);
             Route::get('settings/leaders', [LeaderController::class, 'all']);
             Route::post('settings/leaders', [LeaderController::class, 'store']);

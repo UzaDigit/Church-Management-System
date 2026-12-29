@@ -119,7 +119,7 @@ class SetupListsTest extends TestCase
     public function test_the_plan_of_the_ten_weeks(): void
     {
         $this->actingAs($this->person('admin'));
-        $plan = $this->getJson('/api/settings/choices')->assertJsonCount(10, 'lessons')->json('lessons');
+        $plan = $this->getJson('/api/settings/choices')->assertJsonCount(6, 'plans')->assertJsonCount(10, 'plans.0.lessons')->json('plans.0.lessons');
         $this->assertSame('Genesis 1:27', $plan[0]['verse_en']);
         $plan[2]['title_en'] = 'Christ makes us new';
         $plan[3]['verse_en'] = 'John 19:28';
@@ -129,6 +129,26 @@ class SetupListsTest extends TestCase
         $weeks = collect($this->getJson('/api/public/classes')->assertOk()->json('classes'))->firstWhere('name', 'Safari')['weeks'];
         $this->assertSame(['Christ makes us new', null], [$weeks[2]['title_en'], $weeks[2]['picture']]);   // the ready picture has the old topic on it
         $this->assertSame(['John 19:28', '/weeks/sw-4.jpg'], [$weeks[3]['verse_en'], $weeks[3]['picture']]);
+    }
+
+    public function test_the_lessons_of_every_ready_class_are_changed_in_one_place(): void
+    {
+        $class = StudyClass::create(['name' => 'Baraka', 'kind' => 'training', 'ready' => 'baraka', 'starts_on' => StudyClass::LATER, 'is_open' => true]);
+        $this->actingAs($this->person())->putJson('/api/settings/lessons/baraka', [])->assertForbidden();
+        $this->actingAs($this->person('admin'));
+        $get = fn () => collect($this->getJson('/api/settings/choices')->json('plans'))->firstWhere('key', 'baraka')['lessons'];
+        $came = $plan = $get();
+        $plan[0]['title_sw'] = 'Maana ya baraka';
+        $plan[1]['about'] = 'Maelezo mapya';
+        $plan[1]['verse'] = null;
+        $this->putJson('/api/settings/lessons/baraka', ['lessons' => $plan])->assertOk();
+        $this->putJson('/api/settings/lessons/haipo', ['lessons' => $plan])->assertNotFound();
+        $week = fn (int $n) => collect($this->getJson('/api/public/classes')->json('classes'))->firstWhere('id', $class->id)['weeks'][$n];
+        $this->assertSame(['Maana ya baraka', null], [$week(0)['title_sw'], $week(0)['picture']]);
+        $this->assertSame(['Maelezo mapya', null, '/weeks/baraka/sw-2.jpg'], [$week(1)['about'], $week(1)['verse'], $week(1)['picture']]);
+        $this->putJson('/api/settings/lessons/baraka', ['lessons' => $came])->assertOk();
+        $this->assertSame([], \App\Models\Setting::read('series')['baraka']);
+        $this->assertSame('/weeks/baraka/sw-1.jpg', $week(0)['picture']);   // the old topic is back, and so is its poster
     }
 
     public function test_funds_and_the_like_are_closed_or_deleted(): void

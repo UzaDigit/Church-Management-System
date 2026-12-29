@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Operating;
+use App\Support\Series;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -25,20 +26,19 @@ class ClassWeek extends Model
     public function claims() { return $this->belongsToMany(User::class, 'class_claims'); }
 
     /**
-     * What this lesson is usually called: a week of the journey (table lessons) or a lesson of a ready class (config/series.php). Nothing for any other
+     * What this lesson is usually called: a week of the journey (table lessons) or a lesson of a ready class (Series). Nothing for any other
      * class. The description belongs to the topic, so a renamed week of the journey has none. $lessons: Lesson by week.
      */
     public function usual(Collection $lessons): array
     {
-        $keys = ['title_sw', 'title_en', 'verse', 'verse_en', 'about', 'about_en'];
-        if ($ready = $this->studyClass->series()['lessons'][$this->week - 1] ?? null) {
-            return array_combine($keys, $ready);
+        if ($ready = Series::lesson($this->studyClass->ready, $this->week)) {
+            return $ready;
         }
         if (! $this->studyClass->isJourney() || ! $l = $lessons[$this->week] ?? null) {
-            return array_fill_keys($keys, null);
+            return array_fill_keys(Series::KEYS, null);
         }
 
-        return array_combine($keys, [$l->title_sw, $l->title_en, $l->verse, $l->verse_en, ...(in_array($this->week, Lesson::renamed(), true) ? [null, null] : config('series.journey')[$this->week - 1] ?? [null, null])]);
+        return $l->only(['title_sw', 'title_en', 'verse', 'verse_en']) + Series::journeyAbout($this->week, in_array($this->week, Lesson::renamed(), true));
     }
 
     /** The topic, scripture and short description as shown: its own, or the usual ones. Any other lesson is only numbered. */
@@ -63,7 +63,8 @@ class ClassWeek extends Model
     {
         $c = $this->studyClass;
         $usual = ! $this->picture_version && $this->title === null && $this->title_en === null;
-        $folder = ! $usual ? null : ($c->isJourney() ? (in_array($this->week, Lesson::renamed(), true) ? null : '/weeks') : (isset($c->series()['lessons'][$this->week - 1]) ? "/weeks/{$c->ready}" : null));
+        $ready = Series::lesson($c->ready, $this->week);
+        $folder = ! $usual ? null : ($c->isJourney() ? (in_array($this->week, Lesson::renamed(), true) ? null : '/weeks') : ($ready && ! $ready['renamed'] ? "/weeks/{$c->ready}" : null));
 
         return ['picture' => $folder ? "$folder/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $folder ? "$folder/en-{$this->week}.jpg" : null, 'large' => $folder ? "$folder/large" : null, 'own_picture' => (bool) $this->picture_version];
     }
