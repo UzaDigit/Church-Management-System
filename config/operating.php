@@ -5,6 +5,8 @@
  */
 return [
     'graduate_weeks' => ['teaching', 7, 1, 10, 1, 'Masomo ya kuhudhuria ili kuhitimu, kwa kila darasa', 'Lessons to take before graduating, in every class'],
+    'test_pass' => ['teaching', 75, 30, 100, 1, 'Jaribio la darasa: alama ya kufaulu, asilimia', 'Test of a class: pass mark, percent'],
+    'test_each' => ['teaching', 2, 1, 5, 1, 'Jaribio la darasa: maswali ya kila somo kwa kila jaribio', 'Test of a class: questions of each lesson at every try'],
     'meeting_hours' => ['teaching', 3, 1, 12, 1, 'Saa ambazo kitufe cha mkutano wa mtandaoni kinabaki wazi', 'Hours the button of an online meeting stays open'],
     'bible_late' => ['teaching', 3, 1, 60, 1, 'Biblia: siku za kuchelewa kabla ya kuitwa amechelewa', 'Bible: days behind before someone counts as behind'],
     'bible_stopped' => ['teaching', 14, 3, 120, 1, 'Biblia: siku bila kusoma kabla ya kuitwa amesimama', 'Bible: days without reading before someone counts as stopped'],
@@ -15,6 +17,7 @@ return [
     'growth_drop' => ['teaching', 0.5, 0.1, 3, 0.1, 'Ukuaji: matokeo yakishuka kiasi hiki, mtu aangaliwe', 'Growth: a fall of this much needs attention'],
     'missed_sessions' => ['people', 3, 1, 12, 1, 'Vipindi vya kukosa kabla ya kufuatiliwa', 'Sessions missed before a member is followed up'],
     'steady_sessions' => ['people', 4, 1, 60, 1, 'Vipindi ndani ya siku 90 ili kuitwa anahudhuria mara kwa mara', 'Sessions in 90 days to count as attending regularly'],
+    'mentor_quiet' => ['people', 21, 7, 120, 1, 'Ulezi wa kiroho: siku bila kukutana kabla ya mlezi kukumbushwa', 'Discipleship: days without meeting before the mentor is reminded'],
     'testimony_min' => ['people', 30, 5, 200, 1, 'Maneno machache zaidi ya ushuhuda', 'Fewest words of a testimony'],
     'testimony_max' => ['people', 120, 40, 400, 1, 'Maneno mengi zaidi ya ushuhuda', 'Most words of a testimony'],
     'upload_video' => ['more', 500, 20, 2000, 1, 'Ukubwa wa video, MB', 'Largest video, MB'],

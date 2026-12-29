@@ -123,6 +123,8 @@ class User extends Authenticatable
 
     public function managesCare(): bool { return $this->may('care') || $this->guides('welfare'); }
 
+    public function managesGroups(): bool { return $this->may('groups'); }
+
     public function managesAssets(): bool { return $this->may('assets') || $this->guides('building'); }
 
     public function managesLibrary(): bool { return $this->may('library'); }

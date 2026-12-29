@@ -45,6 +45,10 @@ use App\Http\Controllers\RecordController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportShareController;
 use App\Http\Controllers\ReportSignatureController;
+use App\Http\Controllers\DutyController;
+use App\Http\Controllers\HomeGroupController;
+use App\Http\Controllers\MentorController;
+use App\Http\Controllers\TestController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\SeriesController;
 use App\Http\Controllers\SafariController;
@@ -253,6 +257,37 @@ Route::prefix('api')->group(function () {
         Route::put('tasks/{task}', [TaskController::class, 'update']);
         Route::post('tasks/{task}/finish', [TaskController::class, 'finish']);
         Route::delete('tasks/{task}', [TaskController::class, 'destroy']);
+
+        Route::get('mentors', [MentorController::class, 'index']);
+        Route::get('mentors/all', [MentorController::class, 'all']);
+        Route::post('mentors/ask', [MentorController::class, 'ask']);
+        Route::post('mentors', [MentorController::class, 'store']);
+        Route::post('mentors/{mentorship}/end', [MentorController::class, 'end']);
+        Route::put('mentors/{mentorship}/next', [MentorController::class, 'plan']);
+        Route::post('mentors/{mentorship}/meetings', [MentorController::class, 'meeting']);
+        Route::put('mentors/{mentorship}/meetings/{meeting}', [MentorController::class, 'meeting']);
+        Route::delete('mentors/{mentorship}/meetings/{meeting}', [MentorController::class, 'forget']);
+
+        Route::get('home-groups', [HomeGroupController::class, 'index']);
+        Route::post('home-groups', [HomeGroupController::class, 'save']);
+        Route::put('home-groups/{group}', [HomeGroupController::class, 'save']);
+        Route::delete('home-groups/{group}', [HomeGroupController::class, 'destroy']);
+        Route::post('home-groups/{group}/join', [HomeGroupController::class, 'join']);
+        Route::put('home-groups/{group}/members', [HomeGroupController::class, 'members']);
+        Route::put('home-groups/{group}/meeting', [HomeGroupController::class, 'meeting']);
+        Route::delete('home-groups/{group}/meetings/{meeting}', [HomeGroupController::class, 'forget']);
+
+        Route::get('duties', [DutyController::class, 'index']);
+        Route::post('activities/{activity}/duties', [DutyController::class, 'store']);
+        Route::post('activities/{activity}/duties/copy', [DutyController::class, 'copy']);
+        Route::post('duties/{duty}/answer', [DutyController::class, 'answer']);
+        Route::delete('duties/{duty}', [DutyController::class, 'destroy']);
+
+        Route::get('classes/{class}/test', [TestController::class, 'show']);
+        Route::post('classes/{class}/test', [TestController::class, 'answer']);
+        Route::get('classes/{class}/test/all', [TestController::class, 'manage']);
+        Route::put('classes/{class}/test', [TestController::class, 'save']);
+        Route::delete('classes/{class}/test', [TestController::class, 'reset']);
 
         Route::get('care', [CareController::class, 'index']);
         Route::post('care', [CareController::class, 'store']);

@@ -26,4 +26,6 @@ onBeforeUnmount(shut);
 <style scoped>
 .pick { position: relative; } .panel { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); padding: .6rem; border-radius: .7rem; background: var(--c-card); border: 1px solid var(--c-line); box-shadow: 0 14px 40px #0004; } ul { list-style: none; margin: .5rem 0 0; padding: 0; max-height: min(330px, 48vh); overflow-y: auto; overscroll-behavior: contain; }
 li { display: flex; justify-content: space-between; gap: 1rem; min-height: 44px; align-items: center; padding: .3rem .75rem; border-radius: .45rem; cursor: pointer; } .note { color: var(--t-dim); } li.at { background: var(--c-soft); } li[aria-selected='true'] { font-weight: 800; color: var(--t-act); } .none { cursor: default; color: var(--t-dim); }
+/* A window would cut off what hangs out of it, so there the list opens in the window itself. */
+.modal .panel { position: static; margin-top: 6px; box-shadow: none; }
 </style>

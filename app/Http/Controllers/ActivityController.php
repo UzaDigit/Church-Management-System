@@ -51,8 +51,8 @@ class ActivityController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** Those who said they will come. */
-    private function coming(Activity $activity) { return $activity->people()->wherePivot('going', true)->pluck('users.id'); }
+    /** Those who said they will come, and those who serve. */
+    private function coming(Activity $activity) { return $activity->people()->wherePivot('going', true)->pluck('users.id')->merge(\App\Models\Duty::where('activity_id', $activity->id)->pluck('user_id'))->unique(); }
 
     private function day(Activity $a): string
     {

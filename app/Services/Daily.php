@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * What the system does by itself once a day: reminds of pledges, sends the monthly report, and makes a backup.
+ * What the system does by itself once a day: reminds of pledges, duties, discipleship and home groups (Reminders), sends the monthly report, and makes a backup.
  * There is no timer on the server: the first visit of the day starts it, after the answer was sent (see ClassClock). On a server with
  * a timer, run "php artisan kdtc:daily" each night. Doing it twice does no harm.
  */
@@ -29,7 +29,7 @@ class Daily
         ignore_user_abort(true);
         set_time_limit(300);
         $s = $this->setting();
-        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
+        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => app(Reminders::class)->run(), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
             rescue($step);   // one that fails must not stop the others
         }
     }

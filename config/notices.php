@@ -38,17 +38,21 @@ return [
         'member_left' => ['in' => 'people', 'sw' => 'Mwanachama amefuta akaunti yake', 'en' => 'A member deleted their account', 'to' => $office, 'email' => ['admin']],
         'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],
 
+        'mentor' => ['in' => 'people', 'sw' => 'Ulezi wa kiroho: kupewa mlezi au mwanafunzi, na kukumbushwa kukutana', 'en' => 'Discipleship: given a mentor or a disciple, and reminders to meet', 'to' => $all, 'email' => []],
+        'group' => ['in' => 'people', 'sw' => 'Vikundi vya nyumbani: kujiunga, na kukumbushwa kuandika waliohudhuria', 'en' => 'Home groups: joining, and reminders to write who came', 'to' => $all, 'email' => []],
         'salvation' => ['in' => 'people', 'sw' => 'Mwanachama yuko tayari kuokoka, au ameokoka', 'en' => 'A member is ready to be saved, or was saved', 'to' => $office, 'email' => ['admin', 'leader']],
 
         'graduate' => ['in' => 'classes', 'sw' => 'Kuhitimu na cheti kuwa tayari', 'en' => 'Graduation, certificate ready', 'to' => $all, 'email' => $all],
         'class_teacher' => ['in' => 'classes', 'sw' => 'Umepangiwa kufundisha', 'en' => 'You were given a class to teach', 'to' => $all, 'email' => $all],
         'class_joined' => ['in' => 'classes', 'sw' => 'Mwanachama amejiunga na darasa', 'en' => 'A member joined a class', 'to' => $all, 'email' => []],
+        'class_test' => ['in' => 'classes', 'sw' => 'Jaribio la darasa limefunguliwa', 'en' => 'The test of a class is open', 'to' => $all, 'email' => []],
         'class_week' => ['in' => 'classes', 'sw' => 'Wiki mpya ya darasa imefunguliwa', 'en' => 'A new class week is open', 'to' => $all, 'email' => []],
 
         'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limefutwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],
         'announcement' => ['in' => 'ministry', 'sw' => 'Tangazo jipya', 'en' => 'New announcement', 'to' => $all, 'email' => []],
         'gallery' => ['in' => 'ministry', 'sw' => 'Picha mpya za tukio', 'en' => 'New pictures of an event', 'to' => $all, 'email' => []],
         'gallery_ask' => ['in' => 'ministry', 'sw' => 'Mtu anaomba picha iondolewe', 'en' => 'Someone asks for a picture to be removed', 'to' => $office, 'email' => ['admin']],
+        'duty' => ['in' => 'ministry', 'sw' => 'Zamu ya kuhudumu: kupangiwa, kukumbushwa na majibu', 'en' => 'Serving roster: a duty given, reminders and answers', 'to' => $all, 'email' => $all],
         'activity_new' => ['in' => 'ministry', 'sw' => 'Tukio jipya kwenye kalenda', 'en' => 'New event on the calendar', 'to' => $all, 'email' => []],
         'prayer' => ['in' => 'ministry', 'sw' => 'Ombi jipya la maombi (maneno yake hayatumwi)', 'en' => 'New prayer request (its words are never sent)', 'to' => $all, 'email' => []],
         'testimony_new' => ['in' => 'ministry', 'sw' => 'Ushuhuda unasubiri idhini', 'en' => 'Testimony waiting for approval', 'to' => $office, 'email' => ['admin']],

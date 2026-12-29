@@ -55,7 +55,7 @@ class StateBuilder
             'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'property' => $user->isStaff() || $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
-            'attendance' => $user->takesAttendance(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
+            'attendance' => $user->takesAttendance(), 'groups' => $user->managesGroups(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
             'centre' => $user->isActive() && ($user->isAdmin() ? Centre::exists() : Centre::where('leader_id', $user->id)->exists()), 'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [], 'sources' => $user->isActive() ? Sources::open($user) : [],
         ], 'must_change_password' => $user->must_change_password, 'place' => Chat::isYoung($user) ? 'no' : ($user->place_agreed_at ? 'on' : 'ask'), 'phone_checked' => $user->phone_checked === $user->phone, 'can_check_phone' => app(Sms::class)->ready(), 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
@@ -88,6 +88,9 @@ class StateBuilder
                 'chat' => app(Chat::class)->badge($user),
                 'chat_reports' => $user->isAdmin() ? app(Chat::class)->openReports($user) : 0,
                 'tasks' => Task::where('assigned_to', $user->id)->whereNull('done_on')->count(),
+                'roster' => \App\Models\Duty::where('user_id', $user->id)->whereNull('answer')->whereHas('activity', fn ($q) => $q->where('cancelled', false)->where('starts_on', '>=', now()->toDateString()))->count(),
+                'mentors' => $user->managesCare() ? \App\Models\Mentorship::waiting()->count() : 0,
+                'groups' => \App\Models\HomeGroup::with('meetings')->where('is_open', true)->where(fn ($q) => $q->where('leader_id', $user->id)->orWhere('assistant_id', $user->id))->get()->filter->isLate()->count(),
                 'bible' => app(BibleReading::class)->waits($user) ? 1 : 0,
                 'growth' => $this->growth->isDue($user) ? 1 : 0,
                 'attendance' => $user->takesAttendance() ? AttendanceController::unticked()->count() : 0,

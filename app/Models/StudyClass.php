@@ -19,11 +19,11 @@ class StudyClass extends Model
 
     protected $attributes = ['kind' => 'journey', 'lessons' => self::WEEKS, 'every' => 7];
 
-    protected $hidden = ['meeting_url'];
+    protected $hidden = ['meeting_url', 'test'];
 
     protected function casts(): array
     {
-        return ['is_open' => 'boolean', 'enrolling' => 'boolean'];
+        return ['is_open' => 'boolean', 'enrolling' => 'boolean', 'test' => 'array', 'test_open' => 'boolean'];
     }
 
     protected static function booted(): void
@@ -103,6 +103,8 @@ class StudyClass extends Model
 
         return ['picture' => null, 'picture_en' => null];
     }
+
+    public function testResults() { return $this->hasMany(TestResult::class); }
 
     public function weeks() { return $this->hasMany(ClassWeek::class)->orderBy('week'); }
 
