@@ -6,9 +6,13 @@
         "build": "vite build"
     },
     "dependencies": {
+        "@aiden0z/pptx-renderer": "^1.4.0",
         "@ip-location-db/dbip-city-mmdb": "2.3.2026060513",
         "bootstrap": "^5.3.9",
         "bootstrap-icons": "^1.13.2",
+        "docx-preview": "^0.4.1",
+        "pdfjs-dist": "^6.5.438",
+        "read-excel-file": "^9.3.33",
         "vue": "^3.5.48",
         "vue-router": "^4.6.0",
         "ws": "^8.23.4"
@@ -17,5 +21,9 @@
         "@vitejs/plugin-vue": "^6.1.2",
         "laravel-vite-plugin": "^3.2.2",
         "vite": "^8.4.6"
+    },
+    "overrides": {
+        "echarts": "^6.1.0",
+        "uuid": "^11.1.1"
     }
 }

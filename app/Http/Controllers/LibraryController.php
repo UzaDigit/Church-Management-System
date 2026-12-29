@@ -12,6 +12,7 @@ use App\Support\Picture;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /** Videos, audio, documents and links for members. Leaders and administrators add them. */
@@ -38,6 +39,9 @@ class LibraryController extends Controller
         $data = $request->validate(['name' => 'required|string|max:200', 'size' => 'required|integer|min:1']);
         $extension = strtolower(pathinfo($data['name'], PATHINFO_EXTENSION));
         $kind = collect(config('kdtc.uploads'))->search(fn ($k) => isset($k['types'][$extension]));
+        if (in_array($extension, ['doc', 'ppt', 'xls', 'epub'], true)) {
+            $this->refuse('file', __('This kind of file cannot be read inside KDTC. Save it as PDF, then upload the PDF.'));
+        }
         if (! $kind) {
             $this->refuse('file', __('This kind of file cannot be uploaded.'));
         }
@@ -93,17 +97,49 @@ class LibraryController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** Sends a signed-in member to the private file. The address works for a few hours only. */
+    /**
+     * Opens a file for a signed-in member. Video and audio come from the storage, at an address that works for a few hours.
+     * Audio and documents are for listening and reading inside KDTC only: opening their address in the browser gives nothing.
+     */
     public function file(Request $request, Resource $resource)
     {
         abort_unless($resource->file_key && $this->storage->ready() && $resource->opensFor($request->user()), 404);
         $extension = pathinfo($resource->file_key, PATHINFO_EXTENSION);
-        $type = collect(config('kdtc.uploads'))->pluck('types')->collapse()->get($extension, 'application/octet-stream');
-        $save = $request->boolean('save') || ! ($type === 'application/pdf' || str_starts_with($type, 'video/') || str_starts_with($type, 'audio/'));
-        $name = Str::ascii(preg_replace('/[^\pL\pN ._()-]/u', '', $resource->file_name)) ?: "kdtc.$extension";
+        $kind = collect(config('kdtc.uploads'))->search(fn ($k) => isset($k['types'][$extension])) ?: 'document';
+        $type = config("kdtc.uploads.$kind.types.$extension", 'application/octet-stream');
+        if ($kind === 'document') {
+            // Only the reader (Reader.vue) sends this header; a link or a typed address cannot.
+            return $request->hasHeader('X-KDTC-Reader') ? $this->pages($resource, $type) : $this->insideOnly();
+        }
+        if ($kind === 'audio' && (in_array($request->header('Sec-Fetch-Dest'), ['document', 'iframe', 'embed', 'object'], true) || str_contains((string) $request->header('Accept'), 'text/html'))) {
+            return $this->insideOnly();
+        }
 
-        return redirect()->away($this->storage->sign('GET', $resource->file_key, 14400, ['response-content-type' => $type, 'response-content-disposition' => ($save ? 'attachment' : 'inline')."; filename=\"$name\""]))
+        return redirect()->away($this->storage->sign('GET', $resource->file_key, 14400, ['response-content-type' => $type, 'response-content-disposition' => 'inline']))
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function insideOnly()
+    {
+        return redirect('/app/library')->header('Cache-Control', 'private, no-store');
+    }
+
+    /** The document itself, passed on piece by piece, so that the browser never learns where it is kept. */
+    private function pages(Resource $resource, string $type)
+    {
+        $file = Http::withOptions(['stream' => true])->timeout(120)->get($this->storage->sign('GET', $resource->file_key, 300));
+        abort_unless($file->successful(), 502, __('The document could not be opened. Try again.'));
+        $body = $file->toPsrResponse()->getBody();
+
+        return response()->stream(function () use ($body) {
+            while (! $body->eof()) {
+                echo $body->read(65536);
+                if (ob_get_level()) {
+                    ob_flush();
+                }
+                flush();
+            }
+        }, 200, ['Content-Type' => 'application/octet-stream', 'X-File-Type' => $type, 'Content-Length' => $resource->file_size, 'Cache-Control' => 'private, no-store']);
     }
 
     public function thumb(Request $request, Resource $resource)

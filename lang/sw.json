@@ -336,5 +336,7 @@
     "This time has passed. Choose a later one.": "Muda huu umepita. Chagua wa baadaye.",
     "Choose the result.": "Chagua matokeo.",
     "Tick to agree, so that KDTC may contact you.": "Weka alama ya kukubali, ili KDTC iwasiliane nawe.",
-    "Changed the rules of the chat": "Alibadilisha kanuni za mazungumzo"
+    "Changed the rules of the chat": "Alibadilisha kanuni za mazungumzo",
+    "This kind of file cannot be read inside KDTC. Save it as PDF, then upload the PDF.": "Aina hii ya faili haisomeki ndani ya KDTC. Lihifadhi kama PDF, kisha upakie hiyo PDF.",
+    "The document could not be opened. Try again.": "Hati haikufunguka. Jaribu tena."
 }

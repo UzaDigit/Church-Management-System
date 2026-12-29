@@ -195,6 +195,10 @@ System setup (`Setup.vue`, five parts) changes three things, all in `settings`:
 
 **Salvation report.** Every request is a `follow_ups` row with reason `salvation`. A visitor has no `user_id` but `guest_name` and `guest_phone`, so read `FollowUp::name()` and `phone()`, and leave out empty `user_id`s in queries. Finishing one needs a `result` (`FollowUp::RESULTS`); "received Jesus" also sets the member's own answer to saved. `App\Services\SalvationReport` counts it all, without names, for the part `salvation` of the KDTC report and the section `salvation` of the advanced analytics (`SalvationStatus.vue`, `AnalyticsDocument::status`).
 
+## Audio and documents stay inside KDTC
+
+Library and class files are listened to and read in the app, with no download for anyone. `LibraryController::file` sends a document only to a request with the header `X-KDTC-Reader` (`Reader.vue`), passing it on from the storage itself; audio goes to an audio player only, never to a page of its own. `resources/js/reading.js` shows PDF (pdf.js), Word (docx-preview), PowerPoint (@aiden0z/pptx-renderer), Excel and text; what it cannot show is not in `kdtc.uploads`, so it cannot be uploaded. `public/pdf` holds two pdf.js helpers for scanned pages: copy them again from `node_modules/pdfjs-dist/wasm` when pdf.js is updated. This stops ordinary downloading. It cannot stop screenshots, recording, or someone skilled who reads what the browser received. Files sent in a chat are not included.
+
 ## The records behind a figure
 
 Cards, bars, chart points and table numbers open the records they were counted from. `App\Services\Sources` gives them (`GET source/{kind}?from&to&by[..]`): `KINDS` says which section of the analytics a kind belongs to, who sees the names and which page keeps the records. The answer has `figure`, which must be the same number as on the page, so a change in `Analytics`, `SalvationReport`, `ReportBuilder` or `FinancialStatement` needs the same change here.

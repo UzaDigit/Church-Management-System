@@ -59,9 +59,9 @@ class LibraryTest extends TestCase
         $row = Resource::first();
         $this->assertSame(['audio', 5000], [$row->kind, $row->file_size]);
         $this->actingAs($member)->getJson('/api/library')->assertJsonPath('items.0.file', "/files/library/{$row->id}")->assertJsonMissingPath('items.0.file_key')->assertJsonPath('items.0.can_delete', false);
-        $to = $this->get("/files/library/{$row->id}")->assertRedirect()->headers->get('Location');
+        $to = $this->get("/files/library/{$row->id}", ['Accept' => '*/*', 'Sec-Fetch-Dest' => 'audio'])->assertRedirect()->headers->get('Location');
         $this->assertStringStartsWith('https://files.test/kdtc/library/', $to);
-        $this->assertStringContainsString('response-content-disposition=inline%3B%20filename%3D%22Somo%20la%201.MP3%22', $to);
+        $this->assertStringContainsString('response-content-disposition=inline&', $to);
         ob_start();
         imagejpeg(imagecreatetruecolor(40, 40));
         $picture = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
@@ -77,6 +77,30 @@ class LibraryTest extends TestCase
         $this->get("/files/library/{$row->id}")->assertRedirect('/login');
         $this->actingAs($leader)->deleteJson("/api/library/{$row->id}")->assertOk();
         Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_contains($r->url(), $row->file_key));
+    }
+
+    public function test_audio_and_documents_open_inside_kdtc_only(): void
+    {
+        $this->seed(CoreSeeder::class);
+        config(['kdtc.storage' => ['endpoint' => 'https://files.test', 'region' => 'r', 'bucket' => 'b', 'key' => 'id', 'secret' => 's']]);
+        Http::fake(['files.test/*' => Http::response('THE WORDS', 200)]);
+        $row = fn ($kind, $x) => Resource::create(['user_id' => $this->person('leader')->id, 'title' => $x, 'kind' => $kind, 'file_key' => "library/a.$x", 'file_name' => "a.$x", 'file_size' => 9])->id;
+        [$pdf, $mp3, $mp4] = [$row('document', 'pdf'), $row('audio', 'mp3'), $row('video', 'mp4')];
+        // A typed address or a link gives nothing, to administrators as well.
+        foreach (['member', 'admin'] as $role) {
+            $this->actingAs($this->person($role));
+            foreach ([$pdf, $mp3] as $id) {
+                $this->get("/files/library/$id?save=1")->assertRedirect('/app/library');
+                $this->get("/files/library/$id", ['Accept' => '*/*', 'Sec-Fetch-Dest' => 'document'])->assertRedirect('/app/library');
+            }
+        }
+        $this->get("/files/library/$pdf", ['Accept' => '*/*'])->assertRedirect('/app/library');
+        $answer = $this->get("/files/library/$pdf", ['X-KDTC-Reader' => '1'])->assertOk()->assertHeader('X-File-Type', 'application/pdf');
+        $this->assertSame('THE WORDS', $answer->streamedContent());
+        $this->assertStringStartsWith('https://files.test/', $this->get("/files/library/$mp3", ['Accept' => '*/*'])->headers->get('Location'));
+        $this->assertStringNotContainsString('attachment', $this->get("/files/library/$mp4?save=1")->headers->get('Location'));
+        $this->actingAs($this->person('member', ['status' => 'pending']))->get("/files/library/$pdf", ['X-KDTC-Reader' => '1'])->assertForbidden();
+        $this->actingAs($this->person('leader'))->postJson('/api/library/upload', ['name' => 'a.doc', 'size' => 5])->assertJsonValidationErrors('file');
     }
 
     public function test_an_unfinished_upload_is_refused_and_links_work_without_storage(): void

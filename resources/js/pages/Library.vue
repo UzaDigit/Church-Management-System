@@ -13,8 +13,10 @@ import { KIND_ICON } from '../media';
 import MediaEdit from '../components/MediaEdit.vue';
 import MaterialForm from '../components/MaterialForm.vue';
 import MediaPlayer from '../components/MediaPlayer.vue';
+import Listen from '../components/Listen.vue';
+import Reader from '../components/Reader.vue';
 const page = usePage('library', { items: [], series: [], uploads: null });
-const open = ref(false); const q = ref(''); const kind = ref(''); const watching = ref(null); const listening = ref(null);
+const open = ref(false); const q = ref(''); const kind = ref(''); const watching = ref(null); const listening = ref(null); const reading = ref(null);
 const route = useRoute(); const router = useRouter();
 const tabs = computed(() => [['', t('All', 'Zote')], ...Object.entries(KINDS).filter(([k]) => page.data.items.some((r) => r.kind === k)).map(([k, l]) => [k, l()])]);
 const ready = computed(() => page.data.items.map((r) => ({ ...r, picture: r.thumb ?? (r.youtube ? `https://i.ytimg.com/vi/${r.youtube}/hqdefault.jpg` : null), picture_en: r.thumb_en })));
@@ -28,7 +30,8 @@ const found = computed(() => ready.value.filter((r) => !kind.value || r.kind ===
 const start = (r) => {
     if (r.kind === 'audio' && r.file) listening.value = listening.value === r.id ? null : r.id;
     else if (r.youtube || r.drive || (r.file && r.kind === 'video')) { listening.value = null; watching.value = r; }
-    else window.open(r.file ?? r.url, '_blank', 'noopener');
+    else if (r.file) { listening.value = null; reading.value = r; }
+    else window.open(r.url, '_blank', 'noopener');
 };
 const adding = (inside) => { into.value = inside ? current.value?.id ?? null : null; open.value = true; }; const into = ref(null);
 const studio = ref(null); const changing = ref(null); const editing = ref(null); const about = useForm({ title: '', description: '', thumb: null });
@@ -48,11 +51,12 @@ const remove = async (r) => { if (await ask(t('Remove this from the library? An 
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <LibraryShelf v-if="page.data.items.length || series.length" :series="looking ? [] : series" :items="looking ? found : alone" :chosen="current?.id" @choose="enter" @open="start">
             <template #tools="{ series: s }"><MoreMenu v-if="can.library || s.can_edit" :about="s.title"><button v-if="can.library" type="button" @click="adding(true)">{{ t('Add a lesson here', 'Ongeza somo hapa') }}</button><button v-if="s.can_edit" type="button" @click="studio = { item: { ...s, picture: s.own }, isSeries: true }">{{ s.own ? t('Picture: view, download, change', 'Picha: ona, pakua, badili') : t('Make a picture', 'Tengeneza picha') }}</button><button v-if="s.can_edit" type="button" @click="openAbout(s)">{{ t('Name and words', 'Jina na maelezo') }}</button></MoreMenu></template>
-            <template #menu="{ item: r }"><MoreMenu v-if="r.file || r.can_delete" :about="r.title"><a v-if="r.file" :href="r.file + '?save=1'">{{ t('Download', 'Pakua') }}</a><template v-if="r.can_delete"><button type="button" @click="changing = r">{{ t('Edit the words', 'Hariri maneno') }}</button><button type="button" @click="studio = { item: { ...r, picture: r.thumb }, series: series.find((s) => s.id === r.series_id) }">{{ r.thumb ? t('Picture: view, download, change', 'Picha: ona, pakua, badili') : t('Make a picture', 'Tengeneza picha') }}</button><button type="button" class="bad" @click="remove(r)">{{ t('Remove', 'Ondoa') }}</button></template></MoreMenu></template>
-            <template #under="{ item: r }"><audio v-if="listening === r.id" :src="r.file" controls autoplay></audio></template></LibraryShelf>
+            <template #menu="{ item: r }"><MoreMenu v-if="r.can_delete" :about="r.title"><button type="button" @click="changing = r">{{ t('Edit the words', 'Hariri maneno') }}</button><button type="button" @click="studio = { item: { ...r, picture: r.thumb }, series: series.find((s) => s.id === r.series_id) }">{{ r.thumb ? t('Picture: view, download, change', 'Picha: ona, pakua, badili') : t('Make a picture', 'Tengeneza picha') }}</button><button type="button" class="bad" @click="remove(r)">{{ t('Remove', 'Ondoa') }}</button></MoreMenu></template>
+            <template #under="{ item: r }"><Listen v-if="listening === r.id" :src="r.file" auto /></template></LibraryShelf>
         <p v-if="page.ready && (looking ? !found.length : !page.data.items.length && !series.length)" class="text-secondary mb-0">{{ looking ? t('Nothing matches. Try another word.', 'Hakuna kinacholingana. Jaribu neno lingine.') : t('Nothing here yet. Leaders can add videos, audio, documents and links.', 'Bado hakuna kitu. Viongozi wanaweza kuongeza video, sauti, hati na viungo.') }}</p>
         <PictureStudio v-if="studio" v-bind="studio" @close="studio = null" @saved="studio = null; page.reload()" />
         <MediaPlayer v-if="watching" :item="watching" @close="watching = null" />
+        <Reader v-if="reading" :item="reading" @close="reading = null" />
 
         <MediaEdit v-if="changing" :item="changing" :series="page.data.series" :items="page.data.items" @close="changing = null" @saved="changing = null; page.reload()" />
         <AppModal v-if="editing" :title="t('Edit the series', 'Hariri mfululizo')" @close="editing = null"><form class="d-grid gap-3" @submit.prevent="saveAbout"><FormField name="title" :form="about" :label="t('Name of the series', 'Jina la mfululizo')" maxlength="120" required /><FormField name="description" type="textarea" :form="about" :label="t('What it teaches', 'Unafundisha nini')" maxlength="600" />
