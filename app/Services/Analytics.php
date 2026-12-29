@@ -33,7 +33,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Analytics
 {
-    public const SECTIONS = ['mine', 'team', 'overview', 'members', 'engagement', 'discipleship', 'finance', 'departments', 'partners', 'community', 'salvation'];
+    public const SECTIONS = ['mine', 'team', 'overview', 'members', 'engagement', 'discipleship', 'finance', 'departments', 'partners', 'community', 'salvation', 'together'];
 
     private CarbonImmutable $from;
 
@@ -49,7 +49,7 @@ class Analytics
 
     private ?Collection $engaged = null;
 
-    public function __construct(private Growth $growth, private SalvationReport $salvation) {}
+    public function __construct(private Growth $growth, private SalvationReport $salvation, private Together $together) {}
 
     /** The sections this person may open, in the order of the tabs. Whoever may read the KDTC report sees them all; other leaders see what they look after; a member sees only their own. */
     public static function open(User $me): array
@@ -58,7 +58,7 @@ class Analytics
         $may = [
             'overview' => $all, 'members' => $all || $me->may('members'), 'engagement' => $all || $me->takesAttendance() || $me->managesCare() || $me->may('members'),
             'discipleship' => $all || $me->managesClasses() || $me->may('bible'), 'finance' => $all, 'departments' => $all, 'partners' => $all,
-            'community' => $all || $me->managesCare() || $me->may('testimonies') || $me->may('prayer'), 'salvation' => $all || $me->managesCare(), 'team' => $me->may('department') && $me->department_id !== null, 'mine' => true,
+            'community' => $all || $me->managesCare() || $me->may('testimonies') || $me->may('prayer'), 'salvation' => $all || $me->managesCare(), 'together' => $all || $me->managesCare(), 'team' => $me->may('department') && $me->department_id !== null, 'mine' => true,
         ];
 
         return array_keys(array_filter($may));
@@ -317,6 +317,7 @@ class Analytics
         $growth = $this->growth->overview($this->to);
 
         return [
+            'tests' => [$this->together->tests($this->from, $this->to)],
             'lessons' => $this->by(DB::table('lesson_progress'), 'created_at'), 'graduates' => $this->spread($users->pluck('completed_on')->filter()->map(fn ($d) => [substr($d, 0, 10), 1])),
             'certificates' => $this->by(Certificate::valid(), 'awarded_on'), 'readers' => $this->people($reads), 'chapters' => $this->spread($reads->countBy('day')->map(fn ($n, $d) => [$d, $n])->values()),
             // How far the members have come: a person at week 6 also passed weeks 1 to 5.
@@ -400,11 +401,25 @@ class Analytics
         $done = $care->whereNotNull('done_on');
 
         return [
+            'reach' => [$this->together->reach($this->from, $this->to)],
             'testimonies' => $this->by(Testimony::where('status', 'approved'), 'created_at'), 'prayers' => $this->by(PrayerRequest::query(), 'created_at'), 'care' => $this->by(DB::table('follow_ups'), 'created_at'),
             'categories' => $said->countBy('category')->map(fn ($n, $k) => ['key' => $k, 'value' => $n])->sortByDesc('value')->values(), 'answered' => $asked->where('answered', true)->count(),
             'reasons' => $care->groupBy('reason')->map(fn ($g, $k) => ['key' => $k, 'opened' => $g->count(), 'done' => $g->whereNotNull('done_on')->count()])->sortByDesc('opened')->values(),
             'care_days' => $done->isEmpty() ? null : round($done->avg(fn ($c) => max(0, CarbonImmutable::parse(substr($c->created_at, 0, 10))->diffInDays($c->done_on))), 1), 'care_done' => $done->count(),
             'library' => DB::table('resources')->where('for_class', false)->whereNull('suspended_at')->groupBy('kind')->selectRaw('kind, count(*) as n')->pluck('n', 'kind')->map(fn ($n, $k) => ['key' => $k, 'value' => (int) $n])->values(),
+        ];
+    }
+
+    /** One-to-one discipleship, home groups and the serving roster. */
+    private function together(): array
+    {
+        $weeks = DB::table('home_group_meetings')->where('held', true)->whereBetween('met_on', [$this->first->toDateString(), $this->to->toDateString()])->get(['id', 'met_on', 'visitors']);
+        $came = DB::table('home_group_attendance')->whereIn('home_group_meeting_id', $weeks->pluck('id'))->groupBy('home_group_meeting_id')->selectRaw('home_group_meeting_id as id, count(*) as n')->pluck('n', 'id');
+
+        return [
+            'blocks' => $this->together->people($this->from, $this->to), 'met' => $this->by(DB::table('mentor_meetings'), 'met_on'),
+            'came' => $this->spread($weeks->map(fn ($w) => [substr($w->met_on, 0, 10), (int) ($came[$w->id] ?? 0) + $w->visitors])),
+            'served' => $this->by(DB::table('duties')->join('activities', 'activities.id', '=', 'activity_id')->where('cancelled', false)->where(fn ($q) => $q->whereNull('answer')->orWhere('answer', 'yes')), 'starts_on'),
         ];
     }
 

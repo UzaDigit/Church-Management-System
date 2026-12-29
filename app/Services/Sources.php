@@ -39,6 +39,7 @@ class Sources
         'partners' => ['partners', 'all', 'partners'], 'requests' => ['partners', 'all', 'partners'],
         'testimonies' => ['overview,community', 'all', 'testimonies'], 'prayers' => ['community', 'all', 'prayer'], 'care' => ['community', 'care', 'care'], 'library' => ['community', 'all', 'library'],
         'saving' => ['salvation', 'care', 'care'], 'standing' => ['salvation', 'care', 'members'], 'savedin' => ['salvation', 'care', 'members'], 'journeys' => ['salvation', 'care', 'care'],
+        'mentoring' => ['together', 'care', 'mentors'], 'mentormeetings' => ['together', 'care', 'mentors'], 'grouped' => ['together', 'care', 'home-groups'], 'groupweeks' => ['together', 'all', 'home-groups'], 'duties' => ['together', 'all', 'roster'], 'tested' => ['discipleship', 'classes', 'classes'],
         'my_visits' => ['mine', 'all', 'activities'], 'my_chapters' => ['mine', 'all', 'bible'], 'my_gifts' => ['mine', 'all', 'my-contributions'],
     ];
 
@@ -351,6 +352,50 @@ class Sources
     }
 
     private function library(): array { return $this->count(Resource::where('for_class', false)->when($this->by['kind'] ?? null, fn ($q, $k) => $q->where('kind', $k))->when(isset($this->by['added']), fn ($q) => $this->days($q, 'created_at'))->latest('id')->get()->map(fn ($r) => $this->row($r->title, [], $r->created_at))); }
+
+    // ---------- Discipleship, home groups, serving, tests (App\Services\Together) ----------
+
+    private function mentoring(): array
+    {
+        $on = min($this->b, now()->toDateString());
+        $q = \App\Models\Mentorship::with(['mentor:id,name', 'disciple:id,name'])->withMax(['meetings as last_on' => fn ($q) => $q->where('met_on', '<=', $on)], 'met_on')->whereNotNull('mentor_id');
+        $rows = ($this->by['is'] ?? null) === 'began' ? $this->days($q, 'started_on')->get() : $q->where('started_on', '<=', $on)->where(fn ($q) => $q->whereNull('ended_on')->orWhere('ended_on', '>', $on))->get();
+        if (($this->by['is'] ?? null) === 'quiet') {
+            $since = CarbonImmutable::parse($on)->subDays((int) \App\Support\Operating::get('mentor_quiet'))->toDateString();
+            $rows = $rows->filter(fn ($m) => ($m->last_on ?? $m->started_on) < $since);
+        }
+
+        return $this->count($rows->map(fn ($m) => $this->row($m->disciple->name, [$this->say('walks with ', 'analelewa na ').$m->mentor->name, $m->last_on ? $this->say('last met ', 'walikutana ').CarbonImmutable::parse($m->last_on)->format('j/n/Y') : $this->say('not met yet', 'bado hawajakutana')], $m->started_on)));
+    }
+
+    /** The day and the two names. What they talked about is on the page of the office; the prayer points are nowhere. */
+    private function mentormeetings(): array { return $this->count($this->days(\App\Models\MentorMeeting::with(['mentorship.mentor:id,name', 'mentorship.disciple:id,name']), 'met_on')->latest('met_on')->get()->map(fn ($m) => $this->row($m->mentorship->disciple->name, [$this->say('with ', 'na ').($m->mentorship->mentor?->name ?? '–')], $m->met_on))); }
+
+    private function grouped(): array { return $this->count(\App\Models\HomeGroup::with('people:id,name')->where('is_open', true)->where('created_at', '<=', $this->b.' 23:59:59')->orderBy('name')->get()->flatMap(fn ($g) => $g->people->sortBy('name')->map(fn ($u) => $this->row($u->name, [$g->name], substr((string) $u->pivot->created_at, 0, 10), null, ['member' => $u->id])))); }
+
+    private function groupweeks(): array
+    {
+        $is = in_array($this->by['is'] ?? null, ['visitors', 'saved', 'came'], true) ? $this->by['is'] : null;
+        $rows = $this->days(\App\Models\HomeGroupMeeting::with('group:id,name')->withCount('people')->where('held', true), 'met_on')->latest('met_on')->get()->each(fn ($m) => $m->came = $m->people_count + $m->visitors)->when($is, fn ($r) => $r->where($is, '>', 0));
+        $out = $rows->map(fn ($m) => $this->row($m->group->name, [$m->topic, $is ? null : $this->say("{$m->people_count} came, {$m->visitors} visitors", "walikuja {$m->people_count}, wageni {$m->visitors}")], $m->met_on, $is ? $m->$is : null));
+
+        return $is ? [(int) $rows->sum($is), 'sum', $out] : $this->count($out);
+    }
+
+    private function duties(): array
+    {
+        $rows = \App\Models\Duty::with(['user:id,name', 'activity'])->when($this->by['answer'] ?? null, fn ($q, $x) => $q->where('answer', $x))->when(($this->by['is'] ?? null) === 'served', fn ($q) => $q->where(fn ($q) => $q->whereNull('answer')->orWhere('answer', 'yes')))->whereHas('activity', fn ($q) => $q->where('cancelled', false)->whereBetween('starts_on', [$this->a, $this->b]))->get();
+
+        return $this->count($rows->sortByDesc('activity.starts_on')->map(fn ($d) => $this->row($d->user->name, [$this->word('duties', $d->role), $this->w($d->activity, 'title')], $d->activity->starts_on)));
+    }
+
+    private function tested(): array
+    {
+        $rows = $this->days(\App\Models\TestResult::with('user:id,name')->where('tries', '>', 0), 'updated_at')->when(($this->by['is'] ?? null) === 'passed', fn ($q) => $q->whereNotNull('passed_at'))->latest('updated_at')->get();
+        $names = \App\Models\StudyClass::whereIn('id', $rows->pluck('study_class_id'))->get()->mapWithKeys(fn ($c) => [$c->id => $this->sw() ? $c->name : $c->english()]);
+
+        return $this->count($rows->map(fn ($r) => $this->row($r->user->name, [$names[$r->study_class_id] ?? null, "{$r->best}%", $r->passed_at ? $this->say('passed', 'amefaulu') : $this->say('not yet', 'bado')], $r->updated_at, null, ['member' => $r->user_id])));
+    }
 
     // ---------- Salvation ----------
 

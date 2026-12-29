@@ -61,22 +61,19 @@ class ClassController extends Controller
                     'teacher' => $c->teacher?->name, 'start_time' => $c->start_time, 'meeting_url' => $manage || $teaches ? $c->meeting_url : null, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
                     'weeks' => $c->weeks->map(fn ($w) => $this->week($w, $c, $lessons, $me, $enrolled)),
                     // Fellow students are not listed to each other.
-                    'students' => $teaches ? $c->students->sortBy('name')->values()->map(fn ($s) => $s->only(['id', 'name']) + ['graduated_on' => $c->isJourney() ? $s->completed_on : $graduated[$s->id] ?? null, 'weeks' => $done[$s->id] ?? [], 'certificate' => $this->certificate($c, $s)]) : [],
+                    'students' => $teaches ? $c->students->sortBy('name')->values()->map(fn ($s) => $s->only(['id', 'name']) + ['graduated_on' => $c->isJourney() ? $s->completed_on : $graduated[$s->id] ?? null, 'weeks' => $done[$s->id] ?? [], 'passed' => $c->testResults->firstWhere('user_id', $s->id)?->passed_at !== null, 'certificate' => $this->certificate($c, $s)]) : [],
                 ];
             }),
         ];
     }
 
-    /** Where the test of the class stands: for a student whether it can be taken and how it went, for a teacher how many passed. */
+    /** Where the test of the class stands, which must be passed to graduate: for a student whether it can be taken and how it went, for a teacher how many passed. */
     private function test(StudyClass $c, User $me, bool $enrolled, int $taken, bool $teaches): ?array
     {
-        if (! $c->test_open && ! $teaches) {
-            return null;
-        }
         $t = app(\App\Services\ClassTest::class);
         $mine = $c->testResults->firstWhere('user_id', $me->id);
 
-        return ['open' => $c->test_open, 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
+        return ['open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $teaches && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
             + ($teaches ? ['passed_n' => $c->testResults->whereNotNull('passed_at')->count(), 'taken_n' => $c->testResults->where('tries', '>', 0)->count()] : []);
     }
 

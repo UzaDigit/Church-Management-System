@@ -75,6 +75,9 @@ class StateBuilder
             'shared_reports' => \App\Models\ReportShare::where('user_id', $user->id)->selectRaw('count(*) as n, sum(case when opened_at is null then 1 else 0 end) as fresh')->first()?->only(['n', 'fresh']),
             'to_sign' => \App\Models\ReportSignature::where('user_id', $user->id)->whereNull('signed_at')->whereHas('report', fn ($q) => $q->whereNotNull('completed_on'))->count(),
             'my_certificate' => $user->certificate?->present(),
+            // Shown on the home page, so that a mentor finds where the meetings are written.
+            'walk' => ['mentor' => \App\Models\Mentorship::running()->where('disciple_id', $user->id)->first()?->mentor?->name, 'disciples' => \App\Models\Mentorship::with('disciple:id,name')->running()->where('mentor_id', $user->id)->orderBy('id')->get()->map(fn ($m) => ['id' => $m->id, 'name' => $m->disciple->name])],
+            'journey_passed' => $user->completed_on === null && ClassTest::passed($user),
             'my_classes' => $this->classes($user),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),
@@ -303,6 +306,6 @@ class StateBuilder
         $all = StudyClass::where('kind', '!=', 'journey')->whereHas('students', fn ($q) => $q->whereKey($user->id))->with(['graduates' => fn ($q) => $q->whereKey($user->id)])->latest('id')->limit(12)->get();
         $took = $all->isEmpty() ? collect() : DB::table('class_attendance')->join('class_weeks', 'class_weeks.id', '=', 'class_week_id')->where('user_id', $user->id)->whereIn('study_class_id', $all->pluck('id'))->orderBy('week')->get(['study_class_id', 'week'])->groupBy('study_class_id');
 
-        return $all->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'lessons']) + ['needed' => $c->needed(), 'weeks' => ($took[$c->id] ?? collect())->pluck('week'), 'graduated_on' => $c->graduates->first()?->pivot->graduated_on, 'certificate' => $user->classCertificates->firstWhere('study_class_id', $c->id)?->present()]);
+        return $all->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'lessons']) + ['needed' => $c->needed(), 'passed' => ClassTest::passed($user, $c), 'weeks' => ($took[$c->id] ?? collect())->pluck('week'), 'graduated_on' => $c->graduates->first()?->pivot->graduated_on, 'certificate' => $user->classCertificates->firstWhere('study_class_id', $c->id)?->present()]);
     }
 }

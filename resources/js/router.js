@@ -7,6 +7,9 @@ import MemberLayout from './layouts/MemberLayout.vue';
 
 const page = (path, name, component, needs) => ({ path, name, component, meta: { needs } });
 
+// The public page starts at the top when it is refreshed. Its address may still name a part or a shared class, and the place kept by the browser is wrong until every part has loaded.
+if (performance.getEntriesByType('navigation')[0]?.type === 'reload' && location.pathname === '/') history.replaceState(null, '', '/');
+
 const router = createRouter({
     history: createWebHistory(),
     // The parts of the public page come with their own data, so the part that was asked for may appear a moment later.

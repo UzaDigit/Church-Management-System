@@ -38,6 +38,8 @@ class ReportParts
     {
         return ['active' => $f['members']['active'], 'joined' => $f['members']['joined'], 'graduated' => $f['members']['graduated'], 'held' => $f['activities']['held'],
             'special' => count($f['activities']['special']), 'projects' => count($f['projects']), 'partners' => isset($f['partners']) ? count($f['partners']['list']) : null,
+            // Reports completed before these were counted have none.
+            'mentored' => $f['together'][0]['cards'][0][2] ?? null, 'grouped' => $f['together'][1]['cards'][1][2] ?? null,
             'income' => $f['finance']['income'], 'spent' => $f['finance']['spent'], 'closing' => $f['finance']['closing']];
     }
 }

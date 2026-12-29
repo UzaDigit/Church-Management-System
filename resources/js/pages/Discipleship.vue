@@ -1,5 +1,6 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { act, ask, store, useForm, usePage } from '../store';
 import Icon from '../components/Icon.vue';
 import { MENTOR_ENDS, WAYS, options } from '../labels';
@@ -12,6 +13,9 @@ const wa = (p) => `https://wa.me/${p.phone.replace(/\D/g, '')}`;
 // ---- a meeting
 const writing = ref(null); const form = useForm({});   // { pair, id }
 const write = (pair, m = null) => { form.reset({ met_on: m?.met_on ?? today(), way: m?.way ?? 'person', topic: m?.topic ?? '', prayer: m?.prayer ?? '', next_step: m?.next_step ?? '', next_on: pair.next_on && pair.next_on >= today() ? pair.next_on : null }); writing.value = { pair, id: m?.id }; };
+// From the home page or the page of the office: the window to write opens at once.
+const route = useRoute(); const router = useRouter();
+watch(() => page.ready && route.query.record, (id) => { const p = id && page.data.disciples.find((x) => x.id === Number(id)); if (p) { write(p); router.replace({ query: {} }); } }, { immediate: true });
 const save = async () => { const { pair, id } = writing.value; form.data.next_on ||= null; if (await (id ? form.send('PUT', `mentors/${pair.id}/meetings/${id}`) : form.send('POST', `mentors/${pair.id}/meetings`))) { writing.value = null; page.reload(); } };
 const drop = async (pair, m) => { if (await ask(t('Remove this meeting?', 'Uondoe mkutano huu?'))) after(act('DELETE', `mentors/${pair.id}/meetings/${m.id}`)); };
 const day = ref(null); const next = useForm({ next_on: null });
@@ -35,11 +39,11 @@ const shown = (p) => (more.value[p.id] ? p.meetings : p.meetings.slice(0, 3));
             <p v-if="g.mine && !g.rows.length" class="text-secondary mb-0">{{ t('Nobody yet. KDTC gives you a person, and you are told.', 'Bado hakuna. KDTC itakupa mtu, nawe utajulishwa.') }}</p>
             <div class="pairs"><article v-for="p in g.rows" :key="p.id" class="card"><div class="card-body">
                 <div class="top"><Avatar :src="p.photo" :name="p.name" :size="54" /><div class="who"><h3>{{ p.name }}</h3><div class="text-secondary">{{ t('Since ', 'Tangu ') }}{{ date(p.started_on) }} <span v-if="p.quiet" class="badge b-no">{{ t('Not met for long', 'Muda mrefu bila kukutana') }}</span></div></div></div>
-                <div class="d-flex flex-wrap gap-2 my-3"><a class="btn btn-sm btn-outline-primary" :href="`tel:${p.phone}`">{{ t('Call', 'Piga simu') }}</a><a class="btn btn-sm btn-outline-primary" :href="wa(p)" target="_blank" rel="noopener"><Icon name="whatsapp" class="me-1" />WhatsApp</a><template v-if="g.mine"><button class="btn btn-sm btn-primary" @click="write(p)">{{ t('We have met', 'Tumekutana') }}</button><button class="btn btn-sm btn-outline-primary" @click="next.reset({ next_on: p.next_on }); day = p">{{ t('Next day', 'Siku ijayo') }}</button></template></div>
+                <div class="d-flex flex-wrap gap-2 my-3"><a class="btn btn-sm btn-outline-primary" :href="`tel:${p.phone}`">{{ t('Call', 'Piga simu') }}</a><a class="btn btn-sm btn-outline-primary" :href="wa(p)" target="_blank" rel="noopener"><Icon name="whatsapp" class="me-1" />WhatsApp</a><template v-if="g.mine"><button class="btn btn-sm btn-primary" @click="write(p)">{{ t('Record a meeting', 'Rekodi mkutano') }}</button><button class="btn btn-sm btn-outline-primary" @click="next.reset({ next_on: p.next_on }); day = p">{{ t('Next day', 'Siku ijayo') }}</button></template></div>
                 <p v-if="p.young && g.mine" class="young">{{ t('This person is under 18. Meet where others can see you, and let the parent or guardian know each time.', 'Mtu huyu ana chini ya miaka 18. Kutaneni mahali penye watu, na mzazi au mlezi wake ajulishwe kila mara.') }}</p>
                 <div v-if="p.next_on || p.next_step" class="next"><div v-if="p.next_on">{{ t('Next meeting', 'Mkutano ujao') }}<b>{{ weekday(p.next_on) }}, {{ date(p.next_on) }}</b></div><div v-if="p.next_step">{{ t('Next step', 'Hatua inayofuata') }}<b>{{ p.next_step }}</b></div></div>
                 <ol v-if="p.meetings.length" class="walk"><li v-for="m in shown(p)" :key="m.id"><div class="small text-secondary">{{ date(m.met_on) }} · {{ WAYS[m.way]() }}</div><b>{{ m.topic }}</b><p v-if="m.prayer" class="words mb-0"><span class="text-secondary">{{ t('Prayer: ', 'Maombi: ') }}</span>{{ m.prayer }}</p><p v-if="m.next_step" class="mb-0"><span class="text-secondary">{{ t('Step: ', 'Hatua: ') }}</span>{{ m.next_step }}</p><div v-if="g.mine" class="d-flex gap-3"><button class="btn btn-link btn-sm p-0" @click="write(p, m)">{{ t('Edit', 'Hariri') }}</button><button class="btn btn-link btn-sm p-0 text-danger" @click="drop(p, m)">{{ t('Remove', 'Ondoa') }}</button></div></li></ol>
-                <p v-else class="text-secondary mb-0">{{ g.mine ? t('Nothing recorded yet. After you meet, press “We have met”.', 'Bado hakuna kilichorekodiwa. Mkikutana, bonyeza “Tumekutana”.') : t('Your meetings will appear here.', 'Mikutano yenu itaonekana hapa.') }}</p>
+                <p v-else class="text-secondary mb-0">{{ g.mine ? t('Nothing recorded yet. After you meet, press “Record a meeting” and write what you talked about, the prayer points and the next step. Only the two of you see the prayer points.', 'Bado hakuna kilichorekodiwa. Mkikutana, bonyeza “Rekodi mkutano” uandike mliyozungumza, mambo ya kuombea na hatua inayofuata. Mambo ya kuombea mnayaona ninyi wawili tu.') : t('Your meetings will appear here.', 'Mikutano yenu itaonekana hapa.') }}</p>
                 <div class="d-flex flex-wrap gap-3"><button v-if="p.meetings.length > 3" class="btn btn-link px-0" @click="more = { ...more, [p.id]: !more[p.id] }">{{ more[p.id] ? t('Show fewer', 'Punguza') : t(`Show all ${p.meetings.length}`, `Onyesha yote ${p.meetings.length}`) }}</button><button v-if="g.mine" class="btn btn-link px-0 ms-auto" @click="end.reset({ why: 'grown' }); ending = p">{{ t('End this walk', 'Maliza ulezi') }}</button></div>
             </div></article></div>
         </section>

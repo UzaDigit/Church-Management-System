@@ -53,7 +53,7 @@ const hide = (e) => { e.target.style.display = 'none'; };
 
 <template>
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
-        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`Take at least ${data.needed} lessons of a class, graduate and receive its certificate.`, `Hudhuria angalau masomo ${data.needed} ya darasa, uhitimu na upate cheti chake.`) }}</p>
+        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`Take at least ${data.needed} lessons of a class and pass its test to graduate and receive its certificate.`, `Hudhuria angalau masomo ${data.needed} ya darasa na ufaulu jaribio lake, uhitimu na upate cheti chake.`) }}</p>
         <p v-if="data.classes.length > 2" class="small text-secondary mb-2 d-sm-none">{{ t('Swipe left to see them all.', 'Peleka kushoto uone zote.') }}</p>
         <div class="covers" :class="{ many: data.classes.length > 2, one: data.classes.length === 1 }" :style="{ '--n': columns(data.classes.length, [3, 4]) }"><ClassCard v-for="(c, i) in data.classes" :id="`class-${c.id}`" :key="c.id" :c="c" :tone="i" :big="data.classes.length === 1" :open="shown === c.id" controls="class-open" @open="enter(c)"><button v-if="c.enrolling" type="button" class="btn btn-outline-primary" @click="join(c)">{{ t('Join', 'Jiunge') }}</button><span v-else class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wapya') }}</span><ShareClass :c="c" /></ClassCard></div>
         <article v-for="c in current ? [current] : []" id="class-open" :key="c.id" class="klass mt-4" tabindex="-1">

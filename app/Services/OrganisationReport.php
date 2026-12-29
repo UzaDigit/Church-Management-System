@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 /** All the figures of the KDTC quarterly, half-year or annual report. The words are kept in period_reports. */
 class OrganisationReport
 {
-    public function __construct(private FinancialStatement $statement, private ReportBuilder $analytics, private Growth $growth, private SalvationReport $salvation) {}
+    public function __construct(private FinancialStatement $statement, private ReportBuilder $analytics, private Growth $growth, private SalvationReport $salvation, private Together $together) {}
 
     public function build(string $type, int $year, int $number): array
     {
@@ -48,6 +48,10 @@ class OrganisationReport
             'leaders' => Leader::listed()->map(fn ($l) => collect($l)->only(['name', 'role_sw', 'role_en', 'is_head', 'team'])->all()),
             'profile' => $this->profile(),
             'classes' => $this->classes($a, $b),
+            'tests' => [$this->together->tests($from, $to)],
+            'together' => $this->together->people($from, $to),
+            'reach' => [$this->together->reach($from, $to)],
+            'budget' => [$this->together->budget($to)],
             'certificates' => ['given' => Certificate::valid()->whereBetween('awarded_on', [$a, $b])->count(), 'all' => Certificate::valid()->where('awarded_on', '<=', $b)->count()],
             'activities' => $all['activities'] + ['special' => $this->special($from, $to), 'weekly' => $this->weekly($a, $b)],
             'community' => $all['community'],
@@ -163,7 +167,7 @@ class OrganisationReport
             'people' => $team->count(), 'joined' => $team->filter(fn ($u) => $u->joined_on >= $a && $u->joined_on <= $b)->count(),
             'done' => $done->sortByDesc('done_on')->take(30)->pluck('title')->values(), 'done_count' => $done->count(), 'open' => $tasks->whereNull('done_on')->count(), 'late' => $tasks->filter(fn ($t) => ! $t->done_on && $t->due_on && $t->due_on < now()->toDateString())->count(),
             'events' => Activity::where('department_id', $department->id)->whereNull('weekly_session_id')->where('cancelled', false)->whereBetween('starts_on', [$a, min($b, now()->toDateString())])->withCount(['people as attended' => fn ($q) => $q->where('activity_user.attended', true)])->orderBy('starts_on')->get()->map(fn ($x) => $x->only(['title_sw', 'title_en', 'starts_on', 'month_only', 'attended'])),
-            'spent' => $spent, 'budget' => (int) Budget::where('department_id', $department->id)->where('year', $from->year)->value('amount'),
+            'served' => $this->together->served($department->id, $from, $to), 'spent' => $spent, 'budget' => (int) Budget::where('department_id', $department->id)->where('year', $from->year)->value('amount'),
         ];
     }
 

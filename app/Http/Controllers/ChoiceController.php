@@ -64,6 +64,9 @@ class ChoiceController extends Controller
             foreach ($changed as $key => $v) {
                 AuditEntry::record('Changed a working rule', config("operating.$key.5").": $v", [$key => [$before[$key], $v]]);
             }
+            if (($changed['test_pass'] ?? 101) < $before['test_pass']) {
+                app(\App\Services\ClassTest::class)->again();
+            }
             // Fewer weeks are needed now, so some have enough already. Nobody loses a certificate when more are needed.
             if (($changed['graduate_weeks'] ?? 99) < $before['graduate_weeks']) {
                 User::active()->whereNull('completed_on')->where('weeks_completed', '>=', $changed['graduate_weeks'])->get()->each(fn (User $u) => $u->setWeeks($u->weeks_completed));

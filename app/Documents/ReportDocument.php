@@ -127,6 +127,25 @@ class ReportDocument
 
     // ---------- KDTC report ----------
 
+    /** Blocks of App\Services\Together, as resources/js/components/FigureBlocks.vue shows them. */
+    private function blocks(?array $blocks): void
+    {
+        $say = fn ($x) => is_array($x) ? $this->t(...$x) : (is_int($x) ? number_format($x) : (is_float($x) ? number_format($x, 1) : (string) $x));
+        foreach ($blocks ?? [] as $b) {
+            if (! $b['cards'] && ! $b['rows']) {
+                continue;
+            }
+            $this->d->heading($say($b['title']), 2);
+            $b['note'] && $this->d->text($say($b['note']));
+            $b['cards'] && $this->d->table([$this->t('What', 'Jambo'), $this->t('Number', 'Idadi')], array_map(fn ($c) => [$this->t($c[0], $c[1]), $say($c[2])], $b['cards']), ['widths' => [78, 22]]);
+            if ($b['rows']) {
+                $many = count($b['head']);
+                $first = $many > 5 ? 22 : 34;
+                $this->d->table(array_map($say, $b['head']), array_map(fn ($r) => array_map($say, $r), $b['rows']), ['widths' => [$first, ...array_fill(0, $many - 1, (100 - $first) / max(1, $many - 1))], 'left' => is_string($b['rows'][0][1] ?? null) ? 2 : 1]);
+            }
+        }
+    }
+
     /** @param array $report from ReportParts::only: a part that is not in 'parts' is not there at all */
     public function organisation(array $report, string $path): void
     {
@@ -155,11 +174,15 @@ class ReportDocument
             $rich = isset($h['income']);
             $on = $this->date($r['finished'] ? $r['to'] : $r['made_on']);
             $d->heading($this->t('Summary', 'Muhtasari'))->text(app()->isLocale('sw')
-                ? "Hadi $on, KDTC ina wanachama hai {$h['active']}, ambapo {$h['joined']} walijiunga katika kipindi hiki na {$h['graduated']} walihitimu Safari ya Kugundua Kusudi. Kulikuwa na shughuli maalum {$h['special']} na miradi {$h['projects']}.".($h['partners'] ? " Makanisa na taasisi washirika ni {$h['partners']}." : '').($rich ? " Mapato yalikuwa {$this->money($h['income'])} na matumizi {$this->money($h['spent'])}; salio la kufunga ni {$this->money($h['closing'])}." : '')
-                : "By $on, KDTC had {$h['active']} active members; {$h['joined']} joined in this period and {$h['graduated']} graduated from the Purpose Discovery Journey. There were {$h['special']} special activities and {$h['projects']} projects.".($h['partners'] ? " Partner churches and organisations: {$h['partners']}." : '').($rich ? " Income was {$this->money($h['income'])} and expenses {$this->money($h['spent'])}; the closing balance is {$this->money($h['closing'])}." : ''))
+                ? "Hadi $on, KDTC ina wanachama hai {$h['active']}, ambapo {$h['joined']} walijiunga katika kipindi hiki na {$h['graduated']} walihitimu Safari ya Kugundua Kusudi. Kulikuwa na shughuli maalum {$h['special']} na miradi {$h['projects']}.".($h['partners'] ? " Makanisa na taasisi washirika ni {$h['partners']}." : '').(isset($h['mentored']) ? " Wenye mlezi wa kiroho ni {$h['mentored']}, na walio kwenye vikundi vya nyumbani ni {$h['grouped']}." : '').($rich ? " Mapato yalikuwa {$this->money($h['income'])} na matumizi {$this->money($h['spent'])}; salio la kufunga ni {$this->money($h['closing'])}." : '')
+                : "By $on, KDTC had {$h['active']} active members; {$h['joined']} joined in this period and {$h['graduated']} graduated from the Purpose Discovery Journey. There were {$h['special']} special activities and {$h['projects']} projects.".($h['partners'] ? " Partner churches and organisations: {$h['partners']}." : '').(isset($h['mentored']) ? " {$h['mentored']} have a mentor, and {$h['grouped']} are in home groups." : '').($rich ? " Income was {$this->money($h['income'])} and expenses {$this->money($h['spent'])}; the closing balance is {$this->money($h['closing'])}." : ''))
                 ->figures([[(string) $h['active'], $this->t('Active members', 'Wanachama hai')], [(string) $h['graduated'], $this->t('Graduated', 'Wamehitimu')], [(string) $h['held'], $this->t('Activities held', 'Shughuli zilizofanyika')], $rich ? [$this->money($h['closing']), $this->t('Closing balance', 'Salio la kufunga')] : [(string) ($h['partners'] ?? 0), $this->t('Partners', 'Washirika')]]);
         }
         $written('achievements', 'Main achievements', 'Mafanikio makuu');
+
+        if ($has('leadership') && ($r['leaders'] ?? null)) {
+            $d->heading($this->t('Leadership and management', 'Uongozi na menejimenti'))->table([$this->t('Name', 'Jina'), $this->t('Role', 'Cheo')], array_map(fn ($l) => [$l['name'], $this->name($l, 'role')], $r['leaders']), ['widths' => [46, 54], 'left' => 2]);
+        }
 
         if ($has('members')) {
             $m = $r['members'];
@@ -206,6 +229,12 @@ class ReportDocument
             if (isset($r['certificates'])) {
                 $d->text($this->t('Certificates given in this period: ', 'Vyeti vilivyotolewa kipindi hiki: ').$r['certificates']['given'].' · '.$this->t('in total: ', 'jumla: ').$r['certificates']['all']);
             }
+            ($r['tests'][0]['rows'] ?? null) && $this->blocks($r['tests']);
+        }
+
+        if ($has('together') && isset($r['together'])) {
+            $d->heading($this->t('Discipleship, home groups and serving', 'Ulezi, vikundi vya nyumbani na kuhudumu'));
+            $this->blocks($r['together']);
         }
 
         if ($has('community')) {
@@ -218,6 +247,7 @@ class ReportDocument
                     [$this->t('Teachings added to the library', 'Mafundisho mapya Maktaba'), $r['library']['added']], [$this->t('Discovered their calling', 'Waliopima wito wao'), $r['calling']], [$this->t('Members followed up', 'Waliofuatiliwa'), $r['care']['done']], [$this->t('Members who were saved', 'Wanachama waliookoka'), $r['care']['saved']]];
             }
             $d->table([$this->t('What', 'Jambo'), $this->t('Number', 'Idadi')], $rows, ['widths' => [78, 22]]);
+            $this->blocks($r['reach'] ?? null);
         }
 
         if ($has('salvation') && isset($r['salvation'])) {
@@ -305,6 +335,7 @@ class ReportDocument
             if ($r['assets']['kinds']) {
                 $d->text($this->t("Property: {$r['assets']['kinds']} kinds of items, recorded value ", "Mali: aina {$r['assets']['kinds']}, thamani iliyorekodiwa ").$this->money($r['assets']['value']).$this->t("; {$r['assets']['repair']} need repair or are broken.", "; {$r['assets']['repair']} zinahitaji matengenezo au zimeharibika."));
             }
+            $this->blocks($r['budget'] ?? null);
         }
 
         $written('challenges', 'Challenges', 'Changamoto');

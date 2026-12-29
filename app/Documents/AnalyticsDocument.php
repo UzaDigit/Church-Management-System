@@ -15,7 +15,7 @@ class AnalyticsDocument
         'cards' => ['members' => ['Active members', 'Wanachama hai'], 'engaged' => ['Members taking part', 'Wanachama wanaoshiriki'], 'visits' => ['Attendances', 'Mahudhurio'], 'chapters' => ['Bible chapters read', 'Sura za Biblia zilizosomwa'], 'graduates' => ['Graduates', 'Waliohitimu'], 'testimonies' => ['Testimonies', 'Shuhuda'], 'income' => ['Income, TZS', 'Mapato, TZS'], 'spent' => ['Expenses, TZS', 'Matumizi, TZS']],
     ];
 
-    private const TITLES = ['mine' => ['My own analytics', 'Takwimu zangu'], 'team' => ['My team', 'Timu yangu'], 'overview' => ['Overview', 'Picha kamili'], 'members' => ['Members', 'Wanachama'], 'engagement' => ['Engagement', 'Ushiriki'], 'discipleship' => ['Discipleship', 'Uanafunzi'], 'finance' => ['Finance', 'Fedha'], 'departments' => ['Departments', 'Idara'], 'partners' => ['Partners', 'Washirika'], 'community' => ['Care and testimonies', 'Huduma na shuhuda'], 'salvation' => ['Salvation', 'Wokovu']];
+    private const TITLES = ['mine' => ['My own analytics', 'Takwimu zangu'], 'team' => ['My team', 'Timu yangu'], 'overview' => ['Overview', 'Picha kamili'], 'members' => ['Members', 'Wanachama'], 'engagement' => ['Engagement', 'Ushiriki'], 'discipleship' => ['Discipleship', 'Uanafunzi'], 'finance' => ['Finance', 'Fedha'], 'departments' => ['Departments', 'Idara'], 'partners' => ['Partners', 'Washirika'], 'community' => ['Care and testimonies', 'Huduma na shuhuda'], 'salvation' => ['Salvation', 'Wokovu'], 'together' => ['Mentors, groups and serving', 'Ulezi, vikundi na zamu']];
 
     private const MONTHS = ['sw' => ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'], 'en' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']];
 
@@ -64,7 +64,24 @@ class AnalyticsDocument
         return $out;
     }
 
+    /** Figures of App\Services\Together as cards and tables. */
+    private function blockCards(array $blocks): array { return collect($blocks)->flatMap(fn ($b) => array_map(fn ($c) => [$this->t($c[0], $c[1]), $c[2], null], $b['cards']))->all(); }
+
+    private function blockTables(array $blocks): array
+    {
+        $say = fn ($x) => is_array($x) ? $this->t(...$x) : $x;
+
+        return array_map(fn ($b) => $this->table($say($b['title']), array_map($say, $b['head']), array_map(fn ($r) => array_map($say, $r), $b['rows']), is_string($b['rows'][0][1] ?? null) ? 2 : 1), $blocks);
+    }
+
     // ---------- What each section holds ----------
+
+    private function together(array $d): array
+    {
+        return [$this->blockCards($d['blocks']), [
+            $this->movement($this->t('Movement', 'Mwenendo'), [$this->t('Mentor meetings', 'Mikutano ya ulezi') => $d['met']['now'], $this->t('Attendance in home groups', 'Mahudhurio ya vikundi') => $d['came']['now'], $this->t('Duties served', 'Zamu za kuhudumu') => $d['served']['now']]),
+            ...$this->blockTables($d['blocks'])]];
+    }
 
     private function mine(array $d): array
     {
@@ -133,8 +150,8 @@ class AnalyticsDocument
     private function discipleship(array $d): array
     {
         return [
-            [$this->card('Class lessons taken', 'Masomo yaliyohudhuriwa', $d['lessons']), $this->card('Graduates', 'Waliohitimu', $d['graduates']), $this->card('Certificates', 'Vyeti', $d['certificates']), $this->card('Bible readers', 'Wasomaji wa Biblia', $d['readers'])],
-            [$this->both($this->t('Bible chapters read', 'Sura za Biblia zilizosomwa'), $d['chapters']),
+            [$this->card('Class lessons taken', 'Masomo yaliyohudhuriwa', $d['lessons']), $this->card('Graduates', 'Waliohitimu', $d['graduates']), $this->card('Certificates', 'Vyeti', $d['certificates']), $this->card('Bible readers', 'Wasomaji wa Biblia', $d['readers']), ...$this->blockCards($d['tests'])],
+            [...$this->blockTables($d['tests']), $this->both($this->t('Bible chapters read', 'Sura za Biblia zilizosomwa'), $d['chapters']),
                 $this->table($this->t('Members who have passed each week', 'Wanachama waliopita kila wiki'), [$this->t('Week', 'Wiki'), $this->t('Members', 'Wanachama')], collect($d['weeks'])->map(fn ($w) => [$this->t('Week ', 'Wiki ya ').$w['week'], $w['value']]), 1, true),
                 $this->table($this->t('Attendance in each class, lesson by lesson', 'Mahudhurio ya kila darasa, somo kwa somo'), [$this->t('Class', 'Darasa'), $this->t('All', 'Wote'), ...array_map(fn ($w) => (string) $w, range(1, $most = max(10, min(14, collect($d['classes'])->max(fn ($c) => count($c['weeks'])) ?? 10))))], collect($d['classes'])->map(fn ($c) => [$this->t($c['name_en'] ?: $c['name'], $c['name']), $c['students'], ...array_slice(array_pad(collect($c['weeks'])->all(), $most, null), 0, $most)])),
                 $this->table($this->t('Spiritual growth, averages out of 5', 'Ukuaji wa kiroho, wastani kati ya 5'), [$this->t('Area', 'Eneo'), $this->t('First', 'Kwanza'), $this->t('Latest', 'Sasa')], collect($d['growth'])->filter(fn ($g) => $g['now'] !== null)->map(fn ($g) => [$this->name($g), $g['first'] === null ? null : (float) $g['first'], (float) $g['now']]))],
@@ -176,7 +193,7 @@ class AnalyticsDocument
     private function community(array $d): array
     {
         return [
-            [$this->card('Testimonies', 'Shuhuda', $d['testimonies']), $this->card('Prayer requests', 'Maombi ya kuombewa', $d['prayers']), [$this->t('Prayers answered', 'Maombi yaliyojibiwa'), $d['answered'], null], $this->card('Follow-ups', 'Ufuatiliaji', $d['care'])],
+            [$this->card('Testimonies', 'Shuhuda', $d['testimonies']), $this->card('Prayer requests', 'Maombi ya kuombewa', $d['prayers']), [$this->t('Prayers answered', 'Maombi yaliyojibiwa'), $d['answered'], null], $this->card('Follow-ups', 'Ufuatiliaji', $d['care']), ...$this->blockCards($d['reach'])],
             [$this->movement($this->t('Testimonies, prayer and care', 'Shuhuda, maombi na ufuatiliaji'), [$this->t('Testimonies', 'Shuhuda') => $d['testimonies']['now'], $this->t('Prayer requests', 'Maombi') => $d['prayers']['now'], $this->t('Follow-ups', 'Ufuatiliaji') => $d['care']['now']]),
                 $this->table($this->t('Testimonies by subject', 'Shuhuda kwa mada'), [$this->t('Subject', 'Mada'), $this->t('Number', 'Idadi')], collect($d['categories'])->map(fn ($c) => [Choices::word('testimonies', $c['key']), $c['value']]), 1, true),
                 $this->table($this->t('Why members were followed up', 'Sababu za kufuatiliwa'), [$this->t('Reason', 'Sababu'), $this->t('Opened', 'Zilizofunguliwa'), $this->t('Finished', 'Zilizokamilika')], collect($d['reasons'])->map(fn ($r) => [Choices::word('care', $r['key']), $r['opened'], $r['done']])),

@@ -146,6 +146,9 @@ class ReadyClassTest extends TestCase
             $mark($n, $n === 7 ? [$enough, $all] : [$all]);
         }
         $this->assertSame([null, null, null], $rows()->values()->all());   // seven, but the class is still going on
+        foreach ([$enough, $few, $all] as $u) {
+            $this->passes($u, $class->id);
+        }
 
         $this->postJson("/api/classes/{$class->id}/weeks/10/activate", ['active' => true])->assertOk();
         $this->assertSame([now()->toDateString(), null, now()->toDateString()], [$rows()[$enough->id], $rows()[$few->id], $rows()[$all->id]]);

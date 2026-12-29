@@ -59,7 +59,8 @@ class ClassClock
         $live = $week->start_time ?? $class->start_time ? $week->phase() === 'live' : false;
         Notice::send($class->students()->pluck('users.id'), ($live ? 'The class is on now, '.lcfirst($en).': ' : "$en is open: ").$about($en, $words['title_en'], $class->english()), ($live ? 'Darasa linaendelea sasa, '.lcfirst($sw).': ' : $sw.($class->isJourney() ? ' imefunguliwa: ' : ' limefunguliwa: ')).$about($sw, $words['title_sw'], $class->name), 'classes', 'class_week', $by === null);
         if ($week->week === $class->lessons) {
-            $class->test_open && app(ClassTest::class)->tell($class);
+            // Nobody graduates without the test, so an administrator hears when it is still closed.
+            $class->test_open ? app(ClassTest::class)->tell($class) : Notice::send(User::office(null), 'The last lesson of '.$class->english().' has come and its test is not open. Open it, so that students can graduate.', 'Somo la mwisho la '.$class->name.' limefika na jaribio lake halijafunguliwa. Lifungue ili wanafunzi waweze kuhitimu.', 'classes', 'class_test', self: true);
             $this->graduate($class);
         }
     }

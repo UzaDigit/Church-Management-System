@@ -31,7 +31,7 @@ class ClassProgress
         });
     }
 
-    /** Whether this student has graduated from a class that is not the journey. The rule is the one of User::setWeeks. */
+    /** Whether this student has graduated from a class that is not the journey: enough lessons, and the test passed. The rule is the one of User::setWeeks. */
     public function settle(StudyClass $class, User $student): void
     {
         $took = DB::table('class_attendance')->join('class_weeks', 'class_weeks.id', '=', 'class_week_id')->where('study_class_id', $class->id)->where('user_id', $student->id)->count();
@@ -45,7 +45,7 @@ class ClassProgress
 
             return;
         }
-        if ((clone $row)->exists()) {
+        if ((clone $row)->exists() || ! ClassTest::passed($student, $class)) {
             return;
         }
         if ($took >= $class->lessons || $class->isFinishing()) {

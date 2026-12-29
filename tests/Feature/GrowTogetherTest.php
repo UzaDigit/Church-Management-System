@@ -225,4 +225,106 @@ class GrowTogetherTest extends TestCase
         $this->getJson('/api/records/home_groups')->assertOk();
         $this->getJson('/api/records/mentorships')->assertOk();
     }
+
+    public function test_graduating_needs_the_lessons_and_the_test(): void
+    {
+        [$admin, $seven, $six, $paper] = [$this->person('admin'), $this->person(), $this->person(), $this->person()];
+        foreach ([['kind' => 'training', 'ready' => 'baraka'], ['kind' => 'journey']] as $kind) {
+            $class = StudyClass::create($kind + ['name' => 'Darasa', 'starts_on' => now()->subDays(60)->toDateString(), 'lessons' => 10, 'is_open' => true])->fresh();
+            $class->students()->attach([$seven->id, $six->id]);
+            $class->weeks()->where('week', '<', 10)->update(['activated_at' => now()]);
+            $this->actingAs($admin);
+            foreach (range(1, 7) as $n) {
+                $this->putJson("/api/classes/{$class->id}/week", ['week' => $n, 'ids' => $n < 7 ? [$seven->id, $six->id] : [$seven->id]])->assertOk();
+            }
+            $told = Notice::where('user_id', $admin->id)->where('text_sw', 'like', '%jaribio lake halijafunguliwa%')->count();
+            $this->postJson("/api/classes/{$class->id}/weeks/10/activate", ['active' => true])->assertOk();
+            $this->assertSame($told + 1, Notice::where('user_id', $admin->id)->where('text_sw', 'like', '%jaribio lake halijafunguliwa%')->count());
+            $done = fn (User $u) => $class->isJourney() ? $u->fresh()->completed_on !== null : $class->graduates()->whereKey($u->id)->exists();
+            $this->assertFalse($done($seven));   // the lessons alone are not enough
+            $class->update(['test_open' => true]);
+            foreach ([[$seven, 14, false], [$seven, 20, true], [$six, 20, false]] as [$who, $good, $graduates]) {
+                $sheet = $this->actingAs($who)->getJson("/api/classes/{$class->id}/test")->assertOk()->json();
+                $bank = collect(app(ClassTest::class)->questions($class->fresh()))->keyBy('sw');
+                $this->postJson("/api/classes/{$class->id}/test", ['version' => $sheet['version'], 'answers' => array_map(fn ($q, $i) => collect($q['answers'])->search(fn ($a) => ($a['sw'] === $bank[$q['sw']]['answers_sw'][0]) === ($i < $good)), $sheet['questions'], array_keys($sheet['questions']))])->assertOk();
+                $this->assertSame($graduates, $done($who));
+            }
+            // the test alone is not enough either; the seventh lesson completes it
+            $this->actingAs($admin)->putJson("/api/classes/{$class->id}/week", ['week' => 8, 'ids' => [$six->id]])->assertOk();
+            $this->assertTrue($done($six));
+        }
+        $this->assertSame(4, \App\Models\Certificate::whereNull('revoked_at')->count());
+        // someone trained before the system, entered by hand, has no test to take
+        $paper->setWeeks(10);
+        $this->assertNotNull($paper->fresh()->completed_on);
+    }
+
+    public function test_a_lower_pass_mark_lets_those_who_have_it_graduate(): void
+    {
+        [$admin, $s] = [$this->person('admin'), $this->person()];
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => now()->subDays(60)->toDateString(), 'lessons' => 10, 'is_open' => false, 'test_open' => true])->fresh();
+        $class->students()->attach($s->id);
+        foreach ($class->weeks()->where('week', '<=', 7)->pluck('id') as $id) {
+            \Illuminate\Support\Facades\DB::table('class_attendance')->insert(['class_week_id' => $id, 'user_id' => $s->id, 'created_at' => now()]);
+        }
+        TestResult::create(['study_class_id' => $class->id, 'user_id' => $s->id, 'best' => 70, 'last' => 60, 'tries' => 2, 'result' => []]);
+        $this->actingAs($admin)->putJson('/api/settings/rules', ['rules' => ['test_pass' => 70]])->assertOk();
+        $this->assertTrue($class->graduates()->whereKey($s->id)->exists());
+    }
+
+    public function test_the_reports_hold_all_of_it(): void
+    {
+        $this->seed(\Database\Seeders\CoreSeeder::class);
+        [$admin, $a, $b, $c] = [$this->person('admin'), $this->person(), $this->person(), $this->person()];
+        $first = Mentorship::create(['mentor_id' => $a->id, 'disciple_id' => $b->id, 'started_on' => now()->subDays(40)->toDateString()]);
+        Mentorship::create(['mentor_id' => $b->id, 'disciple_id' => $c->id, 'started_on' => now()->toDateString()])->meetings()->create(['met_on' => now()->toDateString(), 'way' => 'phone', 'topic' => 'Imani', 'prayer' => 'Siri kubwa']);
+        $g = HomeGroup::create(['name' => 'Sinza', 'leader_id' => $a->id, 'area' => 'Sinza', 'place' => 'Nyumba namba 12', 'weekday' => 3, 'start_time' => '18:00']);
+        $g->people()->attach([$b->id, $c->id]);
+        $g->meetings()->create(['met_on' => now()->toDateString(), 'visitors' => 3, 'saved' => 2])->people()->attach([$b->id, $c->id]);
+        $event = Activity::create(['title_sw' => 'Ibada', 'title_en' => 'Service', 'starts_on' => now()->toDateString(), 'department_id' => Department::first()->id]);
+        foreach ([[$b, 'preach', 'yes'], [$c, 'usher', 'no'], [$a, 'usher', null]] as [$u, $role, $answer]) {
+            Duty::create(['activity_id' => $event->id, 'user_id' => $u->id, 'role' => $role, 'answer' => $answer]);
+        }
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => now()->toDateString(), 'lessons' => 10, 'is_open' => true]);
+        $this->passes($b, $class->id);
+        TestResult::create(['study_class_id' => $class->id, 'user_id' => $c->id, 'best' => 40, 'last' => 40, 'tries' => 3, 'result' => [['week' => 4, 'ok' => false, 'sw' => 'x', 'en' => 'x', 'mine' => null, 'right' => ['a', 'a']]]]);
+        \App\Models\Budget::create(['year' => now()->year, 'department_id' => Department::first()->id, 'amount' => 500000]);
+
+        $key = 'type=quarter&year='.now()->year.'&number='.now()->quarter;
+        $r = $this->actingAs($admin)->getJson("/api/kdtc-report?$key");
+        $f = $r->assertOk()->json('figures');
+        $card = fn (array $block) => array_column($block['cards'], 2, 0);
+        [$walk, $groups, $serve] = array_map($card, $f['together']);
+        $this->assertSame([2, 2, 1, 1, 1], [$walk['Members with a mentor'], $walk['Mentors'], $walk['Meetings in this period'], $walk['Disciples who now disciple others'], $walk['Not met for long']]);
+        $this->assertSame([1, 2, 1, 5, 3, 2], array_values($groups));
+        $this->assertSame([3, 2, 1, 1], array_values($serve));
+        $this->assertSame([2, 1, 60], array_slice(array_values($card($f['tests'][0])), 0, 3));
+        $this->assertSame(500000, $f['budget'][0]['rows'][0][1]);
+        $this->assertStringNotContainsString('Siri kubwa', $r->getContent());
+        $this->assertStringNotContainsString('namba 12', $r->getContent());
+
+        // the records behind each figure give the same number
+        [$from, $to] = [$f['from'], $f['to']];
+        foreach ([...$f['together'], ...$f['tests']] as $block) {
+            foreach ($block['cards'] as [$en, , $value, $source]) {
+                if ($source) {
+                    $seen = app(\App\Services\Sources::class)->build($source[0], $source[1], \Carbon\CarbonImmutable::parse($from), \Carbon\CarbonImmutable::parse($to), $admin);
+                    $this->assertSame($value, $seen['figure'], $en);
+                }
+            }
+        }
+        $at = \Carbon\CarbonImmutable::now();
+        $d = app(\App\Services\Analytics::class)->build('together', $at->startOfMonth(), $at->endOfMonth(), $admin);
+        $this->assertSame([1, 5, 2], [$d['met']['total'], $d['came']['total'], $d['served']['total']]);
+        $parts = array_map(fn ($s) => app(\App\Services\Analytics::class)->build($s, $at->startOfMonth(), $at->endOfMonth(), $admin), ['together' => 'together', 'discipleship' => 'discipleship', 'community' => 'community']);
+        foreach (['docx', 'excel'] as $way) {
+            $file = tempnam(sys_get_temp_dir(), 'x');
+            app(\App\Documents\AnalyticsDocument::class)->$way(json_decode(json_encode($parts), true), $file);
+            $this->assertGreaterThan(2000, filesize($file));
+        }
+        $this->assertGreaterThan(5000, strlen($this->get("/export/kdtc-report.docx?$key")->assertOk()->streamedContent() ?: ''));
+        // a department hears how often its people served
+        $b->update(['department_id' => Department::first()->id]);
+        $this->assertSame(1, app(\App\Services\Together::class)->served(Department::first()->id, $at->startOfMonth(), $at->endOfMonth()));
+    }
 }

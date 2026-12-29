@@ -18,6 +18,12 @@ use Illuminate\Validation\ValidationException;
  */
 class ClassTest
 {
+    /** Passing the test is needed to graduate, together with the lessons (ClassProgress::settle, User::setWeeks). The journey may be passed in any of its classes. */
+    public static function passed(User $user, ?StudyClass $class = null): bool
+    {
+        return TestResult::where('user_id', $user->id)->whereNotNull('passed_at')->when($class, fn ($q) => $q->where('study_class_id', $class->id), fn ($q) => $q->whereIn('study_class_id', StudyClass::where('kind', 'journey')->select('id')))->exists();
+    }
+
     public static function pass(): int { return (int) Operating::get('test_pass'); }
 
     public function ready(StudyClass $class): array
@@ -103,9 +109,27 @@ class ClassTest
             }
             $percent = (int) floor(count(array_filter($rows, fn ($r) => $r['ok'])) * 100 / count($rows));
             $row->update(['best' => max($percent, $row->best), 'last' => $percent, 'tries' => $row->tries + 1, 'result' => $rows, 'sheet' => null, 'passed_at' => $percent >= self::pass() ? now() : null]);
+            $row->passed_at && $this->graduate($class, $user);
 
             return $row;
         });
+    }
+
+    /** Whoever has enough lessons and has now passed graduates at once. */
+    private function graduate(StudyClass $class, User $user): void
+    {
+        $progress = app(ClassProgress::class);
+        $user = $user->fresh();
+        $class->isJourney() ? $progress->update($user, $user->weeks_completed) : $progress->settle($class, $user);
+    }
+
+    /** After the pass mark was lowered: those whose best is now enough have passed. */
+    public function again(): void
+    {
+        foreach (TestResult::with('user')->whereNull('passed_at')->where('tries', '>', 0)->where('best', '>=', self::pass())->get() as $row) {
+            $row->update(['passed_at' => now(), 'sheet' => null]);
+            $this->graduate(StudyClass::findOrFail($row->study_class_id), $row->user);
+        }
     }
 
     /** What the student sees. */

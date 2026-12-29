@@ -132,6 +132,8 @@ class FeaturesTest extends TestCase
         }
         $this->assertSame([8, 6], [$a->fresh()->weeks_completed, $b->fresh()->weeks_completed]);
         $this->assertNull($a->fresh()->completed_on);   // enough classes, but the class is still under way
+        $this->passes($a, $id);
+        $this->passes($b, $id);
         $this->actingAs($admin)->postJson("/api/classes/$id/weeks/10/activate", ['active' => true])->assertOk();
         $this->assertNotNull($a->fresh()->completed_on);
         $this->assertNull($b->fresh()->completed_on);
@@ -917,6 +919,7 @@ class FeaturesTest extends TestCase
         $this->getJson('/api/public/classes')->assertJsonPath('classes.0.weeks.0.ended', true)->assertJsonPath('classes.0.weeks.1.active', true)->assertJsonPath('classes.0.weeks.2.active', false);
         $this->assertStringContainsString('wiki ya 2 imefunguliwa', mb_strtolower($told()));   // seen a day late, so not "now"
         // The day after the last week.
+        $this->passes($asha, $class->id);
         $this->travelTo(\Illuminate\Support\Carbon::parse('2027-05-04 00:01'));
         $this->getJson('/api/public/classes')->assertJsonCount(0, 'classes')->assertJsonCount(1, 'finished');
         $this->assertFalse($class->fresh()->is_open);
