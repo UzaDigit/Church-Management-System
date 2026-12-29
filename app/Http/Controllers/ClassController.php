@@ -48,7 +48,8 @@ class ClassController extends Controller
                 $c->weeks->each->setRelation('studyClass', $c);
                 $teaches = $c->weeks->contains(fn ($w) => $w->taughtBy($me));
 
-                return $c->only(['id', 'name', 'name_en', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'about_en', 'lessons', 'every']) + [
+                return $c->only(['id', 'name', 'name_en', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'about_en', 'lessons', 'every']) + $c->cover() + [
+                    'own_cover' => (bool) $c->picture_version,
                     'my_weeks' => $done[$me->id] ?? [],
                     'last_on' => $c->weeks->max('held_on'),
                     'teacher' => $c->teacher?->name, 'start_time' => $c->start_time, 'meeting_url' => $manage || $teaches ? $c->meeting_url : null, 'can_teach' => $teaches, 'enrolled' => $enrolled, 'count' => $c->students->count(),
@@ -81,6 +82,7 @@ class ClassController extends Controller
         abort_unless($request->user()->managesClasses(), 403);
         $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'starts_on' => 'required|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
         $data += $request->validate(['name_en' => 'nullable|string|max:120', 'about' => 'nullable|string|max:3000', 'about_en' => 'nullable|string|max:3000', 'every' => 'integer|min:1|max:60', 'lessons' => 'integer|min:1|max:60']);
+        $picture = ProgrammeController::checked($more = $request->validate(['image' => 'nullable|string|max:300000', 'no_image' => 'boolean']));
         $before = $class?->teacher_id;
         $class = $class?->exists ? $this->change($class, $data) : $this->start($request, $data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
@@ -89,6 +91,7 @@ class ClassController extends Controller
         if ($class->wasChanged('is_open')) {
             $this->clock->graduate($class);
         }
+        ProgrammeController::keep($class, 'class', $picture, $more['no_image'] ?? false);
 
         return $this->done(__('Saved'));
     }

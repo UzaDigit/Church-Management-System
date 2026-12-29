@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { store } from './store';
+import { bring } from './fit';
 import Landing from './pages/Landing.vue';
 import Login from './pages/Login.vue';
 import MemberLayout from './layouts/MemberLayout.vue';
@@ -8,7 +9,14 @@ const page = (path, name, component, needs) => ({ path, name, component, meta: {
 
 const router = createRouter({
     history: createWebHistory(),
-    scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash, top: 116 } : { top: 0 }),
+    // The parts of the public page come with their own data, so the part that was asked for may appear a moment later.
+    scrollBehavior: async (to, from, saved) => {
+        if (saved || !to.hash) return saved ?? { top: 0 };
+        for (let i = 0; i < 40 && !document.getElementById(to.hash.slice(1)); i++) await new Promise((ok) => setTimeout(ok, 100));
+        const el = document.getElementById(to.hash.slice(1)); if (!el) return { top: 0 };
+        if (!to.query.event) bring(el);   // one event is brought by PublicProgrammes
+        return false;
+    },
     routes: [
         { path: '/', name: 'landing', component: Landing },
         { path: '/terms', name: 'terms', component: () => import('./pages/Legal.vue'), props: { name: 'terms' } },

@@ -33,7 +33,7 @@ class PublicClassController extends Controller
 
         return [
             'now' => now()->timestamp, 'needed' => Operating::get('graduate_weeks'),
-            'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about', 'about_en']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
+            'classes' => $classes->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on', 'enrolling', 'kind', 'about', 'about_en']) + $c->cover() + ['teacher' => $c->teacher?->name, 'count' => $c->students_count,
                 'last_on' => $c->weeks->max('held_on'), 'weeks' => $c->weeks->map(fn (ClassWeek $w) => ['week' => $w->week] + $w->setRelation('studyClass', $c)->words($lessons) + $w->pictures() + [
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
                     + ($w->isActive() ? ['has_notes' => $w->hasNotes(), 'read' => $w->readable() ? ['id' => $w->id, 'first' => $this->start($w->notes ?? $w->notes_en), 'first_en' => $this->start($w->notes_en ?? $w->notes)] : null] : []))]),

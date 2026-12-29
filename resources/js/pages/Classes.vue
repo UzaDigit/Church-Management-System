@@ -1,8 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { act, ask, can, clockNow, me, phase, store, useForm, usePage } from '../store';
 import LegalText from '../components/LegalText.vue';
 import PosterView from '../components/PosterView.vue';
+import ClassCard from '../components/ClassCard.vue';
 import ClassForm from '../components/ClassForm.vue';
 import MeetingLink from '../components/MeetingLink.vue';
 import { clock, date, named, t, today, tr, weekday } from '../i18n';
@@ -16,6 +18,9 @@ const library = usePage('library', { items: [], uploads: null });
 const people = computed(() => store.state.people ?? []);
 const centre = (id) => store.state.centres.find((c) => c.id === id)?.name;
 const cert = ref(null); const opened = ref({}); const listing = ref(null);
+// The classes stand as covers, like the series of the library; the address keeps the one that is open, so the back button closes it.
+const route = useRoute(); const router = useRouter(); const current = computed(() => page.data.classes.find((c) => c.id === Number(route.query.class)) ?? null);
+const enter = (c) => router.push({ name: 'classes', query: c ? { class: c.id } : {} });
 const showing = (c) => opened.value[c.id] ?? null;
 const toggle = (c, w) => { opened.value = { ...opened.value, [c.id]: showing(c) === w.week ? null : w.week }; };
 const taken = (c, w) => c.my_weeks.includes(w.week);
@@ -66,14 +71,17 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
         <div class="d-flex justify-content-between align-items-center gap-2"><h1 class="mb-0">{{ t('Classes', 'Madarasa') }}</h1><button v-if="can.classes" class="btn btn-primary btn-sm flex-shrink-0" @click="editing = true">+ {{ t('New class', 'Anzisha darasa') }}</button></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
-        <section class="journey"><h2 class="h4 mb-1">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2>
+        <section v-if="!current" class="journey"><h2 class="h4 mb-1">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2>
             <p class="mb-2">{{ me.completed_on ? t(`You graduated on ${date(me.completed_on)}.`, `Ulihitimu ${date(me.completed_on)}.`) : t(`Ten weeks, ten classes. Take at least ${page.data.needed} to graduate.`, `Wiki kumi, madarasa kumi. Hudhuria angalau ${page.data.needed} ili uhitimu.`) }}</p>
             <div class="steps" role="img" :aria-label="t(`${mine} classes confirmed`, `Madarasa ${mine} yamethibitishwa`)"><i v-for="n in 10" :key="n" :class="{ on: page.data.my_weeks.includes(n) }">{{ n }}</i></div>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2"><b>{{ t(`${mine} of ${page.data.needed} needed`, `${mine} kati ya ${page.data.needed} yanayohitajika`) }}</b><button v-if="store.state.my_certificate" class="btn btn-sm btn-gold" @click="cert = store.state.my_certificate">{{ t('My certificate', 'Cheti changu') }}</button></div></section>
 
         <p v-if="page.ready && !page.data.classes.length" class="mb-0">{{ t('No class is open now. You will see it here when an administrator opens one.', 'Hakuna darasa lililofunguliwa kwa sasa. Utaliona hapa msimamizi akilifungua.') }}</p>
 
-        <div v-for="c in page.data.classes" :key="c.id" class="card"><div class="card-body">
+        <div v-if="!current" class="covers" :class="{ one: page.data.classes.length === 1 }"><ClassCard v-for="(c, i) in page.data.classes" :key="c.id" :c="c" :tone="i" :big="page.data.classes.length === 1" @open="enter(c)"><template #more><p v-if="c.enrolled" class="mb-2"><span class="badge b-ok">{{ t('You are enrolled', 'Umejiandikisha') }}</span> {{ t(`${c.my_weeks.length} of ${c.weeks.length} taken`, `Umehudhuria ${c.my_weeks.length} kati ya ${c.weeks.length}`) }}</p><p v-if="can.classes && c.weeks.some((w) => waiting(c, w))" class="mb-2"><span class="badge b-wait">{{ c.weeks.reduce((n, w) => n + waiting(c, w), 0) }} {{ t('to confirm', 'wa kuthibitisha') }}</span></p><template v-for="w in c.weeks" :key="w.week"><MeetingLink v-if="w.meeting?.online && phase(w) === 'live'" :meeting="w.meeting" class="mb-2" @due="page.reload" /></template></template><button v-if="c.is_open && !c.enrolled && c.enrolling" type="button" class="btn btn-outline-primary" :disabled="store.busy" @click="enrol(c)">{{ t('Enrol', 'Jiandikishe') }}</button></ClassCard></div>
+        <div v-else><button type="button" class="btn btn-link px-0 fw-bold" @click="enter(null)">‹ {{ t('All classes', 'Madarasa yote') }}</button></div>
+
+        <div v-for="c in current ? [current] : []" :key="c.id" class="card"><div class="card-body">
             <h2 class="card-title mb-1">{{ named(c) }} <span class="badge" :class="{ over: 'b-plain', live: 'b-no', soon: 'b-wait', on: 'b-ok' }[state(c)]">{{ { over: t('Finished', 'Limemalizika'), live: t('On now', 'Linaendelea sasa'), soon: t('Begins ', 'Litaanza ') + date(c.starts_on), on: t('Running', 'Linaendelea') }[state(c)] }}</span> <span v-if="c.enrolled" class="badge b-ok">{{ t('You are enrolled', 'Umejiandikisha') }}</span></h2>
             <div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div>
             <p v-if="named(c, 'about')" class="words mt-2 mb-0">{{ named(c, 'about') }}</p>
@@ -126,6 +134,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
 </template>
 
 <style scoped>
+.covers { display: grid; gap: 1.2rem; } @media (min-width: 640px) { .covers:not(.one) { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (min-width: 1200px) { .covers:not(.one) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .lang2 { display: flex; gap: 4px; padding: 4px; border-radius: .6rem; background: var(--c-soft); } .lang2 button { min-height: 40px; padding: 0 1rem; border: 0; border-radius: .45rem; background: none; color: inherit; font-weight: 800; } .lang2 [aria-pressed='true'] { background: var(--k-gold); color: var(--k-ink); }
 .journey { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.25rem; } .steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; } .steps i { text-align: center; padding: .3rem 0; border-radius: 4px; background: #3F5A62; font-style: normal; font-weight: 800; } .steps .on { background: var(--k-gold); color: var(--k-ink); }
 .dots { display: flex; gap: 3px; margin-top: 4px; } .dots i { width: 24px; text-align: center; border-radius: 4px; background: var(--c-soft); font-style: normal; font-size: .85rem; font-weight: 700; } .dots .on { background: var(--k-gold); color: var(--k-ink); }

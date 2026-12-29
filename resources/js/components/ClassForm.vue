@@ -2,13 +2,16 @@
 import { computed, ref } from 'vue';
 import { store, useForm, usePage } from '../store';
 import { clock, date, t, today, tr } from '../i18n';
+import { shrink, thumbSize } from '../pictures';
 /** Starts a class or changes it. A new one begins from the journey, an area of training or a special programme, whose words fill the form. */
 const props = defineProps({ item: Object, people: Array });
 const emit = defineEmits(['close', 'saved', 'finish']);
 const c = props.item; const from = usePage(c ? null : 'classes/sources', { training: [], programmes: [] });
 const KEYS = ['name', 'name_en', 'about_en', 'starts_on', 'start_time', 'meeting_url', 'teacher_id', 'centre_id', 'about', 'lessons', 'every', 'enrolling'];
-const JOURNEY = () => ({ name: 'Safari ya Kugundua Kusudi', name_en: 'Purpose Discovery Journey', about_en: '', kind: 'journey', activity_id: null, starts_on: today(), start_time: '', meeting_url: '', teacher_id: null, centre_id: null, about: '', lessons: 10, every: 7, topics: '', enrolling: true, is_open: true });
-const form = useForm({}); form.reset(c ? { ...Object.fromEntries(KEYS.map((k) => [k, c[k] ?? (['teacher_id', 'centre_id'].includes(k) ? null : '')])), is_open: c.is_open, kind: c.kind } : JOURNEY());
+const JOURNEY = () => ({ name: 'Safari ya Kugundua Kusudi', name_en: 'Purpose Discovery Journey', about_en: '', kind: 'journey', activity_id: null, starts_on: today(), start_time: '', meeting_url: '', teacher_id: null, centre_id: null, about: '', lessons: 10, every: 7, topics: '', enrolling: true, is_open: true, image: null, no_image: false });
+const form = useForm({}); form.reset(c ? { ...Object.fromEntries(KEYS.map((k) => [k, c[k] ?? (['teacher_id', 'centre_id'].includes(k) ? null : '')])), is_open: c.is_open, kind: c.kind, image: null, no_image: false } : JOURNEY());
+const cover = computed(() => form.data.image ?? (c && !form.data.no_image ? c.picture : null)); const own_cover = computed(() => form.data.image || (c?.own_cover && !form.data.no_image));
+const choose = async (e) => { const f = e.target.files[0]; e.target.value = ''; const x = f && await shrink(f); if (x) { form.data.image = x; form.data.no_image = false; } };
 const source = ref('journey'); const follow = ref(false);
 const chosen = computed(() => { const [k, i] = source.value.split(':'); return from.data[k]?.[i] ?? null; });
 const programme = computed(() => source.value.startsWith('programmes'));
@@ -16,7 +19,7 @@ const own = computed(() => form.data.kind !== 'journey');
 /** Lessons of a programme that lasts some days: one on each day. Otherwise the coordinator writes the number. */
 const days = (x) => (x.month_only ? '' : x.ends_on && x.ends_on > x.starts_on ? Math.round((new Date(x.ends_on) - new Date(x.starts_on)) / 864e5) + 1 : 1);
 const pull = () => {
-    const x = chosen.value; const d = form.data; const keep = { teacher_id: d.teacher_id, centre_id: d.centre_id, enrolling: d.enrolling };
+    const x = chosen.value; const d = form.data; const keep = { image: d.image, teacher_id: d.teacher_id, centre_id: d.centre_id, enrolling: d.enrolling };
     form.reset({ ...JOURNEY(), ...keep }); follow.value = !!x?.journey;
     if (!x) return;
     Object.assign(form.data, { name: x.name_sw, name_en: x.name_en, about: x.about_sw, about_en: x.about_en });
@@ -56,9 +59,10 @@ const first = computed(() => Object.values(form.errors)[0]);
         <div class="col-md-6"><FormField name="teacher_id" :form="form" :label="t('Main teacher', 'Mwalimu mkuu')" :empty="t('Not chosen', 'Hajachaguliwa')" :options="people.map((p) => ({ value: p.id, label: p.name }))" /></div>
         <div v-if="store.state.centres.length" class="col-md-6"><FormField name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.centres.map((x) => ({ value: x.id, label: x.name }))" /></div>
         <div class="col-12"><FormField name="meeting_url" type="url" :form="form" :label="t('Online meeting link (if online)', 'Link ya mkutano (kama ni mtandaoni)')" placeholder="https://meet.google.com/…" :hint="t('Used for every lesson. Students see the button when the time comes. A lesson may have its own link.', 'Inatumika masomo yote. Wanafunzi wataona kitufe muda ukifika. Somo linaweza kuwa na link yake.')" /></div>
+        <div class="col-12"><div class="form-label">{{ t('Picture of the class', 'Picha ya darasa') }}</div><div class="cover-in"><img v-if="cover" :src="cover" alt=""><div><div class="d-flex flex-wrap gap-2"><label class="btn btn-sm btn-outline-primary">{{ cover ? t('Change picture', 'Badili picha') : t('Add picture', 'Weka picha') }}<input type="file" accept="image/*" class="visually-hidden" @change="choose"></label><button v-if="own_cover" type="button" class="btn btn-sm btn-outline-danger" @click="form.data.image = null; form.data.no_image = true">{{ t('Remove', 'Ondoa') }}</button></div><div class="form-text">{{ thumbSize() }} {{ t('Without one, the picture of the first lesson is used.', 'Bila hiyo, itatumika picha ya somo la kwanza.') }}</div></div></div></div>
         <div class="col-12"><FormField name="enrolling" type="checkbox" :form="form" :label="t('Members may enrol by themselves', 'Wanachama wanaweza kujiandikisha wenyewe')" /></div>
         <div class="col-12 d-grid gap-2"><p v-if="form.problem || first" class="text-danger mb-0">{{ form.problem || first }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button><button v-if="c" type="button" class="btn btn-outline-danger" @click="emit('finish')">{{ c.is_open ? t('End the class early', 'Maliza darasa mapema') : t('Open the class again', 'Fungua darasa tena') }}</button></div>
     </form></AppModal>
 </template>
 
-<style scoped>.tip { background: var(--c-soft); border-radius: .5rem; padding: .6rem .8rem; }</style>
+<style scoped>.cover-in { display: grid; gap: .8rem; } .cover-in img { width: 100%; max-width: 280px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .6rem; } @media (min-width: 640px) { .cover-in:has(img) { grid-template-columns: 220px minmax(0, 1fr); align-items: center; } } .tip { background: var(--c-soft); border-radius: .5rem; padding: .6rem .8rem; }</style>

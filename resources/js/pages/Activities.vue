@@ -1,12 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { can, department, me, store, useForm } from '../store';
 import { date, t, today, tr } from '../i18n';
 import ProgrammeFields from '../components/ProgrammeFields.vue';
 import ActivityRow from '../components/ActivityRow.vue';
 import EventCalendar from '../components/EventCalendar.vue';
 const saved = (() => { try { return localStorage.getItem('kdtc-events'); } catch { return null; } })();
-const view = ref(saved === 'list' ? 'list' : 'calendar');
+const route = useRoute(); const event = Number(route.query.event) || undefined;
+const view = ref(!event && saved === 'list' ? 'list' : 'calendar');
 watch(view, (v) => { try { localStorage.setItem('kdtc-events', v); } catch { /* private mode */ } });
 const special = ref(false); const past = ref(false); const shown = ref(3); const open = ref(false); const editing = ref(null);
 watch([past, special], () => { shown.value = 3; });
@@ -29,7 +31,7 @@ const send = async () => {
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in [['calendar', t('Calendar', 'Kalenda')], ['list', t('List', 'Orodha')]]" :key="k" class="btn" :class="view === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="view === k" @click="view = k">{{ l }}</button>
             <div class="form-check align-self-center ms-1"><input id="only-special" v-model="special" type="checkbox" class="form-check-input"><label for="only-special" class="form-check-label">{{ t('Special events only', 'Matukio maalum tu') }}</label></div></div>
 
-        <EventCalendar v-if="view === 'calendar'" :rows="rows" :can-add="can.activities" @add="add" @edit="edit" />
+        <EventCalendar v-if="view === 'calendar'" :rows="rows" :can-add="can.activities" :event="event" @add="add" @edit="edit" />
         <template v-else>
             <ul class="nav nav-pills gap-2"><li v-for="p in [false, true]" :key="p"><button class="btn btn-sm" :class="past === p ? 'btn-dark' : 'btn-outline-primary'" @click="past = p">{{ p ? t('Past', 'Yaliyopita') : t('Coming up', 'Yanayokuja') }}</button></li></ul>
             <div v-for="[m, list] in months.slice(0, shown)" :key="m" class="card"><div class="card-body"><h2 class="card-title mb-3">{{ date(m + '-01', true) }}</h2><ActivityRow v-for="a in list" :key="a.id" :activity="a" @edit="edit(a)" /></div></div>

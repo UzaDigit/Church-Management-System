@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Http\Controllers\ProgrammeController;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -52,6 +53,26 @@ class StudyClass extends Model
 
     /** "Week 3" in the journey, "Lesson 3" in any other class: [English, Swahili]. */
     public function part(int $n): array { return $this->isJourney() ? ["Week $n", "Wiki ya $n"] : ["Lesson $n", "Somo la $n"]; }
+
+    /** The cover: its own, that of its programme, or that of the first lesson that has one. */
+    public function cover(): array
+    {
+        if ($this->picture_version) {
+            return ['picture' => "/picha/programu/class/{$this->id}?v={$this->picture_version}", 'picture_en' => null];
+        }
+        $programme = $this->isJourney() ? null : Activity::where('study_class_id', $this->id)->where('is_public', true)->where('cancelled', false)->whereNotNull('picture_version')->first();
+        if ($programme) {
+            return ['picture' => ProgrammeController::picture($programme, 'activity'), 'picture_en' => null];
+        }
+        foreach ($this->weeks as $w) {
+            $p = $w->setRelation('studyClass', $this)->pictures();
+            if ($p['picture']) {
+                return ['picture' => $p['picture'], 'picture_en' => $p['picture_en']];
+            }
+        }
+
+        return ['picture' => null, 'picture_en' => null];
+    }
 
     public function weeks() { return $this->hasMany(ClassWeek::class)->orderBy('week'); }
 

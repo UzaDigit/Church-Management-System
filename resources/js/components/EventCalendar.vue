@@ -1,12 +1,15 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { date, dayName, t, today, tr, weekday } from '../i18n';
 import ActivityRow from './ActivityRow.vue';
 /** One month at a time. Tapping a day shows its events below. */
-const props = defineProps({ rows: Array, canAdd: Boolean });
+const props = defineProps({ rows: Array, canAdd: Boolean, event: Number });
 const emit = defineEmits(['add', 'edit']);
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-const month = ref(today().slice(0, 7)); const picked = ref(today());
+// Opened for one event (/app/activities?event=5): its month and day, and the event itself marked.
+const asked = props.rows.find((a) => a.id === props.event);
+const month = ref((asked?.starts_on ?? today()).slice(0, 7)); const picked = ref(!asked ? today() : asked.month_only ? null : asked.starts_on);
+onMounted(async () => { if (!asked) return; await nextTick(); const el = document.getElementById(`event-${asked.id}`); if (!el) return; setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('asked'); }, 150); });
 const parts = computed(() => month.value.split('-').map(Number));
 const shift = (n) => { const d = new Date(parts.value[0], parts.value[1] - 1 + n, 1); return iso(d.getFullYear(), d.getMonth() + 1, 1).slice(0, 7); };
 const first = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 2); return iso(d.getFullYear(), d.getMonth() + 1, 1).slice(0, 7); })();
@@ -44,6 +47,7 @@ const label = (c) => [`${dayName(new Date(...c.day.split('-').map((x, i) => x - 
 </template>
 
 <style scoped>
+:deep(.asked) { background: var(--c-note); outline: 2px solid var(--k-gold); outline-offset: 6px; border-radius: .4rem; }
 .turn { width: 48px; font-size: 1.6rem; line-height: 1; padding: 0; }
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; } .head { text-align: center; font-size: .9rem; font-weight: 700; color: var(--bs-secondary-color); padding: .25rem 0; overflow: hidden; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: inherit; } .day b { font-weight: 500; line-height: 1.5; min-width: 1.6em; border-radius: 1em; }

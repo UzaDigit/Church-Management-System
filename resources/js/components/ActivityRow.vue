@@ -17,7 +17,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
 </script>
 
 <template>
-    <div class="list-row">
+    <div :id="`event-${a.id}`" class="list-row">
         <div>
             <b>{{ tr(a, 'title') }}</b>
             <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.ends_on"> – {{ date(a.ends_on) }}</template><template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>

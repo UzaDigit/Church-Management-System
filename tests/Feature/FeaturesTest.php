@@ -193,6 +193,22 @@ class FeaturesTest extends TestCase
         $this->actingAs($guest)->postJson("/api/classes/$id/enrol", ['in' => true])->assertStatus(409);
     }
 
+    public function test_a_class_has_a_cover_of_its_own_or_that_of_its_first_lesson(): void
+    {
+        $this->actingAs($this->person('admin'));
+        $form = ['name' => 'Safari', 'starts_on' => now()->toDateString(), 'start_time' => '16:00'];
+        $this->postJson('/api/classes', $form)->assertOk();
+        $id = $this->getJson('/api/classes')->assertJsonPath('classes.0.picture', '/weeks/sw-1.jpg')->assertJsonPath('classes.0.own_cover', false)->json('classes.0.id');
+        $this->putJson("/api/classes/$id", $form + ['image' => 'data:image/jpeg;base64,'.base64_encode('no')])->assertJsonValidationErrors('image');
+        ob_start(); imagejpeg(imagecreatetruecolor(16, 9)); $jpeg = ob_get_clean();
+        $this->putJson("/api/classes/$id", $form + ['image' => 'data:image/jpeg;base64,'.base64_encode($jpeg)])->assertOk();
+        $at = $this->getJson('/api/public/classes')->json('classes.0.picture');
+        $this->assertStringStartsWith("/picha/programu/class/$id?v=", $at);
+        $this->get($at)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->putJson("/api/classes/$id", $form + ['no_image' => true])->assertOk();
+        $this->getJson('/api/public/classes')->assertJsonPath('classes.0.picture', '/weeks/sw-1.jpg');
+    }
+
     public function test_pledge_counts_confirmed_contributions(): void
     {
         $u = $this->person();

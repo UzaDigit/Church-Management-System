@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { act, clockNow, me, store, usePage } from '../store';
 import { clock, date, dayName, named, t, today, tr, weekday } from '../i18n';
-import { columns } from '../fit';
+import { bring, columns } from '../fit';
 import Icon from './Icon.vue';
 import LegalText from './LegalText.vue';
 import MeetingLink from './MeetingLink.vue';
@@ -28,21 +29,22 @@ const sign = async (p) => {
     if (!active.value) { gate.value = p; open.value = null; return; }
     if (await act('POST', `activities/${p.sign}/going`, { going: !p.going })) { await page.reload(); if (open.value) open.value = [...page.data.weekly, ...page.data.special].find((x) => x.sign === p.sign) ?? null; }
 };
-// Closes the window and goes to the class, where joining begins.
-const toClass = async (id) => {
-    open.value = null; await nextTick();
-    const el = document.getElementById(`class-${id}`) ?? document.getElementById('classes'); if (!el) return;
-    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    el.focus({ preventScroll: true }); el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 4000);
-};
+// Closes the window and opens the class, where joining begins (PublicClasses.vue).
+const toClass = async (id) => { open.value = null; await nextTick(); window.dispatchEvent(new CustomEvent('kdtc-class', { detail: id })); };
 // Whoever logs in is signed up at once (App.vue).
 const remember = () => { try { sessionStorage.setItem('kdtc-programme', String(gate.value.sign)); } catch { /* private mode */ } };
+// Someone pressed this event in the gallery (/?event=5): its window opens, with its card behind it.
+const route = useRoute(); let shown = null;
+watch(() => [page.ready, route.query.event], async () => {
+    const p = page.ready && route.query.event && page.data.special.find((x) => x.id === Number(route.query.event)); if (!p || shown === p.id) return;
+    shown = p.id; await nextTick(); const card = document.getElementById(`event-${p.id}`); if (card) bring(card, 'center'); open.value = p;
+}, { immediate: true });
 const groups = computed(() => [['programmes', t('This week', 'Wiki hii'), [...page.data.weekly].sort((a, b) => (a.next_on ?? '9').localeCompare(b.next_on ?? '9'))], ['special', t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[2].length));
 </script>
 
 <template>
     <section v-if="groups.length" id="programmes" class="band"><div class="container-xl"><div v-for="[id, title, rows] in groups" :id="id === 'special' ? id : undefined" :key="id" class="group"><h2>{{ title }}</h2><p v-if="rows.length > 2" class="small text-secondary mb-2 d-md-none">{{ t('Swipe left to see them all.', 'Peleka kushoto uone zote.') }}</p>
-        <div class="cards" :class="{ flat: rows.length <= 2 }" :style="{ '--n': rows.length <= 2 ? rows.length : columns(rows.length, [4, 3]) }"><article v-for="(p, n) in rows" :key="p.id"><button type="button" class="shot" :class="'c' + (n % 4)" :aria-label="t('Read about ', 'Soma kuhusu ') + tr(p, 'title')" @click="open = p"><img v-if="p.picture" :src="p.picture" alt="" loading="lazy"><span v-else class="big"><b>{{ big(p)[0] }}</b><span>{{ big(p)[1] }}</span></span></button>
+        <div class="cards" :class="{ flat: rows.length <= 2 }" :style="{ '--n': rows.length <= 2 ? rows.length : columns(rows.length, [4, 3]) }"><article v-for="(p, n) in rows" :id="id === 'special' ? `event-${p.id}` : undefined" :key="p.id"><button type="button" class="shot" :class="'c' + (n % 4)" :aria-label="t('Read about ', 'Soma kuhusu ') + tr(p, 'title')" @click="open = p"><img v-if="p.picture" :src="p.picture" alt="" loading="lazy"><span v-else class="big"><b>{{ big(p)[0] }}</b><span>{{ big(p)[1] }}</span></span></button>
             <div class="body"><p class="when">{{ when(p) }}</p><h3>{{ tr(p, 'title') }}</h3><p v-if="tr(p, 'details') || tr(p, 'about')" class="text">{{ tr(p, 'details') || plain(tr(p, 'about')) }}</p>
                 <template v-if="p.meeting"><MeetingLink v-if="active" :meeting="p.meeting" class="meet-in" @due="page.reload" /><button v-else-if="onNow(p)" type="button" class="btn btn-gold meet-in" @click="gate = p">● {{ t('On now. Log in and join', 'Linaendelea sasa. Ingia ujiunge') }}</button></template><button v-if="noLink(p)" type="button" class="add-link" @click="editing = p">{{ t('No meeting link yet. Add it', 'Bado hakuna link ya mkutano. Iweke') }}</button><div class="acts"><button v-if="p.sign" type="button" class="btn" :class="p.going ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="sign(p)">{{ p.going ? '✓ ' + t('Signed up', 'Umejisajili') : t('Sign up', 'Jisajili') }}</button><button type="button" class="btn btn-outline-primary" @click="open = p">{{ t('Read more', 'Soma zaidi') }}</button></div><button v-if="me?.role === 'admin'" type="button" class="btn btn-sm btn-outline-primary mt-2" @click="editing = p">{{ t('Change words, link and picture', 'Badili maneno, link na picha') }}</button></div></article></div></div></div>
 

@@ -1,12 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, clockNow, me, phase, store } from '../store';
 import Icon from './Icon.vue';
+import ClassCard from './ClassCard.vue';
 import LibraryShelf from './LibraryShelf.vue';
 import { clock, date, named, t, today, tr } from '../i18n';
 import { columns } from '../fit';
-/** Classes and library on the public page. Everything can be seen; opening anything begins with membership. */
+/** Classes and library on the public page. Every class is one cover, its lessons can be seen; opening anything begins with membership. */
 const router = useRouter();
 const data = ref(null); const gate = ref(null); const open = ref(null);
 const get = async () => { try { data.value = await api('GET', 'public/classes'); } catch { data.value ??= { classes: [], library: [], needed: 7 }; } };
@@ -19,11 +20,12 @@ const join = (c) => (active.value ? router.push('/app/classes') : (gate.value = 
 const ask = (kind, c = null) => (active.value ? router.push(c ? '/app/classes' : '/app/library') : (gate.value = { kind, c }));
 const verb = { video: () => t('watch', 'kutazama'), audio: () => t('listen', 'kusikiliza') };
 const reason = computed(() => (gate.value.kind === 'join' ? t('To join this class, first register as a KDTC member.', 'Ili ujiunge na darasa hili, jisajili kwanza kuwa mwanachama wa KDTC.') : t(`To ${verb[gate.value.kind]?.() ?? 'read or open'} this, first register as a KDTC member.`, `Ili ${verb[gate.value.kind]?.() ?? 'kusoma au kufungua'}, jisajili kwanza kuwa mwanachama wa KDTC.`)));
-/** On a computer, several classes at once show one row each: the lesson of now and those around it. */
-const full = ref([]); const wide = matchMedia('(min-width: 992px)'); const roomy = ref(wide.matches); const fit = () => { roomy.value = wide.matches; };
-onMounted(() => wide.addEventListener('change', fit)); onBeforeUnmount(() => wide.removeEventListener('change', fit));
-const many = computed(() => data.value.classes.length > 1);
-const shown = (c) => { if (!roomy.value || !many.value || c.weeks.length <= 5 || full.value.includes(c.id)) return c.weeks; const i = c.weeks.findIndex((w) => !w.ended && phase(w) !== 'held'); const from = Math.min(Math.max(0, i < 0 ? c.weeks.length : i), c.weeks.length - 5); return c.weeks.slice(from, from + 5); };
+// Each class is one cover. Its lessons open below when it is pressed, one class at a time, so that many classes stay easy to look through.
+const shown = ref(null); const current = computed(() => data.value.classes.find((c) => c.id === shown.value) ?? null);
+const enter = async (c, always = false) => { const same = shown.value === c.id && !always; shown.value = same ? null : c.id; await nextTick(); document.getElementById(same ? `class-${c.id}` : 'class-open')?.scrollIntoView({ block: same ? 'center' : 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+// "Go to the class" in a programme leads here.
+const called = (e) => { const c = data.value?.classes.find((x) => x.id === e.detail); if (c) enter(c, true); };
+onMounted(() => addEventListener('kdtc-class', called)); onBeforeUnmount(() => removeEventListener('kdtc-class', called));
 const journeys = computed(() => data.value.classes.filter((c) => c.kind === 'journey'));
 // One lesson stands large above the cards: the one that was clicked, or the newest that anyone may read, or the next to come.
 const picked = ref({});
@@ -38,17 +40,17 @@ const hide = (e) => { e.target.style.display = 'none'; };
 <template>
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
         <h2>{{ t('Classes', 'Madarasa') }}</h2><p v-if="journeys.length" class="lead">{{ t(`The Purpose Discovery Journey: ten weeks, ten classes. Take at least ${data.needed} and graduate with a certificate.`, `Safari ya Kugundua Kusudi: wiki kumi, madarasa kumi. Hudhuria angalau ${data.needed} uhitimu na upate cheti.`) }}</p>
-        <article v-for="c in data.classes" :id="`class-${c.id}`" :key="c.id" class="klass mb-5" tabindex="-1">
-            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3"><div><h3 class="h2 mb-1">{{ named(c) }}</h3><div class="text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div><p v-if="named(c, 'about')" class="words mt-2 mb-0 about">{{ named(c, 'about') }}</p></div>
-                <button v-if="c.enrolling" class="btn btn-primary btn-lg" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button><span v-else class="badge b-plain">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span></div>
+        <p v-if="data.classes.length > 2" class="small text-secondary mb-2 d-sm-none">{{ t('Swipe left to see them all.', 'Peleka kushoto uone zote.') }}</p>
+        <div class="covers" :class="{ many: data.classes.length > 2, one: data.classes.length === 1 }" :style="{ '--n': columns(data.classes.length, [3, 4]) }"><ClassCard v-for="(c, i) in data.classes" :id="`class-${c.id}`" :key="c.id" :c="c" :tone="i" :big="data.classes.length === 1" :open="shown === c.id" controls="class-open" @open="enter(c)"><button v-if="c.enrolling" type="button" class="btn btn-outline-primary" @click="join(c)">{{ t('Join', 'Jiunge') }}</button><span v-else class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wapya') }}</span></ClassCard></div>
+        <article v-for="c in current ? [current] : []" id="class-open" :key="c.id" class="klass mt-4" tabindex="-1">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"><h3 class="h2 mb-0">{{ named(c) }}</h3><button type="button" class="btn btn-outline-primary" @click="enter(c)">{{ t('Close the lessons', 'Funga masomo') }}</button></div><p v-if="data.classes.length > 1 && named(c, 'about')" class="words about">{{ named(c, 'about') }}</p>
             <div :id="`panel-${c.id}`" class="taste" aria-live="polite"><img v-if="seen(c).picture" :key="seen(c).week" :src="t(seen(c).picture_en ?? seen(c).picture, seen(c).picture)" alt="" @error="hide"><div v-else class="none">{{ seen(c).week }}</div><div :key="`w${seen(c).week}`"><h4>{{ c.kind === 'journey' ? t('Week ', 'Wiki ya ') : t('Lesson ', 'Somo la ') }}{{ seen(c).week }}<template v-if="tr(seen(c), 'title') && !/\d$/.test(tr(seen(c), 'title'))">: {{ tr(seen(c), 'title') }}</template></h4>
                 <p class="sub">{{ [t(seen(c).verse_en ?? seen(c).verse, seen(c).verse), moment(seen(c)), seen(c).teacher].filter(Boolean).join(' · ') }}</p><p class="say">{{ seen(c).read ? t(seen(c).read.first_en, seen(c).read.first) : about(c, seen(c)) }}</p>
                 <div class="d-flex flex-wrap gap-2"><RouterLink v-if="seen(c).read" class="btn btn-gold" :to="`/somo/${seen(c).read.id}`"><Icon name="book" class="me-2" />{{ t('Read this lesson free', 'Soma somo hili bure') }}</RouterLink><button v-if="c.enrolling && !seen(c).read" type="button" class="btn btn-gold" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button></div></div></div>
-            <div class="weeks" :style="{ '--n': c.kind === 'journey' ? 5 : c.weeks.length > 5 && many && !full.includes(c.id) ? 5 : columns(c.weeks.length, [4, 5]) }"><button v-for="w in shown(c)" :key="w.week" type="button" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }" :aria-pressed="w === seen(c)" :aria-controls="`panel-${c.id}`" @click="pick(c, w)">
+            <div class="weeks" :style="{ '--n': c.kind === 'journey' ? 5 : columns(c.weeks.length, [4, 5]) }"><button v-for="w in c.weeks" :key="w.week" type="button" class="card" :class="{ shut: !w.active && !w.ended, ended: w.ended }" :aria-pressed="w === seen(c)" :aria-controls="`panel-${c.id}`" @click="pick(c, w)">
                 <span class="shot"><img v-if="w.picture" :src="t(w.picture_en ?? w.picture, w.picture)" alt="" loading="lazy" @error="hide"><span class="week-no">{{ w === seen(c) ? '✓ ' : '' }}{{ c.kind === 'journey' ? t('Week', 'Wiki') : t('Lesson', 'Somo') }} {{ w.week }}</span><span v-if="w.ended" class="over">{{ t('Ended', 'Limemalizika') }}</span><span v-else-if="phase(w) === 'live'" class="over now">{{ t('On now', 'Linaendelea sasa') }}</span><span v-else-if="phase(w) === 'held'" class="over">{{ t('Held', 'Limefanyika') }}</span></span>
                 <span class="card-body"><span class="d-block" :class="{ blur: !w.active && !w.ended }"><b class="h5 d-block mb-1">{{ tr(w, 'title') }}</b><span class="d-block small text-secondary">{{ [t(w.verse_en ?? w.verse, w.verse), w.teacher && t('Teacher: ', 'Mwalimu: ') + w.teacher].filter(Boolean).join(' · ') }}</span></span>
                     <span class="d-block small mt-1"><b v-if="w.ended">{{ t('This lesson ended. It was held on ', 'Somo hili limemalizika. Lilifanyika ') + date(w.held_on) }}</b><b v-else-if="phase(w) === 'live'">{{ t('Today', 'Leo') }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b><span v-else-if="phase(w) === 'held'">{{ t('Held on ', 'Lilifanyika ') + date(w.held_on) }}</span><b v-else>{{ t('Begins ', 'Litaanza ') + date(w.held_on) }}<template v-if="w.start_time">, {{ clock(w.start_time) }}</template></b></span></span></button></div>
-            <button v-if="many && c.weeks.length > 5" type="button" class="btn btn-sm btn-outline-primary mt-3 d-none d-lg-inline-flex" :aria-expanded="full.includes(c.id)" @click="full = full.includes(c.id) ? full.filter((x) => x !== c.id) : [...full, c.id]">{{ full.includes(c.id) ? t('Show fewer lessons', 'Punguza masomo') : t(`See all ${c.weeks.length} lessons`, `Tazama masomo yote ${c.weeks.length}`) }}</button>
             <p v-if="c.weeks.length > 1" class="small text-secondary mt-2 mb-0 d-lg-none">{{ t('Swipe left to see all the lessons.', 'Peleka kushoto uone masomo yote.') }}</p>
         </article>
         <div v-if="data.finished?.length"><h3 class="h4">{{ t('Classes that have ended', 'Madarasa yaliyomalizika') }}</h3><div v-for="c in data.finished" :key="c.id" class="list-row"><div><b>{{ named(c) }}</b><div class="small text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, t('started ', 'lilianza ') + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div><span class="badge b-plain">{{ t('Ended', 'Limemalizika') }}</span></div></div></div></section>
@@ -63,7 +65,9 @@ const hide = (e) => { e.target.style.display = 'none'; };
 </template>
 
 <style scoped>
-.klass { outline: 0; scroll-margin-top: 150px; border-radius: .6rem; transition: box-shadow .4s; } .klass.found { box-shadow: 0 0 0 10px var(--bs-body-bg, #f4f1e6), 0 0 0 14px var(--k-gold); }
+@media (max-width: 639px) { .covers.many { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 5px 12px 10px; gap: .9rem; } .covers.many > * { flex: 0 0 84%; scroll-snap-align: center; } }
+.covers { display: grid; gap: 1.2rem; } @media (min-width: 640px) { .covers:not(.one) { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (min-width: 992px) { .covers:not(.one) { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+.klass { outline: 0; scroll-margin-top: 150px; }
 .band { padding: clamp(34px, 3.6vw, 54px) 0; } .band h2 { font-size: clamp(32px, 4vw, 46px); } .soft { background: var(--c-soft); } .about { max-width: 48em; } .lead { max-width: 44em; margin-bottom: 1.1rem; }
 .weeks { padding-top: 6px; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 1rem; } .weeks > .card { max-width: 420px; } .card { overflow: hidden; } .band article:last-of-type { margin-bottom: 0 !important; }
 .shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; padding: 0; background: linear-gradient(135deg, #1C3D47, #1F6B61); overflow: hidden; } .shot img { width: 100%; height: 100%; object-fit: cover; }

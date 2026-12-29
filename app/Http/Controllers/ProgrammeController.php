@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\AuditEntry;
+use App\Models\StudyClass;
 use App\Models\User;
 use App\Models\WeeklySession;
 use App\Services\Meetings;
@@ -88,7 +89,7 @@ class ProgrammeController extends Controller
         return filled($data['image'] ?? null) ? (Picture::jpeg($data['image']) ?? (new self)->refuse('image', __('This picture cannot be used. Choose another one.'))) : null;
     }
 
-    public static function keep(Activity|WeeklySession $x, string $kind, ?string $picture, bool $remove): void
+    public static function keep(Activity|WeeklySession|StudyClass $x, string $kind, ?string $picture, bool $remove): void
     {
         if ($picture) {
             DB::table('programme_pictures')->updateOrInsert(['of' => "$kind-{$x->id}"], ['data' => $picture]);
@@ -101,8 +102,12 @@ class ProgrammeController extends Controller
 
     public function show(string $kind, int $id)
     {
-        $x = $kind === 'weekly' ? WeeklySession::where('is_open', true)->findOrFail($id) : Activity::where('cancelled', false)->findOrFail($id);
-        abort_unless($kind === 'weekly' || $x->is_public || auth()->user()?->isActive(), 404);
+        $x = match ($kind) {
+            'weekly' => WeeklySession::where('is_open', true)->findOrFail($id),
+            'class' => StudyClass::findOrFail($id),
+            default => Activity::where('cancelled', false)->findOrFail($id),
+        };
+        abort_unless($kind !== 'activity' || $x->is_public || auth()->user()?->isActive(), 404);
         $data = DB::table('programme_pictures')->where('of', "$kind-$id")->value('data');
         abort_unless($data, 404);
 
