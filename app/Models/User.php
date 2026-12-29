@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Operating;
 use App\Services\Certificates;
 use App\Services\ClassTest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
@@ -13,9 +14,19 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
+    /** Whoever is approved, or moves to another region, comes into the group of the region (App\Services\HomeGroups). */
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if ($user->wasRecentlyCreated || $user->wasChanged(['status', 'region'])) {
+                DB::afterCommit(fn () => rescue(fn () => app(\App\Services\HomeGroups::class)->moved($user)));
+            }
+        });
+    }
+
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean', 'wants_email' => 'boolean', 'last_seen' => 'datetime', 'place_agreed_at' => 'datetime', 'chat_open' => 'boolean', 'chat_photo' => 'boolean'];
+        return ['password' => 'hashed', 'must_change_password' => 'boolean', 'weeks_completed' => 'integer', 'photo_version' => 'integer', 'calling_open' => 'boolean', 'wants_email' => 'boolean', 'last_seen' => 'datetime', 'place_agreed_at' => 'datetime', 'chat_open' => 'boolean', 'chat_photo' => 'boolean', 'group_by_region' => 'boolean'];
     }
 
     public function department() { return $this->belongsTo(Department::class); }

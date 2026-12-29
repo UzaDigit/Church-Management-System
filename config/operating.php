@@ -18,6 +18,7 @@ return [
     'missed_sessions' => ['people', 3, 1, 12, 1, 'Vipindi vya kukosa kabla ya kufuatiliwa', 'Sessions missed before a member is followed up'],
     'steady_sessions' => ['people', 4, 1, 60, 1, 'Vipindi ndani ya siku 90 ili kuitwa anahudhuria mara kwa mara', 'Sessions in 90 days to count as attending regularly'],
     'mentor_quiet' => ['people', 21, 7, 120, 1, 'Ulezi wa kiroho: siku bila kukutana kabla ya mlezi kukumbushwa', 'Discipleship: days without meeting before the mentor is reminded'],
+    'group_from' => ['people', 10, 2, 500, 1, 'Vikundi vya mikoa: wanachama wa mkoa mmoja wanaotosha mfumo kuunda kikundi', 'Groups of the regions: members of one region that are enough for the system to make a group'],
     'testimony_min' => ['people', 30, 5, 200, 1, 'Maneno machache zaidi ya ushuhuda', 'Fewest words of a testimony'],
     'testimony_max' => ['people', 120, 40, 400, 1, 'Maneno mengi zaidi ya ushuhuda', 'Most words of a testimony'],
     'upload_video' => ['more', 500, 20, 2000, 1, 'Ukubwa wa video, MB', 'Largest video, MB'],

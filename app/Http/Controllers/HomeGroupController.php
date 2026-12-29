@@ -9,6 +9,8 @@ use App\Models\HomeGroupPlan;
 use App\Models\Notice;
 use App\Models\User;
 use App\Services\Chat;
+use App\Services\HomeGroups;
+use App\Support\Operating;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,7 +21,7 @@ use Illuminate\Validation\Rule;
  */
 class HomeGroupController extends Controller
 {
-    public function __construct(private Chat $chat) {}
+    public function __construct(private Chat $chat, private HomeGroups $groups) {}
 
     public function index(Request $request)
     {
@@ -29,7 +31,7 @@ class HomeGroupController extends Controller
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('leader_id', $me->id)->orWhere('assistant_id', $me->id)))->orderByDesc('is_open')->orderBy('name')->get();
         $home = ['region' => $me->region, 'district' => $me->details?->district];
 
-        return ['manage' => $manage, 'home' => $home, 'regions' => $manage ? $this->regions() : [], 'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
+        return ['manage' => $manage, 'home' => $home, 'from' => (int) Operating::get('group_from'), 'regions' => $manage ? $this->regions() : [], 'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name', 'role'])->map(fn ($u) => $u->only(['id', 'name']) + ['leader' => $u->role !== 'member']) : [], 'appoint' => $me->isAdmin(),
             'groups' => $groups->map(function (HomeGroup $g) use ($me, $manage) {
                 $lead = $manage || $g->ledBy($me);
                 $mine = $g->people->contains('id', $me->id);
@@ -40,7 +42,7 @@ class HomeGroupController extends Controller
                 }
                 if ($lead) {
                     $held = $g->meetings->where('held', true)->take(4);
-                    $row += $g->only(['leader_id', 'assistant_id', 'centre_id']) + ['last_day' => $g->lastDay(), 'late' => $g->isLate(), 'usual' => $held->count() ? (int) round($held->avg(fn ($m) => $m->people->count() + $m->visitors)) : null,
+                    $row += ['auto' => $g->auto_region !== null] + $g->only(['leader_id', 'assistant_id', 'centre_id']) + ['last_day' => $g->lastDay(), 'late' => $g->isLate(), 'usual' => $held->count() ? (int) round($held->avg(fn ($m) => $m->people->count() + $m->visitors)) : null,
                         'meetings' => $g->meetings->map(fn ($m) => $m->only(['id', 'met_on', 'held', 'topic', 'visitors', 'saved', 'report']) + ['ids' => $m->people->pluck('id')])->values()];
                 }
 
@@ -54,6 +56,12 @@ class HomeGroupController extends Controller
         $active = Rule::exists('users', 'id')->where('status', 'active');
         $data = $request->validate(['name' => 'required|string|max:120', 'leader_id' => ['nullable', 'integer', $active], 'assistant_id' => ['nullable', 'integer', 'different:leader_id', $active], 'centre_id' => 'nullable|integer|exists:centres,id', 'area' => 'nullable|required_without:region|string|max:120', 'region' => 'nullable|string|max:60', 'district' => 'nullable|string|max:120', 'fill' => 'boolean',
             'place' => 'nullable|string|max:200', 'weekday' => 'nullable|integer|min:0|max:6', 'start_time' => 'nullable|required_with:weekday|date_format:H:i', 'about' => 'nullable|string|max:600', 'is_open' => 'boolean']);
+        // Only an administrator appoints the guardians, and from the leaders.
+        if (! $request->user()->isAdmin()) {
+            $data = ['leader_id' => $group?->leader_id, 'assistant_id' => $group?->assistant_id] + $data;
+        } elseif (($data['leader_id'] ?? null) && $data['leader_id'] !== $group?->leader_id && ! User::whereKey($data['leader_id'])->where('role', '!=', 'member')->exists()) {
+            $this->refuse('leader_id', __('A guardian must be a leader. Make this person a leader first, under Members.'));
+        }
         $fill = $data['fill'] ?? false;
         unset($data['fill']);
         if (($data['weekday'] ?? null) === null) {
@@ -62,20 +70,40 @@ class HomeGroupController extends Controller
         $data['area'] = ($data['area'] ?? null) ?: (($data['district'] ?? null) ?: $data['region']);
         $before = $group?->exists ? [$group->leader_id, $group->assistant_id] : [];
         $group = $group?->exists ? tap($group)->update($data) : HomeGroup::create($data);
-        Notice::send(array_diff(array_filter([$group->leader_id, $group->assistant_id]), $before), "You lead the home group: {$group->name}. Write each week who came.", "Unaongoza kikundi cha nyumbani: {$group->name}. Kila wiki andika waliohudhuria.", 'home-groups', 'group');
+        $this->appointed($group, array_diff(array_filter([$group->leader_id, $group->assistant_id]), $before));
         if ($fill && $group->region) {
-            $new = $this->put($group, $this->alone($group->region, $group->district)->pluck('id')->all());
-            $this->welcome($group, $new);
+            $new = $this->groups->put($group, $this->groups->alone($group->region, $group->district)->pluck('id')->all());
+            $this->groups->welcome($group, $new);
         }
         $this->chat->home($group->fresh(), $before);
 
         return $this->done(__('Saved'));
     }
 
-    /** Active members who live there and are in no group. */
-    private function alone(string $region, ?string $district)
+    private function appointed(HomeGroup $group, array $ids): void
     {
-        return User::active()->where('region', $region)->when($district, fn ($q) => $q->whereHas('details', fn ($q) => $q->where('district', $district)))->whereNotIn('id', DB::table('home_group_user')->select('user_id'))->get(['id']);
+        Notice::send($ids, "You are now a guardian of the group {$group->name}. Confirm where it meets, and write who came each time.", "Sasa wewe ni mlezi wa kikundi {$group->name}. Thibitisha mahali kinapokutana, na kila mara andika waliohudhuria.", 'home-groups', 'group');
+    }
+
+    /** One leader as the guardian of as many groups as chosen. Groups he had that are not chosen are left without one. */
+    public function guard(Request $request)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        $data = $request->validate(['leader_id' => ['required', 'integer', Rule::exists('users', 'id')->where('status', 'active')->whereNot('role', 'member')], 'ids' => 'present|array|max:500', 'ids.*' => 'integer'], ['leader_id.exists' => __('A guardian must be a leader. Make this person a leader first, under Members.')]);
+        $leader = $data['leader_id'];
+        foreach (HomeGroup::where(fn ($q) => $q->where('leader_id', $leader)->orWhereIn('id', $data['ids']))->get() as $group) {
+            $was = $group->leader_id;
+            $now = in_array($group->id, $data['ids'], true) ? $leader : null;
+            if ($was === $now) {
+                continue;
+            }
+            $group->update(['leader_id' => $now] + ($group->assistant_id === $now ? ['assistant_id' => null] : []));
+            $now && $this->appointed($group, [$now]);
+            $this->chat->home($group->fresh(), array_filter([$was]));
+        }
+        AuditEntry::record('Chose the groups of a guardian', User::find($leader)->name);
+
+        return $this->done(__('Saved'));
     }
 
     /** Where members live and how many of them have no group yet. */
@@ -88,13 +116,12 @@ class HomeGroupController extends Controller
             'districts' => $all->reject(fn ($u) => $in->has($u->id))->countBy(fn ($u) => $u->details?->district ?: '')->except('')->sortDesc()])->sortByDesc('alone')->values();
     }
 
-    private function welcome(HomeGroup $group, array $new): void { Notice::send($new, "You were added to the home group {$group->name}.", "Umeongezwa kwenye kikundi cha nyumbani {$group->name}.", 'home-groups', 'group'); }
-
     /** A group that has met is only closed, so its record stays. */
     public function destroy(Request $request, HomeGroup $group)
     {
         abort_unless($request->user()->managesGroups(), 403);
         abort_if($group->meetings()->exists(), 409, __('This group has already met. Close it instead, so that its record stays.'));
+        abort_if($group->auto_region, 409, __('The system would make this group again. Close it instead.'));
         $chat = $group->conversation;
         $group->delete();
         $chat?->update(['archived_at' => now()]);
@@ -109,13 +136,15 @@ class HomeGroupController extends Controller
         $me = $request->user();
         if (! $request->validate(['in' => 'required|boolean'])['in']) {
             $group->people()->detach($me->id);
+            $me->updateQuietly(['group_by_region' => false]);   // the system does not put them back
             $this->chat->home($group, [$me->id]);
             Notice::send([$group->leader_id, $group->assistant_id], "{$me->name} left the group {$group->name}.", "{$me->name} ameondoka kwenye kikundi {$group->name}.", 'home-groups', 'group');
 
             return $this->done(__('You have left the group'));
         }
         abort_unless($group->is_open, 409, __('This group is closed.'));
-        $this->put($group, [$me->id]);
+        $this->groups->put($group, [$me->id]);
+        $me->updateQuietly(['group_by_region' => true]);
         $this->chat->home($group);
         Notice::send([$group->leader_id, $group->assistant_id], "{$me->name} joined your group {$group->name}. Phone: {$me->phone}.", "{$me->name} amejiunga na kikundi chako {$group->name}. Simu: {$me->phone}.", 'home-groups', 'group');
 
@@ -128,28 +157,17 @@ class HomeGroupController extends Controller
         $ids = User::active()->whereIn('id', $request->validate(['ids' => 'present|array|max:500', 'ids.*' => 'integer'])['ids'])->pluck('id');
         $was = $group->everyone();
         $new = DB::transaction(function () use ($group, $ids) {
-            $group->people()->detach($group->people()->pluck('users.id')->diff($ids));
+            $out = $group->people()->pluck('users.id')->diff($ids);
+            $group->people()->detach($out);
+            User::whereIn('id', $out)->update(['group_by_region' => false]);
+            User::whereIn('id', $ids)->update(['group_by_region' => true]);
 
-            return $this->put($group, $ids->all());
+            return $this->groups->put($group, $ids->all());
         });
         $this->chat->home($group, $was);
-        $this->welcome($group, $new);
+        $this->groups->welcome($group, $new);
 
         return $this->done(__('Saved'));
-    }
-
-    /** @return array the ids that were not in the group before */
-    private function put(HomeGroup $group, array $ids): array
-    {
-        $new = array_values(array_diff($ids, $group->people()->pluck('users.id')->all()));
-        $old = DB::table('home_group_user')->whereIn('user_id', $new)->get()->groupBy('home_group_id');
-        DB::table('home_group_user')->whereIn('user_id', $new)->delete();
-        $group->people()->attach($new);
-        foreach (HomeGroup::whereIn('id', $old->keys())->get() as $other) {
-            $this->chat->home($other, $old[$other->id]->pluck('user_id')->all());
-        }
-
-        return $new;
     }
 
     // ---------- Where to meet ----------

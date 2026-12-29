@@ -80,7 +80,7 @@ class GrowTogetherTest extends TestCase
 
     public function test_home_groups(): void
     {
-        [$admin, $lead, $m, $x] = [$this->person('admin'), $this->person(), $this->person(), $this->person()];
+        [$admin, $lead, $m, $x] = [$this->person('admin'), $this->person('leader'), $this->person(), $this->person()];
         $data = ['name' => 'Kikundi cha Sinza', 'leader_id' => $lead->id, 'area' => 'Sinza', 'place' => 'Nyumba namba 12', 'weekday' => now()->subDays(3)->dayOfWeek, 'start_time' => '18:00'];
         $this->actingAs($lead)->postJson('/api/home-groups', $data)->assertForbidden();
         $this->actingAs($admin)->postJson('/api/home-groups', $data)->assertOk();
@@ -117,7 +117,7 @@ class GrowTogetherTest extends TestCase
     /** Members who live far apart: a group of a region, which agrees where to meet, with its own chat. */
     public function test_a_group_of_a_region_agrees_where_to_meet(): void
     {
-        [$admin, $lead, $m, $far] = [$this->person('admin'), $this->person(), $this->person(), $this->person()];
+        [$admin, $lead, $m, $far] = [$this->person('admin'), $this->person('leader'), $this->person(), $this->person('leader')];
         foreach ([[$lead, 'Mbeya', 'Chunya'], [$m, 'Mbeya', 'Rungwe'], [$far, 'Mwanza', 'Ilemela']] as [$u, $region, $district]) {
             $u->update(['region' => $region]);
             \App\Models\MemberDetail::updateOrCreate(['user_id' => $u->id], ['district' => $district]);
@@ -167,6 +167,116 @@ class GrowTogetherTest extends TestCase
         $this->postJson('/api/home-groups', ['name' => 'Cha pili', 'area' => 'Sinza', 'weekday' => 3, 'start_time' => '18:00'])->assertOk();
         $this->putJson('/api/home-groups/'.HomeGroup::max('id').'/members', ['ids' => [$lead->id]])->assertOk();
         $this->assertEquals([$far->id => 'leader'], $in($g));
+    }
+
+    /** Ten from one region: the system makes the group and its chat, and adds whoever comes later. */
+    public function test_the_system_makes_the_group_of_a_region(): void
+    {
+        $admin = $this->person('admin');
+        $all = collect(range(1, 9))->map(fn () => tap($this->person())->update(['region' => 'Mbeya']));
+        foreach (range(1, 10) as $x) {
+            $this->person()->update(['region' => 'Nje ya Tanzania']);
+        }
+        $this->assertSame(0, HomeGroup::count());
+        $waiting = $this->person();
+        $waiting->update(['status' => 'pending', 'region' => 'Mbeya']);
+        $this->assertSame(0, HomeGroup::count());   // not a member yet
+        $waiting->update(['status' => 'active']);
+        $g = HomeGroup::sole();
+        $this->assertSame(['KDTC Mbeya', 'Mbeya', null, 10], [$g->name, $g->region, $g->weekday, $g->people()->count()]);
+        $in = fn () => \App\Models\Participant::where('conversation_id', $g->fresh()->conversation_id)->pluck('user_id')->all();
+        $this->assertCount(10, $in());
+        $this->assertSame([1, 1], [$this->said($admin, 'home-groups'), $this->said($all[0], 'home-groups')]);
+        // the eleventh is added at once
+        $late = $this->person();
+        $late->update(['region' => 'Mbeya']);
+        $this->assertContains($late->id, $in());
+        $this->assertSame([1, 1], [$this->said($all[0], 'home-groups'), $this->said($late, 'home-groups')]);
+        // moved to another region: out of the group and its chat; back again: in
+        $late->update(['region' => 'Mwanza']);
+        $this->assertNotContains($late->id, $in());
+        $late->update(['region' => 'Mbeya']);
+        $this->assertContains($late->id, $in());
+        // whoever left, or was taken out, stays out; whoever chose another group stays there
+        $this->actingAs($all[0])->postJson("/api/home-groups/{$g->id}/join", ['in' => false])->assertOk();
+        $this->actingAs($admin)->putJson("/api/home-groups/{$g->id}/members", ['ids' => $g->people()->pluck('users.id')->reject(fn ($id) => $id === $all[1]->id)->values()->all()])->assertOk();
+        $this->postJson('/api/home-groups', ['name' => 'Sinza', 'area' => 'Sinza', 'weekday' => 3, 'start_time' => '18:00'])->assertOk();
+        $this->actingAs($all[2])->postJson('/api/home-groups/'.HomeGroup::max('id').'/join', ['in' => true])->assertOk();
+        app(Reminders::class)->run();
+        $this->assertSame([], array_intersect([$all[0]->id, $all[1]->id, $all[2]->id], $g->people()->pluck('users.id')->all()));
+        // closed by an administrator, it is not made again; it cannot be deleted
+        $this->actingAs($admin)->deleteJson("/api/home-groups/{$g->id}")->assertStatus(409);
+        $this->getJson('/api/home-groups')->assertJsonPath('from', 10);
+        $g->update(['is_open' => false]);
+        $this->person()->update(['region' => 'Mbeya']);
+        $this->assertSame([1, 8], [HomeGroup::where('region', 'Mbeya')->count(), $g->people()->count()]);
+    }
+
+    /** Guardians are leaders, only an administrator appoints them, and one may have several groups. */
+    public function test_one_leader_guards_many_groups(): void
+    {
+        [$admin, $lead, $other, $m] = [$this->person('admin'), $this->person('leader'), $this->person('leader'), $this->person()];
+        [$a, $b, $c] = collect(['Mbeya', 'Mwanza', 'Dodoma'])->map(fn ($r) => HomeGroup::create(['name' => "KDTC $r", 'area' => $r, 'region' => $r]))->all();
+        $put = fn ($who, $ids) => $this->putJson('/api/home-groups/guardian', ['leader_id' => $who->id, 'ids' => $ids]);
+        $this->actingAs($lead);
+        $put($lead, [$a->id])->assertForbidden();
+        $this->actingAs($admin);
+        $put($m, [$a->id])->assertJsonValidationErrors('leader_id');
+        $this->putJson("/api/home-groups/{$a->id}", ['name' => 'KDTC Mbeya', 'region' => 'Mbeya', 'leader_id' => $m->id])->assertJsonValidationErrors('leader_id');
+        $put($lead, [$a->id, $b->id])->assertOk();
+        $this->assertSame([$lead->id, $lead->id, null], HomeGroup::orderBy('id')->pluck('leader_id')->all());
+        $this->assertSame(2, $this->said($lead, 'home-groups'));
+        $this->assertSame([true, true], collect($this->actingAs($lead)->getJson('/api/home-groups')->json('groups'))->where('leading', true)->pluck('can_lead')->all());
+        // the other leader takes one of them, and the chat follows
+        $this->actingAs($admin);
+        $put($other, [$b->id, $c->id])->assertOk();
+        $put($lead, [])->assertOk();
+        $this->assertSame([null, $other->id, $other->id], HomeGroup::orderBy('id')->pluck('leader_id')->all());
+        $this->assertSame([$other->id => 'leader'], \App\Models\Participant::where('conversation_id', $b->fresh()->conversation_id)->pluck('role', 'user_id')->all());
+    }
+
+    public function test_the_test_before_a_class_is_compared_with_the_one_after(): void
+    {
+        [$admin, $s, $late] = [$this->person('admin'), $this->person(), $this->person()];
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => now()->toDateString(), 'lessons' => 10, 'is_open' => true, 'enrolling' => true])->fresh();
+        $class->students()->attach([$s->id, $late->id]);
+        $url = "/api/classes/{$class->id}/pretest";
+        $this->actingAs($s)->getJson($url)->assertForbidden();   // not open yet
+        $this->putJson($url, ['open' => true])->assertForbidden();
+        $this->actingAs($admin)->putJson($url, ['open' => true])->assertOk();
+        $this->assertSame(1, Notice::where('user_id', $s->id)->where('text_sw', 'like', 'Kabla ya Wito%')->count());
+        $bank = collect($this->getJson("/api/classes/{$class->id}/test/all")->json('questions'))->keyBy('sw');
+        $fill = fn (array $sheet, int $good) => array_map(fn ($q, $i) => collect($q['answers'])->search(fn ($a) => ($a['sw'] === $bank[$q['sw']]['answers_sw'][0]) === ($i < $good)), $sheet['questions'], array_keys($sheet['questions']));
+
+        $this->actingAs($s)->getJson('/api/classes')->assertJsonPath('classes.0.test.pre.now', true);
+        $sheet = $this->getJson($url)->assertOk()->json();
+        $this->assertCount(20, $sheet['questions']);
+        $r = $this->postJson($url, ['version' => $sheet['version'], 'answers' => $fill($sheet, 8)])->assertOk()->assertJsonPath('result.percent', 40)->json('result');
+        $this->assertSame(['on', 'percent', 'right', 'total'], collect($r)->keys()->sort()->values()->all());   // only the mark is told
+        $this->postJson($url, ['version' => $sheet['version'], 'answers' => $fill($sheet, 20)])->assertStatus(409);   // once
+        $this->getJson($url)->assertJsonPath('questions', [])->assertJsonPath('mine.percent', 40);
+        // whoever has begun the lessons is too late
+        app(\App\Services\ClassProgress::class)->mark($class, 1, $late, true);
+        $this->actingAs($late)->getJson($url)->assertForbidden();
+
+        $test = "/api/classes/{$class->id}/test";
+        $class->update(['test_open' => true]);
+        $this->actingAs($admin)->postJson("/api/classes/{$class->id}/weeks/10/activate", ['active' => true])->assertOk();
+        $after = $this->actingAs($s)->getJson($test)->assertOk()->json();
+        $this->assertSame([], array_intersect(array_column($sheet['questions'], 'sw'), array_column($after['questions'], 'sw')));   // other questions
+        $this->postJson($test, ['version' => $after['version'], 'answers' => $fill($after, 14)])->assertJsonPath('growth.before', 40)->assertJsonPath('growth.after', 70)->assertJsonPath('growth.change', 30);
+        $again = $this->getJson($test)->json();
+        $this->postJson($test, ['version' => $again['version'], 'answers' => $fill($again, 20)])->assertJsonPath('growth.after', 70)->assertJsonPath('growth.best', 100);   // still the first try
+        $this->assertCount(10, $this->getJson($test)->json('growth.lessons'));
+
+        $report = $this->actingAs($admin)->getJson("$test/all")->assertJsonPath('students.0.before', 40)->json('growth');
+        $this->assertSame(['improved', 'lessons', 'students'], array_column($report, 'key'));
+        $this->assertSame([$s->name, 40, 70, '+30', 100], $report[2]['rows'][0]);
+        $this->get("/export/class-comparison/{$class->id}.docx")->assertOk();
+        $this->actingAs($s)->get("/export/class-comparison/{$class->id}.docx")->assertForbidden();
+        $block = app(\App\Services\Together::class)->improved(now()->toImmutable()->subDay(), now()->toImmutable());
+        $this->assertSame([['Wito', 'Wito'], 1, 40, 70, '+30', 1], $block['rows'][0]);
+        $this->assertSame([], app(\App\Services\Together::class)->improved(now()->toImmutable()->subDays(9), now()->toImmutable()->subDays(2))['rows']);
     }
 
     public function test_ready_questions_cover_every_lesson(): void

@@ -104,6 +104,8 @@ class StudyClass extends Model
         return ['picture' => null, 'picture_en' => null];
     }
 
+    public function preTests() { return $this->hasMany(PreTest::class); }
+
     public function testResults() { return $this->hasMany(TestResult::class); }
 
     public function weeks() { return $this->hasMany(ClassWeek::class)->orderBy('week'); }

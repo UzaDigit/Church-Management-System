@@ -273,6 +273,7 @@ Route::prefix('api')->group(function () {
 
         Route::get('home-groups', [HomeGroupController::class, 'index']);
         Route::post('home-groups', [HomeGroupController::class, 'save']);
+        Route::put('home-groups/guardian', [HomeGroupController::class, 'guard']);
         Route::put('home-groups/{group}', [HomeGroupController::class, 'save']);
         Route::delete('home-groups/{group}', [HomeGroupController::class, 'destroy']);
         Route::post('home-groups/{group}/join', [HomeGroupController::class, 'join']);
@@ -292,6 +293,9 @@ Route::prefix('api')->group(function () {
 
         Route::get('classes/{class}/test', [TestController::class, 'show']);
         Route::post('classes/{class}/test', [TestController::class, 'answer']);
+        Route::get('classes/{class}/pretest', [TestController::class, 'pre']);
+        Route::post('classes/{class}/pretest', [TestController::class, 'answerPre']);
+        Route::put('classes/{class}/pretest', [TestController::class, 'openPre']);
         Route::get('classes/{class}/test/all', [TestController::class, 'manage']);
         Route::put('classes/{class}/test', [TestController::class, 'save']);
         Route::delete('classes/{class}/test', [TestController::class, 'reset']);
@@ -474,6 +478,7 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('budget.csv', [BudgetController::class, 'export']);
     Route::get('calling-sample.docx', [CallingController::class, 'word']);
     Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
+    Route::get('class-comparison/{class}.docx', [TestController::class, 'word'])->whereNumber('class');
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);
     Route::get('backup/{backup}', [AutomationController::class, 'download'])->whereNumber('backup')->middleware('can:admin');
     Route::get('certificate-sample', [CertificateController::class, 'sampleFile'])->middleware('can:admin');

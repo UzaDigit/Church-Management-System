@@ -14,10 +14,13 @@ class Reminders
 {
     public function run(): void
     {
-        foreach (['duties', 'meetings', 'quiet', 'groups', 'places'] as $step) {
+        foreach (['regions', 'duties', 'meetings', 'quiet', 'groups', 'places'] as $step) {
             rescue(fn () => $this->$step());
         }
     }
+
+    /** The groups of the regions, in case something was missed when a person was approved. */
+    public function regions(): void { app(HomeGroups::class)->run(); }
 
     /** Two days before, to everyone who has not said no. */
     public function duties(): void

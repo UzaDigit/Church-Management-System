@@ -317,7 +317,7 @@ class Analytics
         $growth = $this->growth->overview($this->to);
 
         return [
-            'tests' => [$this->together->tests($this->from, $this->to)],
+            'tests' => [$this->together->tests($this->from, $this->to), $this->together->improved($this->from, $this->to)],
             'lessons' => $this->by(DB::table('lesson_progress'), 'created_at'), 'graduates' => $this->spread($users->pluck('completed_on')->filter()->map(fn ($d) => [substr($d, 0, 10), 1])),
             'certificates' => $this->by(Certificate::valid(), 'awarded_on'), 'readers' => $this->people($reads), 'chapters' => $this->spread($reads->countBy('day')->map(fn ($n, $d) => [$d, $n])->values()),
             // How far the members have come: a person at week 6 also passed weeks 1 to 5.

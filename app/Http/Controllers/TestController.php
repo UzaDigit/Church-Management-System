@@ -3,17 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditEntry;
-use App\Models\Notice;
+use App\Models\PreTest;
 use App\Models\StudyClass;
 use App\Models\TestResult;
 use App\Models\User;
 use App\Services\ClassTest;
+use App\Services\Improvement;
 use Illuminate\Http\Request;
 
 /** The test of a class (App\Services\ClassTest). Students take it after the last lesson; teachers see the results; only an administrator writes and opens it. */
 class TestController extends Controller
 {
-    public function __construct(private ClassTest $test) {}
+    public function __construct(private ClassTest $test, private Improvement $improvement) {}
 
     /** For a student: the questions, and how the last one went. */
     public function show(Request $request, StudyClass $class)
@@ -23,17 +24,72 @@ class TestController extends Controller
         $mine = $this->test->result($class, TestResult::where(['study_class_id' => $class->id, 'user_id' => $me->id])->first());
 
         // Whoever has passed gets no more questions.
-        return ($mine['passed'] ?? false ? ['questions' => [], 'pass' => ClassTest::pass(), 'lessons' => $this->test->lessons($class)] : $this->test->sheet($class, $me)) + ['mine' => $mine];
+        return ($mine['passed'] ?? false ? ['questions' => [], 'pass' => ClassTest::pass(), 'lessons' => $this->test->lessons($class)] : $this->test->sheet($class, $me)) + ['mine' => $mine, 'growth' => $this->improvement->of($class, $me->id)];
     }
 
     public function answer(Request $request, StudyClass $class)
     {
         $me = $request->user();
         abort_unless($this->test->isFor($class, $me), 403);
-        $data = $request->validate(['version' => 'required|string', 'answers' => 'required|array|max:600', 'answers.*' => 'required|integer|min:0|max:9'], ['answers.required' => __('Please answer every question.'), 'answers.*.required' => __('Please answer every question.')]);
-        $row = $this->test->mark($class, $me, $data['version'], array_values($data['answers']));
+        $row = $this->test->mark($class, $me, ...$this->sent($request));
 
-        return $this->done('', ['result' => $this->test->result($class, $row)]);
+        return $this->done('', ['result' => $this->test->result($class, $row), 'growth' => $this->improvement->of($class, $me->id)]);
+    }
+
+    /** The test before the class: the questions, or the mark when it was taken. */
+    public function pre(Request $request, StudyClass $class)
+    {
+        $me = $request->user();
+        if ($mine = $this->test->preResult(PreTest::where(['study_class_id' => $class->id, 'user_id' => $me->id])->first())) {
+            return ['questions' => [], 'lessons' => [], 'mine' => $mine];
+        }
+        abort_unless($this->test->isForPre($class, $me), 403, __('This test is taken before the first lesson.'));
+
+        return $this->test->preSheet($class, $me) + ['mine' => null];
+    }
+
+    public function answerPre(Request $request, StudyClass $class)
+    {
+        $me = $request->user();
+        abort_unless($this->test->isForPre($class, $me), 403, __('This test is taken before the first lesson.'));
+        $row = $this->test->preMark($class, $me, ...$this->sent($request));
+
+        return $this->done('', ['result' => $this->test->preResult($row)]);
+    }
+
+    /** @return array{0: string, 1: array} */
+    private function sent(Request $request): array
+    {
+        $data = $request->validate(['version' => 'required|string', 'answers' => 'required|array|max:600', 'answers.*' => 'required|integer|min:0|max:9'], ['answers.required' => __('Please answer every question.'), 'answers.*.required' => __('Please answer every question.')]);
+
+        return [$data['version'], array_values($data['answers'])];
+    }
+
+    /** Opens or closes the test before the class. Like the other one, it needs a question for every lesson. */
+    public function openPre(Request $request, StudyClass $class)
+    {
+        abort_unless($request->user()->managesClasses(), 403);
+        $on = $request->validate(['open' => 'required|boolean'])['open'];
+        abort_if($on && ($missing = $this->test->missing($class)), 422, __('The test must cover every lesson. No question yet for: :n', ['n' => implode(', ', $missing ?? [])]));
+        $was = (bool) $class->pre_open;
+        $class->update(['pre_open' => $on]);
+        if ($was !== $on) {
+            AuditEntry::record($on ? 'Opened the test before a class' : 'Closed the test before a class', $class->name);
+            $on && $this->test->tellPre($class);
+        }
+
+        return $this->done(__('Saved'));
+    }
+
+    /** The comparison of the class in Word. */
+    public function word(Request $request, StudyClass $class)
+    {
+        abort_unless($this->teaches($request->user(), $class), 403);
+        $path = tempnam(sys_get_temp_dir(), 'kdtc');
+        app(\App\Documents\ReportDocument::class)->improvement(app()->isLocale('sw') ? $class->name : $class->english(), $this->improvement->report($class, $this->test->lessons($class)), $path);
+        AuditEntry::record('Downloaded the comparison of a class', $class->name);
+
+        return response()->download($path, 'KDTC-kabla-na-baada-'.$class->id.'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
     /** For those who teach: every question with its right answer, and how each student did. */
@@ -41,10 +97,11 @@ class TestController extends Controller
     {
         abort_unless($this->teaches($request->user(), $class), 403);
         $rows = TestResult::where('study_class_id', $class->id)->get()->keyBy('user_id');
+        $pre = PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('percent', 'user_id');
 
-        return ['questions' => $this->test->questions($class), 'own' => $class->test !== null, 'open' => (bool) $class->test_open, 'missing' => $this->test->missing($class), 'pass' => ClassTest::pass(), 'each' => (int) \App\Support\Operating::get('test_each'),
+        return ['questions' => $this->test->questions($class), 'own' => $class->test !== null, 'open' => (bool) $class->test_open, 'pre_open' => (bool) $class->pre_open, 'growth' => $this->improvement->report($class, $this->test->lessons($class)), 'missing' => $this->test->missing($class), 'pass' => ClassTest::pass(), 'each' => (int) \App\Support\Operating::get('test_each'),
             'lessons' => $this->test->lessons($class),
-            'students' => $class->students()->orderBy('name')->get(['users.id', 'name'])->map(fn ($s) => $s->only(['id', 'name']) + ['best' => ($rows[$s->id]->tries ?? 0) ? $rows[$s->id]->best : null, 'tries' => $rows[$s->id]->tries ?? 0, 'passed' => (bool) ($rows[$s->id]->passed_at ?? null), 'weak' => isset($rows[$s->id]) ? $this->test->weak($rows[$s->id]) : []])];
+            'students' => $class->students()->orderBy('name')->get(['users.id', 'name'])->map(fn ($s) => $s->only(['id', 'name']) + ['before' => $pre[$s->id] ?? null, 'best' => ($rows[$s->id]->tries ?? 0) ? $rows[$s->id]->best : null, 'tries' => $rows[$s->id]->tries ?? 0, 'passed' => (bool) ($rows[$s->id]->passed_at ?? null), 'weak' => isset($rows[$s->id]) ? $this->test->weak($rows[$s->id]) : []])];
     }
 
     /** The questions, and whether the students may take it. It opens only when every lesson has at least one question. */
@@ -65,6 +122,7 @@ class TestController extends Controller
             $this->refuse('open', __('The test must cover every lesson. No question yet for: :n', ['n' => implode(', ', $missing)]));
         }
         $class->test_open = $data['open'];
+        $missing && $class->pre_open = false;
         $class->save();
         if ($was !== $data['open']) {
             AuditEntry::record($data['open'] ? 'Opened the test of a class' : 'Closed the test of a class', $class->name);
@@ -78,7 +136,7 @@ class TestController extends Controller
     public function reset(Request $request, StudyClass $class)
     {
         abort_unless($request->user()->managesClasses(), 403);
-        $class->update(['test' => null] + ($this->test->ready($class) ? [] : ['test_open' => false]));
+        $class->update(['test' => null] + ($this->test->ready($class) ? [] : ['test_open' => false, 'pre_open' => false]));
 
         return $this->done(__('Saved'));
     }

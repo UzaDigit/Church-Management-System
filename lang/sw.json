@@ -379,5 +379,9 @@
     "There are already ten proposals. Choose one of them first.": "Tayari kuna mapendekezo kumi. Chagueni moja kwanza.",
     "Your proposal was sent to the group.": "Pendekezo lako limetumwa kwa kikundi.",
     "That day has passed.": "Siku hiyo imepita.",
-    "Confirmed. The group has been told.": "Pamethibitishwa. Kikundi kimejulishwa."
+    "Confirmed. The group has been told.": "Pamethibitishwa. Kikundi kimejulishwa.",
+    "You have already taken this test. It is taken once.": "Tayari umefanya jaribio hili. Hufanywa mara moja.",
+    "This test is taken before the first lesson.": "Jaribio hili hufanywa kabla ya somo la kwanza.",
+    "The system would make this group again. Close it instead.": "Mfumo utakiunda tena kikundi hiki. Kifunge badala yake.",
+    "A guardian must be a leader. Make this person a leader first, under Members.": "Mlezi lazima awe kiongozi. Mfanye mtu huyu kuwa kiongozi kwanza, kwenye Wanachama."
 }

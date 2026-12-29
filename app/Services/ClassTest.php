@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Lesson;
 use App\Models\Notice;
+use App\Models\PreTest;
 use App\Models\StudyClass;
 use App\Models\TestResult;
 use App\Models\User;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * The test of a class: questions from every lesson, marked at once. The questions are the class's own (study_classes.test) or the ready ones (config/tests.php).
  * A question: week, sw, en, answers_sw, answers_en; the first answer is the right one. A student may try as often as he needs until he passes, and every try
- * brings other questions in another order. After passing he sees the right answers; before that only which of his were wrong.
+ * brings other questions in another order. Before the class the same bank gives a test taken once (PreTest), which Improvement compares with the first try. After passing he sees the right answers; before that only which of his were wrong.
  */
 class ClassTest
 {
@@ -79,14 +80,26 @@ class ClassTest
         $all = $this->questions($class);
         $row = TestResult::firstOrCreate(['study_class_id' => $class->id, 'user_id' => $user->id])->refresh();
         if (($row->sheet['version'] ?? null) !== $this->version($all)) {
-            $before = array_column($row->result ?? [], 'sw');
-            $drawn = collect($all)->map(fn ($q, $i) => ['i' => $i, 'week' => $q['week'], 'seen' => in_array($q['sw'], $before, true)])->shuffle()->sortBy(fn ($x) => (int) $x['seen'])
-                ->groupBy('week')->flatMap(fn ($some) => $some->take((int) Operating::get('test_each')))->shuffle();
-            $row->update(['sheet' => ['version' => $this->version($all), 'key' => bin2hex(random_bytes(8)), 'rows' => $drawn->map(fn ($x) => [$x['i'], collect(array_keys($all[$x['i']]['answers_sw']))->shuffle()->all()])->values()->all()]]);
+            // The first time, those of the test before the class are the ones already seen.
+            $before = array_column($row->result ?? PreTest::where(['study_class_id' => $class->id, 'user_id' => $user->id])->first()?->result ?? [], 'sw');
+            $row->update(['sheet' => $this->draw($all, $before)]);
         }
 
-        return ['version' => $row->sheet['key'], 'pass' => self::pass(), 'lessons' => $this->lessons($class),
-            'questions' => array_map(fn ($r) => ['sw' => $all[$r[0]]['sw'], 'en' => $all[$r[0]]['en'] ?? $all[$r[0]]['sw'], 'answers' => array_map(fn ($k) => ['sw' => $all[$r[0]]['answers_sw'][$k], 'en' => $all[$r[0]]['answers_en'][$k] ?? $all[$r[0]]['answers_sw'][$k]], $r[1])], $row->sheet['rows'])];
+        return ['version' => $row->sheet['key'], 'pass' => self::pass(), 'lessons' => $this->lessons($class), 'questions' => $this->shown($all, $row->sheet)];
+    }
+
+    private function draw(array $all, array $before = []): array
+    {
+        $drawn = collect($all)->map(fn ($q, $i) => ['i' => $i, 'week' => $q['week'], 'seen' => in_array($q['sw'], $before, true)])->shuffle()->sortBy(fn ($x) => (int) $x['seen'])
+            ->groupBy('week')->flatMap(fn ($some) => $some->take((int) Operating::get('test_each')))->shuffle();
+
+        return ['version' => $this->version($all), 'key' => bin2hex(random_bytes(8)), 'rows' => $drawn->map(fn ($x) => [$x['i'], collect(array_keys($all[$x['i']]['answers_sw']))->shuffle()->all()])->values()->all()];
+    }
+
+    /** The questions of a sheet as the student sees them, without saying which answer is right. */
+    private function shown(array $all, array $sheet): array
+    {
+        return array_map(fn ($r) => ['sw' => $all[$r[0]]['sw'], 'en' => $all[$r[0]]['en'] ?? $all[$r[0]]['sw'], 'answers' => array_map(fn ($k) => ['sw' => $all[$r[0]]['answers_sw'][$k], 'en' => $all[$r[0]]['answers_en'][$k] ?? $all[$r[0]]['answers_sw'][$k]], $r[1])], $sheet['rows']);
     }
 
     /** Marks the sheet that was drawn for this person. $answers: the place of the chosen answer, for each question in the order of the sheet. */
@@ -96,23 +109,77 @@ class ClassTest
             $all = $this->questions($class);
             $row = TestResult::where(['study_class_id' => $class->id, 'user_id' => $user->id])->lockForUpdate()->first();
             abort_if($row?->passed_at, 409, __('You have already passed this test.'));
-            abort_unless(($row?->sheet['key'] ?? null) === $key && $row->sheet['version'] === $this->version($all), 409, __('The questions have changed. Open the test again.'));
-            if (count($answers) !== count($row->sheet['rows'])) {
-                throw ValidationException::withMessages(['answers' => __('Please answer every question.')]);
-            }
-            $rows = [];
-            foreach ($row->sheet['rows'] as $n => [$i, $order]) {
-                $q = $all[$i];
-                $mine = $order[$answers[$n] ?? -1] ?? null;
-                // The words are kept, so an old result still reads right after a question is changed.
-                $rows[] = ['week' => $q['week'], 'sw' => $q['sw'], 'en' => $q['en'], 'ok' => $mine === 0, 'mine' => $mine === null ? null : [$q['answers_sw'][$mine], $q['answers_en'][$mine] ?? null], 'right' => [$q['answers_sw'][0], $q['answers_en'][0] ?? null]];
-            }
-            $percent = (int) floor(count(array_filter($rows, fn ($r) => $r['ok'])) * 100 / count($rows));
-            $row->update(['best' => max($percent, $row->best), 'last' => $percent, 'tries' => $row->tries + 1, 'result' => $rows, 'sheet' => null, 'passed_at' => $percent >= self::pass() ? now() : null]);
+            [$rows, $percent] = $this->grade($all, $row?->sheet, $key, $answers);
+            $row->update(['best' => max($percent, $row->best), 'last' => $percent, 'tries' => $row->tries + 1, 'result' => $rows, 'sheet' => null, 'passed_at' => $percent >= self::pass() ? now() : null]
+                + ($row->tries ? [] : ['first' => $percent, 'first_result' => $rows, 'first_at' => now()]));
             $row->passed_at && $this->graduate($class, $user);
 
             return $row;
         });
+    }
+
+    /** @return array{0: array, 1: int} every question with what was answered, and the percent */
+    private function grade(array $all, ?array $sheet, string $key, array $answers): array
+    {
+        abort_unless(($sheet['key'] ?? null) === $key && $sheet['version'] === $this->version($all), 409, __('The questions have changed. Open the test again.'));
+        if (count($answers) !== count($sheet['rows'])) {
+            throw ValidationException::withMessages(['answers' => __('Please answer every question.')]);
+        }
+        $rows = [];
+        foreach ($sheet['rows'] as $n => [$i, $order]) {
+            $q = $all[$i];
+            $mine = $order[$answers[$n] ?? -1] ?? null;
+            // The words are kept, so an old result still reads right after a question is changed.
+            $rows[] = ['week' => $q['week'], 'sw' => $q['sw'], 'en' => $q['en'], 'ok' => $mine === 0, 'mine' => $mine === null ? null : [$q['answers_sw'][$mine], $q['answers_en'][$mine] ?? null], 'right' => [$q['answers_sw'][0], $q['answers_en'][0] ?? null]];
+        }
+
+        return [$rows, (int) floor(count(array_filter($rows, fn ($r) => $r['ok'])) * 100 / count($rows))];
+    }
+
+    // ---------- Before the class ----------
+
+    /** Once, by a student who has not taken any lesson yet. */
+    public function isForPre(StudyClass $class, User $user, ?int $taken = null): bool
+    {
+        return $class->pre_open && $class->is_open && $user->isActive() && $class->students()->whereKey($user->id)->exists() && ($taken ?? count(ClassProgress::taken($class, [$user->id])[$user->id] ?? [])) === 0
+            && $this->questions($class) !== [] && ! TestResult::where(['study_class_id' => $class->id, 'user_id' => $user->id])->where('tries', '>', 0)->exists();
+    }
+
+    public function preSheet(StudyClass $class, User $user): array
+    {
+        $all = $this->questions($class);
+        $row = PreTest::firstOrCreate(['study_class_id' => $class->id, 'user_id' => $user->id])->refresh();
+        if (($row->sheet['version'] ?? null) !== $this->version($all)) {
+            $row->update(['sheet' => $this->draw($all)]);
+        }
+
+        return ['version' => $row->sheet['key'], 'lessons' => $this->lessons($class), 'questions' => $this->shown($all, $row->sheet)];
+    }
+
+    public function preMark(StudyClass $class, User $user, string $key, array $answers): PreTest
+    {
+        return DB::transaction(function () use ($class, $user, $key, $answers) {
+            $row = PreTest::where(['study_class_id' => $class->id, 'user_id' => $user->id])->lockForUpdate()->first();
+            abort_if($row?->taken_at, 409, __('You have already taken this test. It is taken once.'));
+            [$rows, $percent] = $this->grade($this->questions($class), $row?->sheet, $key, $answers);
+            $row->update(['percent' => $percent, 'result' => $rows, 'sheet' => null, 'taken_at' => now()]);
+
+            return $row;
+        });
+    }
+
+    /** Only the mark: neither which answers were wrong nor the right ones. */
+    public function preResult(?PreTest $row): ?array
+    {
+        return $row?->taken_at ? ['percent' => $row->percent, 'right' => count(array_filter($row->result, fn ($r) => $r['ok'])), 'total' => count($row->result), 'on' => $row->taken_at->toDateString()] : null;
+    }
+
+    /** Students who have not begun hear that the test before the class is open. */
+    public function tellPre(StudyClass $class): void
+    {
+        $ids = $class->students()->pluck('users.id')->diff(PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('user_id'));
+        $began = array_keys(ClassProgress::taken($class, $ids));
+        Notice::send($ids->diff($began), 'Before '.$class->english().' begins, take a short test, once. After the class you will see how much you have learned.', 'Kabla ya '.$class->name.' kuanza, fanya jaribio fupi, mara moja. Baada ya darasa utaona ulivyojifunza.', 'classes', 'class_test');
     }
 
     /** Whoever has enough lessons and has now passed graduates at once. */

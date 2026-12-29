@@ -146,6 +146,16 @@ class ReportDocument
         }
     }
 
+    /** What the students of one class knew before it and after it (App\Services\Improvement). */
+    public function improvement(string $class, array $blocks, string $path): void
+    {
+        $title = $this->t('Before and after the class', 'Kabla na baada ya darasa');
+        $this->d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
+        $this->d->cover('Kingdom Discipleship Training Centre', $title, $class, $this->t('Made on ', 'Imetolewa ').$this->date(now()->toDateString()));
+        $this->blocks($blocks);
+        $this->d->save($path);
+    }
+
     /** @param array $report from ReportParts::only: a part that is not in 'parts' is not there at all */
     public function organisation(array $report, string $path): void
     {
@@ -229,7 +239,7 @@ class ReportDocument
             if (isset($r['certificates'])) {
                 $d->text($this->t('Certificates given in this period: ', 'Vyeti vilivyotolewa kipindi hiki: ').$r['certificates']['given'].' · '.$this->t('in total: ', 'jumla: ').$r['certificates']['all']);
             }
-            ($r['tests'][0]['rows'] ?? null) && $this->blocks($r['tests']);
+            collect($r['tests'] ?? [])->contains(fn ($b) => $b['rows']) && $this->blocks($r['tests']);
         }
 
         if ($has('together') && isset($r['together'])) {

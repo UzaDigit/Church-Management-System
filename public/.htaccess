@@ -1,3 +1,8 @@
+# The books of the Bible and the lists of places are JSON files; packed they use a third of the data.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/json
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

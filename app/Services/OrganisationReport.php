@@ -48,7 +48,7 @@ class OrganisationReport
             'leaders' => Leader::listed()->map(fn ($l) => collect($l)->only(['name', 'role_sw', 'role_en', 'is_head', 'team'])->all()),
             'profile' => $this->profile(),
             'classes' => $this->classes($a, $b),
-            'tests' => [$this->together->tests($from, $to)],
+            'tests' => [$this->together->tests($from, $to), $this->together->improved($from, $to)],
             'together' => $this->together->people($from, $to),
             'reach' => [$this->together->reach($from, $to)],
             'budget' => [$this->together->budget($to)],

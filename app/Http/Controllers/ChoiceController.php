@@ -67,6 +67,9 @@ class ChoiceController extends Controller
             if (($changed['test_pass'] ?? 101) < $before['test_pass']) {
                 app(\App\Services\ClassTest::class)->again();
             }
+            if (($changed['group_from'] ?? 501) < $before['group_from']) {
+                app(\App\Services\HomeGroups::class)->run();
+            }
             // Fewer weeks are needed now, so some have enough already. Nobody loses a certificate when more are needed.
             if (($changed['graduate_weeks'] ?? 99) < $before['graduate_weeks']) {
                 User::active()->whereNull('completed_on')->where('weeks_completed', '>=', $changed['graduate_weeks'])->get()->each(fn (User $u) => $u->setWeeks($u->weeks_completed));

@@ -45,7 +45,7 @@ return [
         'graduate' => ['in' => 'classes', 'sw' => 'Kuhitimu na cheti kuwa tayari', 'en' => 'Graduation, certificate ready', 'to' => $all, 'email' => $all],
         'class_teacher' => ['in' => 'classes', 'sw' => 'Umepangiwa kufundisha', 'en' => 'You were given a class to teach', 'to' => $all, 'email' => $all],
         'class_joined' => ['in' => 'classes', 'sw' => 'Mwanachama amejiunga na darasa', 'en' => 'A member joined a class', 'to' => $all, 'email' => []],
-        'class_test' => ['in' => 'classes', 'sw' => 'Jaribio la darasa limefunguliwa', 'en' => 'The test of a class is open', 'to' => $all, 'email' => []],
+        'class_test' => ['in' => 'classes', 'sw' => 'Jaribio la kabla au baada ya darasa limefunguliwa', 'en' => 'The test before or after a class is open', 'to' => $all, 'email' => []],
         'class_week' => ['in' => 'classes', 'sw' => 'Wiki mpya ya darasa imefunguliwa', 'en' => 'A new class week is open', 'to' => $all, 'email' => []],
 
         'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limefutwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],

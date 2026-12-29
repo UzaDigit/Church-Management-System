@@ -87,7 +87,7 @@ class Together
         return $this->block('groups', 'Home groups', 'Vikundi vya nyumbani', [
             ['Groups', 'Vikundi', $groups->where('is_open', true)->count(), null], ['People in groups', 'Watu kwenye vikundi', $groups->where('is_open', true)->sum('people_count'), ['grouped', []]], ['Meetings held', 'Mikutano iliyofanyika', $held->count(), ['groupweeks', []]], ['Average attendance', 'Wastani wa mahudhurio', $average($held), null],
             ['Visitors', 'Wageni', $held->sum('visitors'), ['groupweeks', ['is' => 'visitors']]], ['Received Jesus', 'Walimpokea Yesu', $held->sum('saved'), ['groupweeks', ['is' => 'saved']]],
-        ], [['Group', 'Kikundi'], ['Leader', 'Kiongozi'], ['People', 'Watu'], ['Meetings', 'Mikutano'], ['Average', 'Wastani'], ['Visitors', 'Wageni'], ['Received Jesus', 'Walimpokea Yesu']],
+        ], [['Group', 'Kikundi'], ['Guardian', 'Mlezi'], ['People', 'Watu'], ['Meetings', 'Mikutano'], ['Average', 'Wastani'], ['Visitors', 'Wageni'], ['Received Jesus', 'Walimpokea Yesu']],
             $groups->filter(fn ($g) => $g->is_open || $held->contains('home_group_id', $g->id))->map(fn ($g) => [$g->name.($g->region && ! str_contains($g->name, $g->region) ? " ({$g->region})" : ''), $g->leader?->name ?? '–', $g->people_count, ($mine = $held->where('home_group_id', $g->id))->count(), $average($mine), $mine->sum('visitors'), $mine->sum('saved')]));
     }
 
@@ -120,6 +120,14 @@ class Together
 
                 return [[$classes[$id]->english(), $classes[$id]->name], $g->count(), $g->whereNotNull('passed_at')->count(), (int) round($g->avg('best')), $weak ?: '–'];
             }), ['Pass mark: '.ClassTest::pass().'%. A student needs it, and '.\App\Support\Operating::get('graduate_weeks').' lessons, to graduate.', 'Alama ya kufaulu: '.ClassTest::pass().'%. Mwanafunzi anahitaji kuifikia, pamoja na masomo '.\App\Support\Operating::get('graduate_weeks').', ili ahitimu.']);
+    }
+
+    /** What students knew before a class and after it, for those who first took the test after it in this period. */
+    public function improved(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $this->span($from, $to);
+
+        return app(Improvement::class)->classes(fn ($q) => $q->whereBetween('first_at', [$this->a.' 00:00:00', $this->b.' 23:59:59']));
     }
 
     /** Pictures, announcements and chat, counted only. */

@@ -38,7 +38,7 @@ class ClassController extends Controller
         $me = $request->user();
         $manage = $me->managesClasses();
         $lessons = Lesson::inOrder()->get()->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'students.classCertificates', 'graduates:id', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id', 'testResults'])->orderByDesc('is_open')->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')
+        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'students.classCertificates', 'graduates:id', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id', 'testResults', 'preTests:id,study_class_id,user_id,percent,taken_at'])->orderByDesc('is_open')->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('teacher_id', $me->id)->orWhereHas('weeks', fn ($w) => $w->where('teacher_id', $me->id))->orWhereHas('students', fn ($s) => $s->whereKey($me->id))))->get();
         $journey = ClassProgress::taken(new StudyClass, $classes->filter->isJourney()->flatMap->students->pluck('id')->push($me->id)->unique());
 
@@ -73,7 +73,11 @@ class ClassController extends Controller
         $t = app(\App\Services\ClassTest::class);
         $mine = $c->testResults->firstWhere('user_id', $me->id);
 
-        return ['open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $teaches && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
+        $pre = $c->preTests->firstWhere('user_id', $me->id);
+        $pre = ['open' => (bool) $c->pre_open, 'percent' => $pre?->taken_at ? $pre->percent : null, 'now' => $enrolled && $c->is_open && $c->pre_open && ! $pre?->taken_at && $taken === 0 && ! $mine?->tries && $t->size($c) > 0]
+            + ($teaches ? ['n' => $c->preTests->whereNotNull('taken_at')->count()] : []);
+
+        return ['pre' => $pre, 'first' => $mine?->first, 'open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $teaches && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
             + ($teaches ? ['passed_n' => $c->testResults->whereNotNull('passed_at')->count(), 'taken_n' => $c->testResults->where('tries', '>', 0)->count()] : []);
     }
 
