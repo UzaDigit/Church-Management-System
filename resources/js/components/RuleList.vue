@@ -9,7 +9,7 @@ const form = useForm({}); const fresh = () => form.reset(Object.fromEntries(prop
 watch(() => props.rules, fresh, { immediate: true });
 const save = async () => {
     const weeks = props.rules.find((r) => r.key === 'graduate_weeks');
-    if (weeks && form.data.graduate_weeks < weeks.value && !await ask(t('Fewer weeks: members who already have enough in a class graduate now; those of the Purpose Discovery Journey get a certificate. Go on?', 'Wiki zinapungua: waliofikisha idadi hiyo kwenye darasa watahitimu sasa; wa Safari ya Kugundua Kusudi watapata na cheti. Uendelee?'))) return;
+    if (weeks && form.data.graduate_weeks < weeks.value && !await ask(t('Fewer weeks: members who already have enough in a class graduate now and get its certificate. Go on?', 'Wiki zinapungua: waliofikisha idadi hiyo kwenye darasa watahitimu sasa na kupata cheti chake. Uendelee?'))) return;
     const flat = form.data; form.data = { rules: flat }; const done = await form.send('PUT', 'settings/rules'); form.data = flat;
     if (done) emit('saved'); else form.errors = Object.fromEntries(Object.entries(form.errors).map(([k, v]) => [k.replace('rules.', ''), v]));
 };

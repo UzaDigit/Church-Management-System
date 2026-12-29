@@ -26,7 +26,6 @@ const enter = async (c, always = false) => { const same = shown.value === c.id &
 // "Go to the class" in a programme leads here.
 const called = (e) => { const c = data.value?.classes.find((x) => x.id === e.detail); if (c) enter(c, true); };
 onMounted(() => addEventListener('kdtc-class', called)); onBeforeUnmount(() => removeEventListener('kdtc-class', called));
-const journeys = computed(() => data.value.classes.filter((c) => c.kind === 'journey'));
 // One lesson stands large above the cards: the one that was clicked, or the newest that anyone may read, or the next to come.
 const picked = ref({});
 const seen = (c) => c.weeks.find((w) => w.week === picked.value[c.id]) ?? c.weeks.filter((w) => w.read).at(-1) ?? c.weeks.find((w) => !w.ended && phase(w) !== 'held') ?? c.weeks.at(-1);
@@ -41,7 +40,7 @@ const hide = (e) => { e.target.style.display = 'none'; };
 
 <template>
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
-        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`Take at least ${data.needed} lessons of a class and you graduate.`, `Hudhuria angalau masomo ${data.needed} ya darasa ili uhitimu.`) }}<template v-if="journeys.length"> {{ t('Graduates of the Purpose Discovery Journey also receive a certificate.', 'Wahitimu wa Safari ya Kugundua Kusudi wanapata na cheti.') }}</template></p>
+        <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`Take at least ${data.needed} lessons of a class, graduate and receive its certificate.`, `Hudhuria angalau masomo ${data.needed} ya darasa, uhitimu na upate cheti chake.`) }}</p>
         <p v-if="data.classes.length > 2" class="small text-secondary mb-2 d-sm-none">{{ t('Swipe left to see them all.', 'Peleka kushoto uone zote.') }}</p>
         <div class="covers" :class="{ many: data.classes.length > 2, one: data.classes.length === 1 }" :style="{ '--n': columns(data.classes.length, [3, 4]) }"><ClassCard v-for="(c, i) in data.classes" :id="`class-${c.id}`" :key="c.id" :c="c" :tone="i" :big="data.classes.length === 1" :open="shown === c.id" controls="class-open" @open="enter(c)"><button v-if="c.enrolling" type="button" class="btn btn-outline-primary" @click="join(c)">{{ t('Join', 'Jiunge') }}</button><span v-else class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wapya') }}</span></ClassCard></div>
         <article v-for="c in current ? [current] : []" id="class-open" :key="c.id" class="klass mt-4" tabindex="-1">

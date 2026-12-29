@@ -300,6 +300,6 @@ class StateBuilder
         $all = StudyClass::where('kind', '!=', 'journey')->whereHas('students', fn ($q) => $q->whereKey($user->id))->with(['graduates' => fn ($q) => $q->whereKey($user->id)])->latest('id')->limit(12)->get();
         $took = $all->isEmpty() ? collect() : DB::table('class_attendance')->join('class_weeks', 'class_weeks.id', '=', 'class_week_id')->where('user_id', $user->id)->whereIn('study_class_id', $all->pluck('id'))->orderBy('week')->get(['study_class_id', 'week'])->groupBy('study_class_id');
 
-        return $all->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'lessons']) + ['needed' => $c->needed(), 'weeks' => ($took[$c->id] ?? collect())->pluck('week'), 'graduated_on' => $c->graduates->first()?->pivot->graduated_on]);
+        return $all->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'lessons']) + ['needed' => $c->needed(), 'weeks' => ($took[$c->id] ?? collect())->pluck('week'), 'graduated_on' => $c->graduates->first()?->pivot->graduated_on, 'certificate' => $user->classCertificates->firstWhere('study_class_id', $c->id)?->present()]);
     }
 }

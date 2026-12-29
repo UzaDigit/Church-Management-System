@@ -15,7 +15,7 @@ import ContributionForm from '../components/ContributionForm.vue';
 const missing = computed(() => Object.entries(store.state.public.about).some(([k, q]) => (q.place ? k !== 'street' : q.need && !q.off && !q.apart) && !answer(k, me.value.about)));
 const ask = computed(() => missing.value || Date.now() - new Date(me.value.about.on) > 365 * 864e5);
 const giving = ref(false);
-const cert = ref(false);
+const cert = ref(null);
 const total = computed(() => store.state.my_contributions.filter((c) => c.status === 'confirmed').reduce((s, c) => s + c.amount, 0));
 const next = computed(() => store.state.activities.filter((a) => a.upcoming).slice(0, 3));
 </script>
@@ -29,12 +29,12 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
         <div class="row g-4">
             <div class="col-xl-6"><div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Coming up', 'Yanayokuja') }}</h2><ActivityRow v-for="a in next" :key="a.id" :activity="a" /><p v-if="!next.length" class="text-secondary mb-0">{{ t('Nothing planned yet.', 'Bado hakuna kilichopangwa.') }}</p><RouterLink class="btn btn-sm btn-outline-primary mt-2" :to="{ name: 'activities' }">{{ t('Open the calendar', 'Fungua kalenda') }}</RouterLink></div></div></div>
             <div class="col-xl-6 d-grid gap-4 align-content-start">
-                <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2><div class="weeks"><span v-for="n in 10" :key="n" :class="{ done: n <= me.weeks_completed }">{{ n }}</span></div><RouterLink v-if="!me.completed_on" class="btn btn-sm btn-outline-primary mt-3" :to="{ name: 'classes' }">{{ t('Open classes', 'Fungua madarasa') }}</RouterLink><button v-if="store.state.my_certificate" class="btn btn-sm btn-gold mt-3" @click="cert = true">{{ t('My certificate', 'Cheti changu') }}</button><p class="text-secondary mt-2 mb-0">{{ me.completed_on ? t('You have graduated.', 'Umehitimu.') : t(`${me.weeks_completed} classes taken. At least ${rule('graduate_weeks')} are needed to graduate.`, `Umehudhuria madarasa ${me.weeks_completed}. Yanahitajika angalau ${rule('graduate_weeks')} ili uhitimu.`) }}</p></div></div>
-                <div v-for="c in store.state.my_classes" :key="c.id" class="card"><div class="card-body"><h2 class="card-title mb-3"><RouterLink :to="{ name: 'classes', query: { class: c.id } }">{{ named(c) }}</RouterLink></h2><ClassSteps :total="c.lessons" :taken="c.weeks" :needed="c.needed" :graduated="c.graduated_on" /></div></div>
+                <div class="card"><div class="card-body"><h2 class="card-title mb-3">{{ t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi') }}</h2><div class="weeks"><span v-for="n in 10" :key="n" :class="{ done: n <= me.weeks_completed }">{{ n }}</span></div><RouterLink v-if="!me.completed_on" class="btn btn-sm btn-outline-primary mt-3" :to="{ name: 'classes' }">{{ t('Open classes', 'Fungua madarasa') }}</RouterLink><button v-if="store.state.my_certificate" class="btn btn-sm btn-gold mt-3" @click="cert = store.state.my_certificate">{{ t('My certificate', 'Cheti changu') }}</button><p class="text-secondary mt-2 mb-0">{{ me.completed_on ? t('You have graduated.', 'Umehitimu.') : t(`${me.weeks_completed} classes taken. At least ${rule('graduate_weeks')} are needed to graduate.`, `Umehudhuria madarasa ${me.weeks_completed}. Yanahitajika angalau ${rule('graduate_weeks')} ili uhitimu.`) }}</p></div></div>
+                <div v-for="c in store.state.my_classes" :key="c.id" class="card"><div class="card-body"><h2 class="card-title mb-3"><RouterLink :to="{ name: 'classes', query: { class: c.id } }">{{ named(c) }}</RouterLink></h2><ClassSteps :total="c.lessons" :taken="c.weeks" :needed="c.needed" :graduated="c.graduated_on" /><button v-if="c.certificate" class="btn btn-sm btn-gold mt-3" @click="cert = c.certificate">{{ t('My certificate', 'Cheti changu') }}</button></div></div>
                 <Announcements :can-post="can.announce" />
             </div>
         </div>
-        <Certificate v-if="cert && store.state.my_certificate" :item="store.state.my_certificate" @close="cert = false" />
+        <Certificate v-if="cert" :item="cert" @close="cert = null" />
         <ContributionForm v-if="giving" @close="giving = false" />
     </div>
 </template>

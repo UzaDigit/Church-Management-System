@@ -149,13 +149,23 @@ class ReadyClassTest extends TestCase
 
         $this->postJson("/api/classes/{$class->id}/weeks/10/activate", ['active' => true])->assertOk();
         $this->assertSame([now()->toDateString(), null, now()->toDateString()], [$rows()[$enough->id], $rows()[$few->id], $rows()[$all->id]]);
-        $this->assertTrue(Notice::where('user_id', $enough->id)->where('text_sw', 'Hongera, umehitimu darasa: Karama')->exists());
+        $this->assertTrue(Notice::where('user_id', $enough->id)->where('text_sw', 'Hongera, umehitimu darasa: Karama. Cheti chako kiko tayari.')->exists());
         $this->assertNull($enough->fresh()->completed_on);   // the journey and its certificate are apart
         $mine = $this->actingAs($enough)->getJson('/api/state')->json('my_classes') ?? $this->getJson('/api/state')->json('state.my_classes');
         $this->assertSame([7, [1, 2, 3, 4, 5, 6, 7], now()->toDateString()], [$mine[0]['needed'], $mine[0]['weeks'], $mine[0]['graduated_on']]);
 
-        $this->actingAs($admin);
+        // its own certificate: same design, own colour, name and numbers
+        $card = \App\Models\Certificate::where('user_id', $enough->id)->sole();
+        $this->assertSame(['karama', 'KDTC/'.now()->year.'/GHS/', '10 weeks', 'Karama'], [$card->design, substr($card->number, 0, -3), $card->attended, $mine[0]['certificate']['course_sw']]);
+        $this->get("/export/certificate/{$card->id}")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame(file_get_contents(resource_path('certificate/karama.jpg')), $this->get('/files/certificate-design?d=karama')->assertOk()->getContent());   // no key here, so without signatures
+        $this->get('/files/certificate-design?d=wito')->assertNotFound();
+        $this->get('/files/certificate-design')->assertNotFound();
+        $this->get("/cheti/{$card->token}")->assertOk()->assertSee('Karama');
+        $this->actingAs($admin)->getJson('/api/certificates')->assertOk()->assertJsonCount(7, 'samples')->assertJsonCount(2, 'rows');
+
         $mark(7, [$all]);   // a correction
+        $this->assertNotNull($card->fresh()->revoked_at);
         $this->assertNull($rows()[$enough->id]);
         $mark(10, [$few]);   // the seventh, after the last lesson opened
         $this->assertNotNull($rows()[$few->id]);

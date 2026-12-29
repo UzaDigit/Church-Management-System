@@ -25,7 +25,10 @@ class User extends Authenticatable
 
     public function contributions() { return $this->hasMany(Contribution::class); }
 
-    public function certificate() { return $this->hasOne(Certificate::class)->whereNull('revoked_at'); }
+    /** Of the journey. Those of other classes: classCertificates. */
+    public function certificate() { return $this->hasOne(Certificate::class)->where('design', 'journey')->whereNull('revoked_at'); }
+
+    public function classCertificates() { return $this->hasMany(Certificate::class)->whereNotNull('study_class_id')->whereNull('revoked_at'); }
 
     public function scopeActive($query) { return $query->where('status', 'active'); }
 

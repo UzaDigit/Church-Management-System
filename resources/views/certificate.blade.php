@@ -12,9 +12,9 @@
         @else
             <p class="mt-3 mb-1">@if ($c->token === 'mfano')<span class="badge b-wait">Mfano tu, si cheti halisi / Example only</span>@else<span class="badge b-ok">Cheti halali / Valid certificate</span>@endif</p>
             <p class="fs-3 fw-bold mb-1" style="overflow-wrap:anywhere">{{ $c->name }}</p>
-            <p class="mb-1">The Journey to Discover Purpose: From Eden to Eternity</p>
+            <p class="mb-1">{{ $c->courses()[1] }}</p>
             <p class="text-secondary">{{ $c->number }} · {{ \Illuminate\Support\Carbon::parse($c->awarded_on)->format('d/m/Y') }}</p>
-            <a class="btn btn-primary" href="/cheti/{{ $c->token }}/pdf">Fungua au pakua cheti (PDF)</a>
+            <a class="btn btn-primary" href="/cheti/{{ $c->token }}/pdf{{ $c->token === 'mfano' ? '?d='.$c->design : '' }}">Fungua au pakua cheti (PDF)</a>
             @if ($c->token === 'mfano')<p class="small text-secondary mt-3 mb-0">Cheti halisi kinakuwa na sahihi za Askofu Mkuu na Mkufunzi.</p>@endif
         @endif
     </div></div></main>

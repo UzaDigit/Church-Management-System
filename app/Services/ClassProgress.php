@@ -38,7 +38,10 @@ class ClassProgress
         $row = DB::table('class_graduates')->where(['study_class_id' => $class->id, 'user_id' => $student->id]);
         if ($took < $class->needed()) {
             // Taken away only by a correction to fewer lessons than one graduated with, not by a rule that asks for more later.
-            $took < (int) (clone $row)->value('lessons') && $row->delete();
+            if ($took < (int) (clone $row)->value('lessons')) {
+                $row->delete();
+                app(Certificates::class)->award($student, $class, null);
+            }
 
             return;
         }
@@ -47,8 +50,9 @@ class ClassProgress
         }
         if ($took >= $class->lessons || $class->isFinishing()) {
             DB::table('class_graduates')->insertOrIgnore(['study_class_id' => $class->id, 'user_id' => $student->id, 'lessons' => $class->needed(), 'graduated_on' => now()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
-            Notice::send($student->id, 'Congratulations, you have graduated from the class: '.$class->english(), 'Hongera, umehitimu darasa: '.$class->name, 'classes', 'graduate', true);
-            Notice::send(User::office(null), $student->name.' has graduated from the class: '.$class->english(), $student->name.' amehitimu darasa: '.$class->name, 'classes', 'graduate');
+            app(Certificates::class)->award($student, $class, now()->toDateString());
+            Notice::send($student->id, 'Congratulations, you have graduated from the class: '.$class->english().'. Your certificate is ready.', 'Hongera, umehitimu darasa: '.$class->name.'. Cheti chako kiko tayari.', 'classes', 'graduate', true);
+            Notice::send(User::office(null), $student->name.' has graduated from the class: '.$class->english().'. The certificate is ready to send.', $student->name.' amehitimu darasa: '.$class->name.'. Cheti kiko tayari kutumwa.', 'certificates', 'graduate');
         }
     }
 
