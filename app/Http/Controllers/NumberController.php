@@ -7,6 +7,7 @@ use App\Models\AuditEntry;
 use App\Models\CallingAssessment;
 use App\Models\Centre;
 use App\Models\Certificate;
+use App\Models\FollowUp;
 use App\Models\GrowthCheck;
 use App\Models\Resource;
 use App\Models\Setting;
@@ -62,6 +63,8 @@ class NumberController extends Controller
     {
         $count = [
             'members' => User::active()->count(),
+            // People, not follow-ups: those whose follow-up ended with them receiving Jesus. Those saved before they came are not in it.
+            'saved' => FollowUp::where('result', 'saved')->distinct()->count('user_id') + FollowUp::where('result', 'saved')->whereNull('user_id')->distinct()->count('guest_phone'),
             'visits' => (int) DB::table('counters')->where('name', 'visits')->value('value'),
             'growth' => GrowthCheck::distinct()->count('user_id'),
             'chapters' => DB::table('bible_reads')->count() + (int) DB::table('bible_plans')->whereNull('finished_on')->sum('times') * config('bible.all') + (int) DB::table('bible_plans')->whereNotNull('finished_on')->sum(DB::raw('times - 1')) * config('bible.all'),

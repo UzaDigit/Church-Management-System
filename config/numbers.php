@@ -3,6 +3,7 @@
 /** Numbers on the public page, in the order shown. 'before' = the administrator may add what KDTC did before it had this system. */
 return [
     'members' => ['sw' => 'Wanachama wa KDTC', 'en' => 'KDTC members', 'before' => true],
+    'saved' => ['sw' => 'Waliompokea Yesu', 'en' => 'Have received Jesus', 'before' => true],
     'certificates' => ['sw' => 'Vyeti vilivyotolewa', 'en' => 'Certificates awarded', 'before' => true],
     'visits' => ['sw' => 'Waliotembelea tovuti hii', 'en' => 'People who visited this site', 'before' => false],
     'growth' => ['sw' => 'Waliopima ukuaji wao wa kiroho', 'en' => 'Have measured their spiritual growth', 'before' => false],

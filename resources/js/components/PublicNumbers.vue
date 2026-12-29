@@ -21,7 +21,8 @@ const shown = (n) => Math.round(n * part.value).toLocaleString('en-US');
 <template>
     <section v-if="rows.length" id="numbers" class="numbers"><div class="container-xl">
         <div class="head"><h2>{{ t('A family that is growing', 'Familia inayokua') }}</h2><p>{{ t('Behind these numbers are people taking a step with Christ. The next one can be you.', 'Nyuma ya namba hizi kuna watu waliopiga hatua na Kristo. Anayefuata anaweza kuwa wewe.') }}</p>
-            <RouterLink v-if="!me" class="btn btn-gold btn-lg" to="/register">{{ t('Join them', 'Jiunge nao') }}</RouterLink></div>
+            <RouterLink v-if="!me" class="btn btn-gold btn-lg" to="/register">{{ t('Join them', 'Jiunge nao') }}</RouterLink>
+            <RouterLink v-else-if="me.role === 'admin'" class="btn btn-outline-light btn-sm" :to="{ path: '/app/setup', query: { part: 'more' }, hash: '#numbers' }">{{ t('Choose the numbers shown', 'Chagua namba zinazoonekana') }}</RouterLink></div>
         <dl ref="box"><div v-for="(r, i) in rows" :key="r.key" :class="{ first: i === 0 }"><dt>{{ t(r.en, r.sw) }}</dt><dd :aria-label="r.value.toLocaleString('en-US')">{{ shown(r.value) }}</dd></div></dl>
     </div></section>
 </template>

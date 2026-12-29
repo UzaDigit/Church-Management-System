@@ -10,8 +10,7 @@ import InfoSettings from '../components/InfoSettings.vue';
 import LeaderSettings from '../components/LeaderSettings.vue';
 import OfficeHours from '../components/OfficeHours.vue';
 import ProgrammeSettings from '../components/ProgrammeSettings.vue';
-import NumberSettings from '../components/NumberSettings.vue';
-/** What visitors read: contacts at the foot, the two policies, and the numbers. */
+/** What visitors read: contacts at the foot, and the two policies. */
 const page = usePage('settings/site', { contact: {}, legal: {} });
 const contact = useForm({ lines: [] });
 const addLine = () => { const used = contact.data.lines.map((l) => l.topic); contact.data.lines.push({ topic: Object.keys(TOPICS).find((k) => !used.includes(k)) ?? 'other', label: null, name: null, phone: '', call: true, whatsapp: true }); }; const legal = reactive({ terms: useForm({ sw: '', en: '' }), privacy: useForm({ sw: '', en: '' }), salvation: useForm({ sw: '', en: '' }), prayer: useForm({ sw: '', en: '' }) });
@@ -45,8 +44,7 @@ const restore = async (n) => { if (await ask(t('Bring back the text that came wi
         <LeaderSettings />
         <FrontSettings />
         <InfoSettings />
-        <AboutSettings />
-        <NumberSettings /></template></div>
+        <AboutSettings /></template></div>
 </template>
 
 <style scoped>.line { border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .8rem; margin-bottom: .75rem; }</style>

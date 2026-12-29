@@ -532,6 +532,16 @@ class FeaturesTest extends TestCase
         $this->putJson('/api/certificates/start', ['last' => 43])->assertOk();
         $this->assertSame(83, $see()['certificates']);
         $this->getJson('/api/settings/numbers')->assertJsonPath('rows.0.count', 1);
+
+        // those who received Jesus: a person once, a visitor by phone, and not those who were saved already
+        $row = fn ($more) => \App\Models\FollowUp::create($more + ['reason' => 'salvation', 'result' => 'saved', 'done_on' => now()->toDateString()]);
+        $row(['user_id' => $admin->id]); $row(['user_id' => $admin->id]);
+        $row(['guest_name' => 'A', 'guest_phone' => '255700000001']); $row(['guest_name' => 'A', 'guest_phone' => '255700000001']);
+        $row(['user_id' => $admin->id, 'result' => 'already']);
+        $this->putJson('/api/settings/numbers', ['min' => 1, 'hidden' => [], 'before' => ['saved' => 5]])->assertOk();
+        $this->assertSame(7, $see()['saved']);
+        $this->putJson('/api/settings/numbers', ['min' => 1, 'hidden' => ['saved'], 'before' => ['saved' => 5]])->assertOk();
+        $this->assertFalse($see()->has('saved'));
     }
 
     public function test_a_closed_week_or_class_is_shown_as_ended(): void
