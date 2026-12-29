@@ -35,8 +35,8 @@ class ClassController extends Controller
         $this->clock->tick();
         $me = $request->user();
         $manage = $me->managesClasses();
-        $lessons = Lesson::inOrder()->get(['week', 'title_sw', 'title_en', 'verse'])->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id'])->orderByDesc('is_open')->orderByDesc('starts_on')
+        $lessons = Lesson::inOrder()->get()->keyBy('week');
+        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id'])->orderByDesc('is_open')->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('teacher_id', $me->id)->orWhereHas('weeks', fn ($w) => $w->where('teacher_id', $me->id))->orWhereHas('students', fn ($s) => $s->whereKey($me->id))))->get();
         $journey = ClassProgress::taken(new StudyClass, $classes->filter->isJourney()->flatMap->students->pluck('id')->push($me->id)->unique());
 
@@ -80,13 +80,22 @@ class ClassController extends Controller
     public function save(Request $request, ?StudyClass $class = null)
     {
         abort_unless($request->user()->managesClasses(), 403);
-        $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'starts_on' => 'required|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'undated' => 'boolean', 'starts_on' => 'nullable|required_unless:undated,true|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
         $data += $request->validate(['name_en' => 'nullable|string|max:120', 'about' => 'nullable|string|max:3000', 'about_en' => 'nullable|string|max:3000', 'every' => 'integer|min:1|max:60', 'lessons' => 'integer|min:1|max:60']);
         $picture = ProgrammeController::checked($more = $request->validate(['image' => 'nullable|string|max:300000', 'no_image' => 'boolean']));
+        if ($data['undated'] ?? false) {
+            $data['starts_on'] = StudyClass::LATER;
+        }
+        unset($data['undated']);
         $before = $class?->teacher_id;
+        $waited = (bool) $class?->isUndated();
         $class = $class?->exists ? $this->change($class, $data) : $this->start($request, $data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
             Notice::send($class->teacher_id, 'You teach the class: '.$class->english(), 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes', 'class_teacher');
+        }
+        if ($waited && ! $class->isUndated()) {
+            $day = date('d/m/Y', strtotime($class->starts_on));
+            Notice::send($class->students()->pluck('users.id'), $class->english()." begins on $day", "{$class->name} linaanza tarehe $day", 'classes', 'class_week');
         }
         if ($class->wasChanged('is_open')) {
             $this->clock->graduate($class);
@@ -102,6 +111,7 @@ class ClassController extends Controller
         abort_unless($request->user()->managesClasses(), 403);
 
         return [
+            'ready' => collect(config('series.classes'))->map(fn ($x, $key) => ['ready' => $key, 'name_sw' => $x['name'], 'name_en' => $x['name_en'], 'about_sw' => $x['about'], 'about_en' => $x['about_en'], 'lessons' => count($x['lessons'])])->values(),
             'training' => collect(Setting::read('info', config('info'))['training'] ?? [])->map(fn ($x) => ['name_sw' => $x['name']['sw'], 'name_en' => $x['name']['en'], 'about_sw' => $x['text']['sw'], 'about_en' => $x['text']['en']])->values(),
             'programmes' => Activity::upcoming()->with('studyClass:id,name,is_open')->whereNull('weekly_session_id')->orderBy('starts_on')->limit(60)->get()
                 ->map(fn (Activity $a) => ['id' => $a->id, 'name_sw' => $a->title_sw, 'name_en' => $a->title_en, 'about_sw' => $a->details_sw, 'about_en' => $a->details_en ?? $a->details_sw] + $a->only(['starts_on', 'ends_on', 'month_only', 'start_time', 'meeting_url'])
@@ -112,7 +122,7 @@ class ClassController extends Controller
     /** A new class. One made from a special programme is linked to it, so "Read more" leads visitors here. */
     private function start(Request $request, array $data): StudyClass
     {
-        $more = $request->validate(['kind' => 'nullable|in:journey,training,programme', 'activity_id' => 'nullable|required_if:kind,programme|integer|exists:activities,id', 'topics' => 'nullable|array|max:60', 'topics.*' => 'nullable|string|max:160']);
+        $more = $request->validate(['kind' => 'nullable|in:journey,training,programme', 'ready' => ['nullable', Rule::in(array_keys(config('series.classes')))], 'activity_id' => 'nullable|required_if:kind,programme|integer|exists:activities,id', 'topics' => 'nullable|array|max:60', 'topics.*' => 'nullable|string|max:160']);
         $kind = $more['kind'] ?? 'journey';
         if ($kind === 'journey') {
             unset($data['lessons'], $data['every']);
@@ -121,7 +131,7 @@ class ClassController extends Controller
         }
 
         return DB::transaction(function () use ($data, $more, $kind) {
-            $class = StudyClass::create($data + ['kind' => $kind]);
+            $class = StudyClass::create($data + ['kind' => $kind, 'ready' => $kind === 'training' ? $more['ready'] ?? null : null]);
             if ($kind !== 'journey') {
                 foreach ($class->weeks as $w) {
                     $w->update(['title' => trim($more['topics'][$w->week - 1] ?? '') ?: null]);
@@ -192,13 +202,14 @@ class ClassController extends Controller
         if (filled($data['meeting_url'] ?? null) && blank($data['start_time'] ?? null) && ! $class->start_time) {
             $this->refuse('start_time', __('Set the time the meeting begins.'));
         }
-        $plan = $request->validate(['title' => 'nullable|string|max:160', 'title_en' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
-        $lesson = $class->isJourney() ? Lesson::where('week', $week)->first() : null;
-        $usual = ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en];
+        $plan = $request->validate(['title' => 'nullable|string|max:160', 'title_en' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'about' => 'nullable|string|max:600', 'about_en' => 'nullable|string|max:600', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
+        $lesson = $row->setRelation('studyClass', $class)->usual(Lesson::where('week', $week)->get()->keyBy('week'));
+        $usual = ['', ...$class->part($week), $lesson['title_sw'], $lesson['title_en']];
+        $mine = fn (string $key) => in_array($text = trim((string) ($plan[$key] ?? '')), ['', $lesson[$key]], true) ? null : $text;
         $own = fn (?string $title) => in_array(trim((string) $title), $usual, true) ? null : trim($title);
         $changes += ['held_on' => $plan['held_on'], 'teacher_id' => $plan['teacher_id'] ?? null,
             // The usual words are not copied, so they keep both languages.
-            'title' => $own($plan['title'] ?? null), 'title_en' => $own($plan['title_en'] ?? null), 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
+            'title' => $own($plan['title'] ?? null), 'title_en' => $own($plan['title_en'] ?? null), 'verse' => $mine('verse'), 'about' => $mine('about'), 'about_en' => $mine('about_en')];
         $before = $row->teacher_id;
         $row->update($changes);
         if ($row->teacher_id && $row->teacher_id !== $before) {
@@ -226,6 +237,29 @@ class ClassController extends Controller
         $row->update(['picture_version' => $picture ? now()->timestamp : 0]);
 
         return $this->done(__('Saved'));
+    }
+
+    /** All the ready posters of a class in one language, with the topic in the name of each file. */
+    public function posters(Request $request, StudyClass $class, string $lang)
+    {
+        abort_unless($class->weeks->contains(fn ($w) => $w->setRelation('studyClass', $class)->taughtBy($request->user())), 403);
+        $lessons = Lesson::get()->keyBy('week');
+        $clean = fn (string $x) => trim(preg_replace('/[^\p{L}\p{N} ]/u', '', $x));
+        $files = $class->series() ? ['0 '.$clean($lang === 'en' ? $class->english() : $class->name) => "weeks/{$class->ready}/large/$lang-0.jpg"] : [];
+        foreach ($class->weeks as $w) {
+            if ($large = $w->pictures()['large']) {
+                $files["{$w->week} ".$clean($w->words($lessons)["title_$lang"])] = ltrim($large, '/')."/$lang-{$w->week}.jpg";
+            }
+        }
+        abort_unless($files, 404);
+        $zip = new \ZipArchive;
+        $zip->open($path = tempnam(sys_get_temp_dir(), 'posters'), \ZipArchive::OVERWRITE);
+        foreach ($files as $name => $file) {
+            $zip->addFile(public_path($file), "KDTC $name.jpg");
+        }
+        $zip->close();
+
+        return response()->download($path, 'KDTC '.$clean($lang === 'en' ? $class->english() : $class->name).'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     /** An administrator opens a week to the students, or closes it again. */

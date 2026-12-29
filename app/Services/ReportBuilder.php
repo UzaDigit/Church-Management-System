@@ -112,7 +112,7 @@ class ReportBuilder
             'testimonies' => $in(Testimony::where('status', 'approved'))->count(), 'public' => $in(Testimony::where('status', 'approved')->where('on_public_page', true)->where('public_consent', true))->count(),
             'categories' => $in(Testimony::where('status', 'approved'))->groupBy('category')->selectRaw('category, count(*) as total')->pluck('total', 'category'),
             'prayers' => $in(PrayerRequest::query())->count(), 'answered' => $in(PrayerRequest::where('answered', true))->count(),
-            'classes' => StudyClass::where('is_open', true)->count(), 'tasks_open' => Task::whereNull('done_on')->count(), 'tasks_late' => Task::whereNull('done_on')->where('due_on', '<', $today)->count(),
+            'classes' => StudyClass::where('is_open', true)->where('starts_on', '<', StudyClass::LATER)->count(), 'tasks_open' => Task::whereNull('done_on')->count(), 'tasks_late' => Task::whereNull('done_on')->where('due_on', '<', $today)->count(),
             'tasks_done' => $this->between(Task::query(), 'done_on', $from, $to)->count(),
         ];
     }

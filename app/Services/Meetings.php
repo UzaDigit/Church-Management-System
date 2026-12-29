@@ -73,9 +73,9 @@ class Meetings
         }
         $weeks = ClassWeek::with(['studyClass' => fn ($q) => $q->withExists(['students as enrolled' => fn ($q) => $q->whereKey($user->id)]), 'claims' => fn ($q) => $q->whereKey($user->id)])->whereIn('held_on', $days)
             ->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->where(fn ($q) => $q->whereNotNull('start_time')->orWhereNotNull('class_weeks.start_time')))->get();
-        $lessons = $weeks->isEmpty() ? collect() : Lesson::get(['week', 'title_sw', 'title_en'])->keyBy('week');
+        $lessons = $weeks->isEmpty() ? collect() : Lesson::get()->keyBy('week');
         foreach ($weeks as $w) {
-            $rows[] = ['key' => "w{$w->id}", 'title_sw' => $w->studyClass->name.': '.($w->title ?? $lessons[$w->week]?->title_sw), 'title_en' => $w->studyClass->english().': '.($w->title ?? $lessons[$w->week]?->title_en),
+            $rows[] = ['key' => "w{$w->id}", 'title_sw' => $w->studyClass->name.': '.$w->words($lessons)['title_sw'], 'title_en' => $w->studyClass->english().': '.$w->words($lessons)['title_en'],
                 'meeting' => self::ofWeek($w, $user, (bool) $w->studyClass->enrolled, $w->claims->isNotEmpty())];
         }
 

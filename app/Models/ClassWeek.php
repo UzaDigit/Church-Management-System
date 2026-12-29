@@ -24,27 +24,48 @@ class ClassWeek extends Model
 
     public function claims() { return $this->belongsToMany(User::class, 'class_claims'); }
 
-    /** The topic and scripture as shown. Without its own, a week of the journey takes the usual ones; any other lesson is only numbered. $lessons: Lesson by week. */
+    /**
+     * What this lesson is usually called: a week of the journey (table lessons) or a lesson of a ready class (config/series.php). Nothing for any other
+     * class. The description belongs to the topic, so a renamed week of the journey has none. $lessons: Lesson by week.
+     */
+    public function usual(Collection $lessons): array
+    {
+        $keys = ['title_sw', 'title_en', 'verse', 'verse_en', 'about', 'about_en'];
+        if ($ready = $this->studyClass->series()['lessons'][$this->week - 1] ?? null) {
+            return array_combine($keys, $ready);
+        }
+        if (! $this->studyClass->isJourney() || ! $l = $lessons[$this->week] ?? null) {
+            return array_fill_keys($keys, null);
+        }
+
+        return array_combine($keys, [$l->title_sw, $l->title_en, $l->verse, $l->verse_en, ...(in_array($this->week, Lesson::renamed(), true) ? [null, null] : config('series.journey')[$this->week - 1] ?? [null, null])]);
+    }
+
+    /** The topic, scripture and short description as shown: its own, or the usual ones. Any other lesson is only numbered. */
     public function words(Collection $lessons): array
     {
-        $usual = $this->studyClass->isJourney() ? $lessons[$this->week] ?? null : null;
+        $usual = $this->usual($lessons);
         [$en, $sw] = $this->studyClass->part($this->week);
+        $renamed = $this->title !== null || $this->title_en !== null;
 
-        return ['title_sw' => $this->title ?? $usual?->title_sw ?? $sw, 'title_en' => $this->title_en ?? $this->title ?? $usual?->title_en ?? $en, 'verse' => $this->verse ?? $usual?->verse, 'verse_en' => ! $this->verse && $usual ? $usual->verse_en : null];
+        return ['title_sw' => $this->title ?? $usual['title_sw'] ?? $sw, 'title_en' => $this->title_en ?? $this->title ?? $usual['title_en'] ?? $en, 'verse' => $this->verse ?? $usual['verse'], 'verse_en' => $this->verse ? null : $usual['verse_en'],
+            'about' => $this->about ?? $this->about_en ?? ($renamed ? null : $usual['about']), 'about_en' => $this->about_en ?? $this->about ?? ($renamed ? null : $usual['about_en'])];
     }
 
     /** Address of the lesson's picture, open to everyone. */
     public function picture(): ?string { return $this->picture_version ? "/picha/somo/{$this->id}?v={$this->picture_version}" : null; }
 
     /**
-     * The picture to show. A week of the journey that keeps its usual topic has one ready in both languages (public/weeks), because the topic is
-     * written on it; a picture put by the teacher takes its place, in either language.
+     * The picture to show. A lesson of the journey or of a ready class that keeps its usual topic has a poster in both languages (public/weeks), because
+     * the topic is written on it; a picture put by an administrator takes its place, in either language. 'large' = where the big posters are.
      */
     public function pictures(): array
     {
-        $ready = ! $this->picture_version && ! in_array($this->week, Lesson::renamed(), true) && $this->title === null && $this->title_en === null && $this->studyClass->isJourney();
+        $c = $this->studyClass;
+        $usual = ! $this->picture_version && $this->title === null && $this->title_en === null;
+        $folder = ! $usual ? null : ($c->isJourney() ? (in_array($this->week, Lesson::renamed(), true) ? null : '/weeks') : (isset($c->series()['lessons'][$this->week - 1]) ? "/weeks/{$c->ready}" : null));
 
-        return ['picture' => $ready ? "/weeks/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $ready ? "/weeks/en-{$this->week}.jpg" : null, 'own_picture' => (bool) $this->picture_version];
+        return ['picture' => $folder ? "$folder/sw-{$this->week}.jpg" : $this->picture(), 'picture_en' => $folder ? "$folder/en-{$this->week}.jpg" : null, 'large' => $folder ? "$folder/large" : null, 'own_picture' => (bool) $this->picture_version];
     }
 
     /** The moment the lesson begins. Without a time, the whole day counts. */

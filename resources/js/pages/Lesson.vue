@@ -7,7 +7,7 @@ import SiteFooter from '../components/SiteFooter.vue';
 import LangSwitch from '../components/LangSwitch.vue';
 import ThemeSwitch from '../components/ThemeSwitch.vue';
 import { me, say, usePage } from '../store';
-import { date, locale, named, t, tr } from '../i18n';
+import { date, locale, named, t, tr, undated } from '../i18n';
 /** The notes of one open lesson, for anyone. After reading, a visitor is invited to register and go on. */
 const route = useRoute();
 const page = usePage(() => `public/lessons/${route.params.id}`, { lesson: null });
@@ -32,12 +32,12 @@ const to = computed(() => (active.value ? { name: 'classes' } : { name: 'registe
         <main v-if="x"><div class="cover"><img v-if="x.picture" :src="t(x.picture_en ?? x.picture, x.picture)" alt="" width="960" height="540"></div>
             <article class="sheet"><RouterLink class="back" :to="`/#class-${c.id}`">← {{ named(c) }}</RouterLink>
                 <h1>{{ title }}</h1><p class="meta">{{ [title === part(x.week) ? null : part(x.week), t(x.verse_en ?? x.verse, x.verse), x.teacher, t(`${minutes} min read`, `Dakika ${minutes} kusoma`)].filter(Boolean).join(' · ') }}</p>
-                <p v-if="other" class="other">{{ other }}</p><LegalText class="text" :text="notes" />
+                <p v-if="x.about" class="lead">{{ t(x.about_en, x.about) }}</p><p v-if="other" class="other">{{ other }}</p><LegalText class="text" :text="notes" />
                 <div class="share"><a class="btn btn-sm btn-outline-primary" :href="share()" target="_blank" rel="noopener"><Icon name="whatsapp" class="me-2" />{{ t('Share this lesson', 'Shirikisha somo hili') }}</a><button type="button" class="btn btn-sm btn-outline-primary" @click="copy">{{ copied ? '✓ ' : '' }}{{ t('Copy the link', 'Nakili link') }}</button></div></article>
             <section class="invite"><div><h2>{{ active ? t('Go on in your class', 'Endelea kwenye darasa lako') : t('This is only the beginning', 'Huu ni mwanzo tu') }}</h2><p>{{ active ? t('Enrol and take the lesson with the others.', 'Jiandikishe na uhudhurie somo pamoja na wengine.') : t(`Become a KDTC member and walk through “${named(c)}” with us. It is free and takes two minutes.`, `Kuwa mwanachama wa KDTC utembee nasi kwenye "${named(c)}". Ni bure na inachukua dakika mbili.`) }}</p>
                     <div class="d-flex flex-wrap align-items-center gap-3"><RouterLink class="btn btn-gold btn-lg" :to="to">{{ active ? t('Open my classes', 'Fungua madarasa yangu') : t('Register free', 'Jisajili bure') }}</RouterLink><RouterLink v-if="!me" class="in" to="/login">{{ t('I am already a member', 'Tayari ni mwanachama') }}</RouterLink></div></div>
                 <ul><li v-for="g in gains" :key="g[1]"><Icon :name="g[0]" :size="24" />{{ g[1] }}</li></ul></section>
-            <section v-if="x.next" class="more"><h2>{{ t('Next lesson', 'Somo linalofuata') }}</h2><component :is="x.next.open ? 'RouterLink' : 'div'" class="next" :to="x.next.open ? `/somo/${x.next.id}` : undefined"><img v-if="x.next.picture" :src="t(x.next.picture_en ?? x.next.picture, x.next.picture)" alt="" loading="lazy"><div><b>{{ tr(x.next, 'title') }}</b><span>{{ x.next.open ? t('Read now', 'Soma sasa') : t('Begins ', 'Litaanza ') + date(x.next.held_on) }}</span></div></component></section></main>
+            <section v-if="x.next" class="more"><h2>{{ t('Next lesson', 'Somo linalofuata') }}</h2><component :is="x.next.open ? 'RouterLink' : 'div'" class="next" :to="x.next.open ? `/somo/${x.next.id}` : undefined"><img v-if="x.next.picture" :src="t(x.next.picture_en ?? x.next.picture, x.next.picture)" alt="" loading="lazy"><div><b>{{ tr(x.next, 'title') }}</b><span>{{ x.next.open ? t('Read now', 'Soma sasa') : undated(x.next) ? t('The date will be announced', 'Tarehe itatangazwa') : t('Begins ', 'Litaanza ') + date(x.next.held_on) }}</span></div></component></section></main>
         <main v-else-if="page.problem" class="sheet"><h1>{{ t('This lesson is not open', 'Somo hili halijafunguliwa') }}</h1><p>{{ t('It may not have begun yet, or it is only for the students of the class.', 'Huenda bado halijaanza, au ni kwa wanafunzi wa darasa tu.') }}</p><RouterLink class="btn btn-primary" to="/#classes">{{ t('See the classes', 'Tazama madarasa') }}</RouterLink></main>
         <main v-else style="min-height: 60vh"></main>
         <SiteFooter /></div>

@@ -9,7 +9,7 @@ const rows = computed(() => props.of.weeks.filter((w) => w.picture));
 const at = ref(Math.max(0, rows.value.findIndex((w) => w.week === props.start)));
 const lang = ref(locale.lang); const w = computed(() => rows.value[at.value]);
 const own = computed(() => w.value.own_picture);
-const src = (x, l, large = false) => (x.own_picture ? x.picture : large ? `/weeks/large/${l}-${x.week}.jpg` : l === 'en' ? x.picture_en : x.picture);
+const src = (x, l, large = false) => (x.own_picture ? x.picture : large ? `${x.large}/${l}-${x.week}.jpg` : l === 'en' ? x.picture_en : x.picture);
 const title = computed(() => w.value[`title_${lang.value}`]); const part = (n, l) => (props.of.kind === 'journey' ? (l === 'en' ? `Week ${n}` : `Wiki ${n}`) : l === 'en' ? `Lesson ${n}` : `Somo ${n}`);
 const file = computed(() => `KDTC ${part(w.value.week, lang.value)} ${title.value.replace(/[^\p{L}\p{N} ]/gu, '')}.jpg`);
 const move = (d) => { at.value = (at.value + d + rows.value.length) % rows.value.length; };
@@ -25,7 +25,7 @@ let x0 = null; const down = (e) => { x0 = e.touches[0].clientX; }; const up = (e
         <div class="stage" @touchstart.passive="down" @touchend.passive="up"><img :key="src(w, lang, true)" :src="src(w, lang, true)" :alt="title" width="1280" height="720"><button v-if="rows.length > 1" type="button" class="go left" :aria-label="t('Previous', 'Iliyotangulia')" @click="move(-1)">‹</button><button v-if="rows.length > 1" type="button" class="go right" :aria-label="t('Next', 'Inayofuata')" @click="move(1)">›</button></div>
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><b class="fs-5">{{ part(w.week, lang) }}: {{ title }}</b><div v-if="own" class="small text-secondary">{{ t('Your own picture: the same in both languages. Remove it to bring back the KDTC one.', 'Hii ni picha uliyoweka mwenyewe: ni moja kwa lugha zote mbili. Ukiiondoa, ya KDTC itarudi.') }}</div></div><a class="btn btn-primary" :href="src(w, lang, true)" :download="file"><Icon name="download" class="me-2" />{{ t('Download this one', 'Pakua picha hii') }}</a></div>
         <div class="strip"><button v-for="(x, i) in rows" :key="x.week" type="button" :aria-pressed="i === at" :aria-label="part(x.week, lang)" @click="at = i"><img :src="src(x, lang)" alt="" loading="lazy"><span>{{ x.week }}</span></button></div>
-        <div v-if="ready && of.kind === 'journey'" class="all"><b>{{ t('All 10 together (1280 × 720)', 'Zote 10 kwa pamoja (1280 × 720)') }}</b><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-primary" href="/weeks/KDTC-kiswahili.zip" download>Kiswahili</a><a class="btn btn-sm btn-outline-primary" href="/weeks/KDTC-english.zip" download>English</a></div></div></div></AppModal>
+        <div v-if="ready" class="all"><b>{{ t('All of them together (1280 × 720)', 'Zote kwa pamoja (1280 × 720)') }}</b><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-primary" :href="`/api/classes/${of.id}/posters/sw`" download>Kiswahili</a><a class="btn btn-sm btn-outline-primary" :href="`/api/classes/${of.id}/posters/en`" download>English</a></div></div></div></AppModal>
 </template>
 
 <style scoped>

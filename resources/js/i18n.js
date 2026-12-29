@@ -29,8 +29,11 @@ const DAYS = {
 export const dayName = (n) => DAYS[locale.lang][n];
 export const monthShort = (ym) => MONTHS[locale.lang][Number(ym.slice(5, 7)) - 1].slice(0, 3);
 
+/** A class or lesson whose day is not chosen yet (StudyClass::LATER). */
+export const undated = (x) => (x.held_on ?? x.starts_on ?? '') >= '2099';
 export function date(value, monthOnly = false) {
     if (!value) return '–';
+    if (value >= '2099') return t('to be announced', 'itatangazwa');
     const [y, m, d] = value.slice(0, 10).split('-').map(Number);
     return monthOnly ? `${MONTHS[locale.lang][m - 1]} ${y}` : `${d} ${MONTHS[locale.lang][m - 1].slice(0, 3)} ${y}`;
 }

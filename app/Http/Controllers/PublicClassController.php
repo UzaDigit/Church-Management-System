@@ -27,7 +27,7 @@ class PublicClassController extends Controller
     {
         $clock->tick();
         $lessons = Lesson::get()->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'weeks.teacher:id,name'])->withCount('students')->where('is_open', true)->orderByDesc('starts_on')->get();
+        $classes = StudyClass::with(['teacher:id,name', 'weeks.teacher:id,name'])->withCount('students')->where('is_open', true)->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')->get();
         // The last classes that came to their end; one that never began is not shown.
         $finished = StudyClass::with('teacher:id,name')->withCount('students')->where('is_open', false)->whereHas('weeks', fn ($q) => $q->whereNotNull('activated_at')->orWhereNotNull('ended_at'))->orderByDesc('starts_on')->limit(3)->get();
 

@@ -10,6 +10,9 @@ class StudyClass extends Model
 {
     public const WEEKS = 10;
 
+    /** The first day of a class whose dates are not chosen yet. So far away that nothing opens, counts or is announced; the pages say "to be announced". */
+    public const LATER = '2099-01-01';
+
     protected $guarded = ['id'];
 
     protected $attributes = ['kind' => 'journey', 'lessons' => self::WEEKS, 'every' => 7];
@@ -48,6 +51,11 @@ class StudyClass extends Model
         }
     }
 
+    /** Its words in config/series.php, when it is one of the ready classes. */
+    public function series(): ?array { return $this->ready ? config("series.classes.{$this->ready}") : null; }
+
+    public function isUndated(): bool { return $this->starts_on >= self::LATER; }
+
     /** Its name for an English reader. */
     public function english(): string { return $this->name_en ?: (string) $this->name; }
 
@@ -63,6 +71,9 @@ class StudyClass extends Model
         $programme = $this->isJourney() ? null : Activity::where('study_class_id', $this->id)->where('is_public', true)->where('cancelled', false)->whereNotNull('picture_version')->first();
         if ($programme) {
             return ['picture' => ProgrammeController::picture($programme, 'activity'), 'picture_en' => null];
+        }
+        if ($this->series()) {
+            return ['picture' => "/weeks/{$this->ready}/sw-0.jpg", 'picture_en' => "/weeks/{$this->ready}/en-0.jpg"];
         }
         foreach ($this->weeks as $w) {
             $p = $w->setRelation('studyClass', $this)->pictures();

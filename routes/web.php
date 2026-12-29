@@ -152,6 +152,7 @@ Route::prefix('api')->group(function () {
         Route::post('classes', [ClassController::class, 'save']);
         Route::put('classes/{class}', [ClassController::class, 'save']);
         Route::put('classes/{class}/students', [ClassController::class, 'students']);
+        Route::get('classes/{class}/posters/{lang}', [ClassController::class, 'posters'])->whereIn('lang', ['sw', 'en']);
         Route::put('classes/{class}/week', [ClassController::class, 'mark']);
         Route::post('classes/{class}/enrol', [ClassController::class, 'enrol']);
         Route::put('classes/{class}/weeks/{week}', [ClassController::class, 'saveWeek'])->whereNumber('week');
