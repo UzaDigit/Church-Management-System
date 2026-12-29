@@ -24,6 +24,7 @@ use App\Http\Controllers\DepartmentReportController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\GrowthController;
 use App\Http\Controllers\LeadershipController;
 use App\Http\Controllers\LibraryController;
@@ -62,6 +63,8 @@ Route::prefix('api')->group(function () {
 
         return ['state' => $state->for($request->user())];
     });
+    Route::get('public/gallery', [GalleryController::class, 'index']);
+    Route::get('public/gallery/{album}', [GalleryController::class, 'show'])->whereNumber('album');
     Route::get('public/classes', [PublicClassController::class, 'index']);
     Route::get('public/lessons/{week}', [PublicClassController::class, 'lesson'])->whereNumber('week');
     Route::get('public/leaders', [LeaderController::class, 'index']);
@@ -133,6 +136,17 @@ Route::prefix('api')->group(function () {
         Route::get('my-centre', [CentreController::class, 'show']);
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::post('attendance', [AttendanceController::class, 'tick']);
+        // Checked in the controller: whoever manages events, or was given the gallery.
+        Route::post('gallery', [GalleryController::class, 'save']);
+        Route::put('gallery/{album}', [GalleryController::class, 'save'])->whereNumber('album');
+        Route::put('gallery/{album}/shown', [GalleryController::class, 'showTo']);
+        Route::delete('gallery/{album}', [GalleryController::class, 'destroy'])->whereNumber('album');
+        Route::post('gallery/{album}/upload', [GalleryController::class, 'upload']);
+        Route::post('gallery/{album}/photos', [GalleryController::class, 'store']);
+        Route::put('gallery/photos/{photo}', [GalleryController::class, 'photo']);
+        Route::delete('gallery/photos/{photo}', [GalleryController::class, 'remove']);
+        Route::post('gallery/photos/{photo}/ask', [GalleryController::class, 'ask'])->middleware('throttle:10,60,gallery-ask');
+
         Route::get('classes', [ClassController::class, 'index']);
         Route::get('classes/sources', [ClassController::class, 'sources']);
         Route::post('classes', [ClassController::class, 'save']);
@@ -460,4 +474,6 @@ Route::middleware('throttle:60,1')->group(function () {
 // Every other address opens the Vue app, which draws the right screen.
 Route::get('/somo/{week}', [PublicClassController::class, 'lessonPage'])->whereNumber('week');
 Route::get('/safari', [SafariController::class, 'page']);
+Route::get('/gallery/{album}', [GalleryController::class, 'page'])->whereNumber('album');
+Route::get('/gallery/{album}/cover.jpg', [GalleryController::class, 'cover'])->whereNumber('album');
 Route::view('/{any?}', 'app')->where('any', '^(?!api/|export/|photos/|files/|up$).*');

@@ -14,12 +14,12 @@ class FileStorage
         return $c['endpoint'] && $c['bucket'] && $c['key'] && $c['secret'];
     }
 
-    public function sign(string $method, string $key, int $seconds, array $query = [], array $headers = []): string
+    public function sign(string $method, string $key, int $seconds, array $query = [], array $headers = [], ?string $time = null): string
     {
         $c = config('kdtc.storage');
         $path = '/'.$c['bucket'].'/'.implode('/', array_map('rawurlencode', explode('/', $key)));
 
-        return $c['endpoint'].$path.'?'.self::query($method, parse_url($c['endpoint'], PHP_URL_HOST).(($port = parse_url($c['endpoint'], PHP_URL_PORT)) ? ":$port" : ''), $path, $seconds, $c['key'], $c['secret'], $c['region'], gmdate('Ymd\THis\Z'), $query, $headers);
+        return $c['endpoint'].$path.'?'.self::query($method, parse_url($c['endpoint'], PHP_URL_HOST).(($port = parse_url($c['endpoint'], PHP_URL_PORT)) ? ":$port" : ''), $path, $seconds, $c['key'], $c['secret'], $c['region'], $time ?? gmdate('Ymd\THis\Z'), $query, $headers);
     }
 
     public static function query(string $method, string $host, string $path, int $seconds, string $id, string $secret, string $region, string $time, array $query = [], array $headers = []): string

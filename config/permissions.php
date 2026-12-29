@@ -20,6 +20,7 @@ return [
             'activities_all' => ['sw' => 'Matukio na mahudhurio yote kwenye kalenda', 'en' => 'All events and attendance on the calendar'],
             'attendance' => ['sw' => 'Operator: kuthibitisha waliokuja kwenye matukio na madarasa yote', 'en' => 'Operator: tick who came to every event and class'],
             'bible' => ['sw' => 'Kuona ripoti ya usomaji wa Biblia na kuwakumbusha wanachama', 'en' => 'See the Bible reading report and remind members'],
+            'gallery' => ['sw' => 'Picha za matukio yote, na kuziweka kwenye tovuti', 'en' => 'Pictures of all events, and putting them on the website'],
             'library' => ['sw' => 'Kuongeza vitu kwenye Maktaba', 'en' => 'Add to the Library'],
             'giftings' => ['sw' => 'Kuona vipawa vya wanachama wa idara yake', 'en' => 'See the giftings of their own department'],
             'giftings_all' => ['sw' => 'Kuona vipawa vya wanachama wote', 'en' => 'See the giftings of all members'],

@@ -103,6 +103,57 @@ class LibraryTest extends TestCase
         $this->actingAs($this->person('leader'))->postJson('/api/library/upload', ['name' => 'a.doc', 'size' => 5])->assertJsonValidationErrors('file');
     }
 
+    public function test_pictures_of_an_event_are_shown_to_members_and_on_the_website_only_by_an_administrator(): void
+    {
+        $this->seed(CoreSeeder::class);
+        config(['kdtc.storage' => ['endpoint' => 'https://files.test', 'region' => 'r', 'bucket' => 'b', 'key' => 'id', 'secret' => 's']]);
+        Http::fake(fn ($r) => Http::response('', 200, ['Content-Length' => str_contains($r->url(), '-s.jpg') ? '20' : '900']));
+        [$mine, $other] = \App\Models\Department::where(fn ($q) => $q->whereNull('kind')->orWhere('kind', '!=', 'programmes'))->orderBy('id')->limit(2)->pluck('id')->all();
+        [$admin, $leader, $member] = [$this->person('admin'), $this->person('leader', ['department_id' => $mine]), $this->person('member')];
+        $event = fn ($d) => \App\Models\Activity::create(['title_sw' => 'Semina', 'title_en' => 'Seminar', 'details_sw' => '', 'details_en' => '', 'starts_on' => now()->subDay()->toDateString(), 'department_id' => $d]);
+        [$a, $b] = [$event($mine), $event($other)];
+        $form = ['title_sw' => 'Semina', 'held_on' => now()->subDay()->toDateString()];
+        $this->actingAs($member)->postJson('/api/gallery', $form)->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/gallery', $form + ['activity_id' => $b->id])->assertForbidden();
+        $this->getJson('/api/public/gallery')->assertJsonCount(1, 'waiting')->assertJsonPath('can_publish', false);
+        $id = $this->postJson('/api/gallery', $form + ['activity_id' => $a->id])->assertOk()->json('id');
+        $this->postJson('/api/gallery', $form + ['activity_id' => $a->id])->assertJsonValidationErrors('activity_id');
+        $this->putJson("/api/gallery/$id/shown", ['shown_to' => 'members'])->assertStatus(409);   // no pictures yet
+
+        $file = ['size' => 900, 'small' => 20, 'width' => 1800, 'height' => 1200];
+        $this->actingAs($member)->postJson("/api/gallery/$id/upload", $file)->assertForbidden();
+        $up = $this->actingAs($leader)->postJson("/api/gallery/$id/upload", $file)->assertOk()->json();
+        $this->assertStringContainsString('-s.jpg', $up['small']);
+        $photo = $this->postJson("/api/gallery/$id/photos", ['ticket' => $up['ticket']])->assertOk()->json('photo.id');
+        $this->postJson("/api/gallery/$id/photos", ['ticket' => $up['ticket']])->assertOk()->assertJsonPath('photo.id', $photo);   // sent twice, kept once
+        $bad = $this->postJson("/api/gallery/$id/upload", ['size' => 901] + $file)->json('ticket');
+        $this->postJson("/api/gallery/$id/photos", ['ticket' => $bad])->assertStatus(422);
+
+        // Draft, then members, then the website.
+        $sees = fn ($who) => ($who ? $this->actingAs($who) : tap($this, fn () => \Auth::logout()))->getJson("/api/public/gallery/$id");
+        $sees($member)->assertNotFound(); $sees(null)->assertNotFound();
+        $this->actingAs($leader)->putJson("/api/gallery/$id/shown", ['shown_to' => 'public', 'agreed' => true])->assertForbidden();
+        $this->putJson("/api/gallery/$id/shown", ['shown_to' => 'members'])->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $member->id)->where('page', 'gallery')->count());
+        $sees($member)->assertOk()->assertJsonPath('can_manage', false)->assertJsonCount(1, 'photos'); $sees(null)->assertNotFound();
+        $this->get("/gallery/$id/cover.jpg")->assertNotFound();
+        $this->actingAs($member)->postJson("/api/gallery/photos/$photo/ask")->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $admin->id)->where('text_en', 'like', '%remove picture 1%')->count());
+        $this->actingAs($admin)->putJson("/api/gallery/$id/shown", ['shown_to' => 'public'])->assertJsonValidationErrors('agreed');
+        $this->putJson("/api/gallery/$id/shown", ['shown_to' => 'public', 'agreed' => true])->assertOk();
+        $this->assertSame(1, \App\Models\Notice::where('user_id', $member->id)->where('page', 'gallery')->count());
+        $sees(null)->assertOk()->assertJsonPath('can_manage', false);
+        $this->get("/gallery/$id")->assertOk()->assertSee('og:image', false);
+        $this->get("/gallery/$id/cover.jpg")->assertRedirect();
+        // Once on the website, only an administrator changes it.
+        $this->actingAs($leader)->deleteJson("/api/gallery/photos/$photo")->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/gallery/photos/$photo", ['caption_sw' => 'Watoto'])->assertOk();
+        $this->getJson('/api/state')->assertJsonFragment(['album' => $id]);
+        $this->deleteJson("/api/gallery/$id")->assertOk();
+        $this->assertSame(0, \App\Models\AlbumPhoto::count());
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_contains($r->url(), '-s.jpg'));
+    }
+
     public function test_an_unfinished_upload_is_refused_and_links_work_without_storage(): void
     {
         $this->seed(CoreSeeder::class);

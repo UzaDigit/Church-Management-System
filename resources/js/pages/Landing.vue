@@ -17,6 +17,7 @@ import PublicTestimonies from '../components/PublicTestimonies.vue';
 import PublicLeaders from '../components/PublicLeaders.vue';
 import PublicPartners from '../components/PublicPartners.vue';
 import PublicProgrammes from '../components/PublicProgrammes.vue';
+import PublicGallery from '../components/gallery/PublicGallery.vue';
 import PublicNumbers from '../components/PublicNumbers.vue';
 import PublicClasses from '../components/PublicClasses.vue';
 const page = computed(() => store.state.public);
@@ -53,6 +54,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     <PublicClasses />
 
     <PublicProgrammes />
+    <PublicGallery />
 
     <section id="testimonies" class="band dark"><div class="container-xl">
         <div class="d-flex flex-wrap justify-content-between gap-3 mb-4"><h2 class="mb-0">{{ t('What God has done', 'Matendo ya Mungu') }}</h2><RouterLink class="btn btn-gold align-self-start" :to="me ? '/app/testimonies' : '/login'">{{ t('Share your testimony', 'Toa ushuhuda wako') }}</RouterLink></div>

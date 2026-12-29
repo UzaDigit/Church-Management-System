@@ -15,6 +15,7 @@ const router = createRouter({
         { path: '/privacy', name: 'privacy', component: () => import('./pages/Legal.vue'), props: { name: 'privacy' } },
         { path: '/somo/:id(\\d+)', name: 'lesson', component: () => import('./pages/Lesson.vue') },
         { path: '/safari', name: 'safari', component: () => import('./pages/Safari.vue') },
+        { path: '/gallery/:id(\\d+)?', name: 'site-gallery', component: () => import('./pages/SiteGallery.vue') },
         { path: '/about', name: 'about', component: () => import('./pages/About.vue') },
         { path: '/partner', name: 'partner', component: () => import('./pages/Partner.vue') },
         { path: '/login', name: 'login', component: Login, meta: { guest: true } },
@@ -25,6 +26,7 @@ const router = createRouter({
             children: [
                 page('', 'home', () => import('./pages/Dashboard.vue')),
                 page('activities', 'activities', () => import('./pages/Activities.vue')),
+                page('gallery/:id(\\d+)?', 'gallery', () => import('./components/gallery/EventsGallery.vue')),
                 page('my-contributions', 'my-contributions', () => import('./pages/MyContributions.vue')),
                 page('testimonies', 'testimonies', () => import('./pages/Testimonies.vue')),
                 page('prayer', 'prayer', () => import('./pages/Prayer.vue')),

@@ -20,3 +20,19 @@ export const picture = (f) => new Promise((resolve) => {
     v.onseeked = () => { try { const w = 480; const c = Object.assign(document.createElement('canvas'), { width: w, height: Math.round((w * v.videoHeight) / v.videoWidth) }); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); end(c.toDataURL('image/jpeg', 0.7)); } catch { end(null); } };
     v.onerror = () => end(null);
 });
+
+/** A picture for the gallery: at most `most` pixels on its longer side. Drawing it again also removes where and with what it was taken. */
+export async function copies(file, sizes = [[1800, .82], [560, .74]]) {
+    const src = URL.createObjectURL(file);
+    try {
+        const img = new Image(); img.src = src; await img.decode();
+        const out = [];
+        for (const [most, quality] of sizes) {
+            const k = Math.min(1, most / Math.max(img.naturalWidth, img.naturalHeight));
+            const c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+            const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+            out.push({ blob: await new Promise((ok) => c.toBlob(ok, 'image/jpeg', quality)), width: c.width, height: c.height });
+        }
+        return out;
+    } finally { URL.revokeObjectURL(src); }
+}

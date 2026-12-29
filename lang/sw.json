@@ -347,5 +347,13 @@
     "You have shared out TZS :more more than the main budget.": "Umegawa TZS :more zaidi ya bajeti kuu.",
     "This budget is approved. An administrator must open it again first.": "Bajeti hii imeidhinishwa. Msimamizi mkuu lazima aifungue tena kwanza.",
     "First give the departments their amounts.": "Kwanza zipe idara kiasi chao.",
-    "The budget is approved": "Bajeti imeidhinishwa"
+    "The budget is approved": "Bajeti imeidhinishwa",
+    "Write the name of the event.": "Andika jina la tukio.",
+    "Choose the day it was held.": "Chagua siku lilipofanyika.",
+    "This event has an album already.": "Tukio hili lina albamu tayari.",
+    "An administrator puts pictures on the website.": "Msimamizi mkuu ndiye anayeweka picha kwenye tovuti.",
+    "Tick to confirm that the people in the pictures agreed.": "Weka alama kuthibitisha kuwa waliomo kwenye picha wamekubali.",
+    "Add pictures first.": "Weka picha kwanza.",
+    "An album holds :n pictures. Begin another one.": "Albamu moja inabeba picha :n. Anza nyingine.",
+    "Sent. KDTC will see to it.": "Imetumwa. KDTC italishughulikia."
 }

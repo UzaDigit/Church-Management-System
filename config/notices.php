@@ -47,6 +47,8 @@ return [
 
         'activity_cancelled' => ['in' => 'ministry', 'sw' => 'Tukio limefutwa au tarehe imebadilika', 'en' => 'Event cancelled or moved', 'to' => $all, 'email' => $all],
         'announcement' => ['in' => 'ministry', 'sw' => 'Tangazo jipya', 'en' => 'New announcement', 'to' => $all, 'email' => []],
+        'gallery' => ['in' => 'ministry', 'sw' => 'Picha mpya za tukio', 'en' => 'New pictures of an event', 'to' => $all, 'email' => []],
+        'gallery_ask' => ['in' => 'ministry', 'sw' => 'Mtu anaomba picha iondolewe', 'en' => 'Someone asks for a picture to be removed', 'to' => $office, 'email' => ['admin']],
         'activity_new' => ['in' => 'ministry', 'sw' => 'Tukio jipya kwenye kalenda', 'en' => 'New event on the calendar', 'to' => $all, 'email' => []],
         'prayer' => ['in' => 'ministry', 'sw' => 'Ombi jipya la maombi (maneno yake hayatumwi)', 'en' => 'New prayer request (its words are never sent)', 'to' => $all, 'email' => []],
         'testimony_new' => ['in' => 'ministry', 'sw' => 'Ushuhuda unasubiri idhini', 'en' => 'Testimony waiting for approval', 'to' => $office, 'email' => ['admin']],

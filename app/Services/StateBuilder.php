@@ -9,6 +9,7 @@ use App\Http\Controllers\ProgrammeController;
 use App\Http\Controllers\SiteController;
 use App\Models\Account;
 use App\Models\Activity;
+use App\Models\Album;
 use App\Models\Announcement;
 use App\Models\Budget;
 use App\Models\Centre;
@@ -183,9 +184,11 @@ class StateBuilder
 
     private function activities(User $user)
     {
+        $albums = Album::seenBy($user)->whereNotNull('activity_id')->pluck('id', 'activity_id');
+
         return Activity::with(['people:id', 'weeklySession:id,meeting_url'])->where('cancelled', false)
             ->where('starts_on', '>=', now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString())->orderBy('starts_on')->orderBy('start_time')->get()
-            ->map(function (Activity $a) use ($user) {
+            ->map(function (Activity $a) use ($user, $albums) {
                 $going = $a->people->where('pivot.going', true)->pluck('id');
                 $attended = $a->people->where('pivot.attended', true)->pluck('id');
                 $manage = $user->managesActivitiesOf($a->department_id);
@@ -193,7 +196,7 @@ class StateBuilder
 
                 return $this->activityBase($a) + [
                     'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id),
-                    'going_count' => $going->count(), 'can_manage' => $manage,
+                    'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
                 ] + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
