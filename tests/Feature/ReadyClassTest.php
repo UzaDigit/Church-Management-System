@@ -80,4 +80,52 @@ class ReadyClassTest extends TestCase
         $week = $this->getJson('/api/public/classes')->json('classes')[0]['weeks'][3];
         $this->assertSame([config('series.journey')[3][0], '/weeks/sw-4.jpg', '/weeks/large'], [$week['about'], $week['picture'], $week['large']]);
     }
+
+    public function test_the_schedule_is_worked_out_from_the_first_day(): void
+    {
+        $admin = $this->person('admin');
+        $member = $this->person('member');
+        $this->travelTo('2027-01-04 10:00');
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => StudyClass::LATER, 'is_open' => true]);
+        $class->students()->attach($member->id);
+        $plan = fn (array $more) => $this->actingAs($admin)->putJson("/api/classes/{$class->id}", $more + ['name' => 'Wito', 'lessons' => 10, 'every' => 7, 'is_open' => true, 'enrolling' => true])->assertOk();
+        $days = fn () => $class->weeks()->pluck('held_on')->all();
+        $told = fn () => Notice::where('user_id', $member->id)->latest('id')->value('text_sw');
+
+        $plan(['starts_on' => '2027-01-09', 'start_time' => '16:00', 'minutes' => 210]);   // a Saturday
+        $this->assertSame(['2027-01-09', '2027-01-16', '2027-03-13'], [$days()[0], $days()[1], $days()[9]]);
+        $this->assertSame('Wito linaanza tarehe 09/01/2027, saa 10:00 jioni', $told());
+
+        // the hour plan of the guide: five topics of 15 minutes, 3 hours 30 in all, or 3 hours in the short form
+        $week = fn ($who) => $this->actingAs($who)->getJson('/api/classes')->json('classes.0.weeks.0');
+        $this->assertSame([210, 'Agizo kuu', 15], [array_sum(array_column($week($admin)['agenda'], 'min')), $week($member)['agenda'][1]['sw'], $week($member)['agenda'][1]['min']]);
+        $this->assertArrayNotHasKey('notes', $week($member));
+        $this->assertArrayNotHasKey('agenda', $this->getJson('/api/public/classes')->json('classes.0.weeks.0'));
+        $this->assertSame(210 * 60, $week($admin)['until'] - $week($admin)['at']);
+        $plan(['starts_on' => '2027-01-09', 'start_time' => '16:00', 'minutes' => 180]);
+        $this->assertSame(180, array_sum(array_column($week($admin)['agenda'], 'min')));
+
+        // a lesson that was taught keeps its day; the others move with the new first day
+        $this->travelTo('2027-01-11 10:00');
+        $this->getJson('/api/public/classes');
+        app(\App\Services\ClassProgress::class)->mark($class, 1, $member, true);
+        $plan(['starts_on' => '2027-01-10', 'start_time' => '16:00', 'minutes' => 180]);
+        $this->assertSame(['2027-01-09', '2027-01-17', '2027-03-14'], [$days()[0], $days()[1], $days()[9]]);
+        $this->assertStringContainsString('ratiba imebadilika', $told());
+        $plan(['undated' => true]);
+        $this->assertTrue($class->fresh()->isUndated());
+    }
+
+    public function test_every_guide_adds_up(): void
+    {
+        foreach (['journey', ...array_keys(config('series.classes'))] as $key) {
+            foreach (range(1, 10) as $n) {
+                foreach (\App\Support\Agenda::lengths($key) as $minutes) {
+                    $rows = \App\Support\Agenda::of($key, $n, $minutes);
+                    $this->assertSame($minutes, array_sum(array_column($rows, 'min')));
+                    $this->assertCount(count($rows) * 3, array_filter(array_merge(...array_map('array_values', $rows))));
+                }
+            }
+        }
+    }
 }

@@ -16,6 +16,8 @@ use App\Services\ClassClock;
 use App\Services\ClassProgress;
 use App\Services\FileStorage;
 use App\Services\Meetings;
+use App\Support\Agenda;
+use App\Support\Clock;
 use App\Support\Picture;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -48,7 +50,8 @@ class ClassController extends Controller
                 $c->weeks->each->setRelation('studyClass', $c);
                 $teaches = $c->weeks->contains(fn ($w) => $w->taughtBy($me));
 
-                return $c->only(['id', 'name', 'name_en', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'about_en', 'lessons', 'every']) + $c->cover() + [
+                return $c->only(['id', 'name', 'name_en', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'about_en', 'lessons', 'every', 'minutes']) + $c->cover() + [
+                    'length' => $c->length(), 'lengths' => Agenda::lengths($c->guide()),
                     'own_cover' => (bool) $c->picture_version,
                     'my_weeks' => $done[$me->id] ?? [],
                     'last_on' => $c->weeks->max('held_on'),
@@ -70,32 +73,38 @@ class ClassController extends Controller
         if ($w->isActive()) {
             $row += ['materials_count' => $w->resources->count(), 'claimed' => $w->claims->contains('id', $me->id)];
         }
+        if ($teach || $enrolled) {
+            // The hour plan belongs to the usual topic, so a lesson KDTC renamed inside the class has none.
+            $row['agenda'] = $w->title === null && $w->title_en === null ? Agenda::of($c->guide(), $w->week, $c->length() ?? 0) : [];
+        }
         if ($teach || ($w->isActive() && $enrolled)) {
             $row += ['notes' => $w->notes, 'notes_en' => $w->notes_en, 'materials' => $w->resources->map(fn (Resource $r) => $r->present())->values()];
         }
 
-        return $teach ? $row + ['id' => $w->id, 'notes_private' => $w->notes_private, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
+        return $teach ? $row + ['id' => $w->id, 'taught' => $w->isActive() && $w->isTaught(), 'notes_private' => $w->notes_private, 'own_link' => $w->meeting_url, 'own_time' => $w->start_time, 'teacher_id' => $w->teacher_id, 'claims' => $w->claims->pluck('id')] : $row;
     }
 
     public function save(Request $request, ?StudyClass $class = null)
     {
         abort_unless($request->user()->managesClasses(), 403);
         $data = $request->validate(['name' => 'required|string|max:120', 'centre_id' => 'nullable|exists:centres,id', 'teacher_id' => 'nullable|exists:users,id', 'undated' => 'boolean', 'starts_on' => 'nullable|required_unless:undated,true|date_format:Y-m-d', 'is_open' => 'boolean', 'enrolling' => 'boolean', 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i']);
-        $data += $request->validate(['name_en' => 'nullable|string|max:120', 'about' => 'nullable|string|max:3000', 'about_en' => 'nullable|string|max:3000', 'every' => 'integer|min:1|max:60', 'lessons' => 'integer|min:1|max:60']);
+        $data += $request->validate(['name_en' => 'nullable|string|max:120', 'about' => 'nullable|string|max:3000', 'about_en' => 'nullable|string|max:3000', 'every' => 'integer|min:1|max:60', 'lessons' => 'integer|min:1|max:60', 'minutes' => 'nullable|integer|min:15|max:720']);
         $picture = ProgrammeController::checked($more = $request->validate(['image' => 'nullable|string|max:300000', 'no_image' => 'boolean']));
         if ($data['undated'] ?? false) {
             $data['starts_on'] = StudyClass::LATER;
         }
         unset($data['undated']);
         $before = $class?->teacher_id;
-        $waited = (bool) $class?->isUndated();
+        $was = $class?->exists ? [$class->starts_on, $class->start_time, $class->isUndated()] : null;
         $class = $class?->exists ? $this->change($class, $data) : $this->start($request, $data);
         if ($class->teacher_id && $class->teacher_id !== $before) {
             Notice::send($class->teacher_id, 'You teach the class: '.$class->english(), 'Wewe ni mwalimu wa darasa: '.$class->name, 'classes', 'class_teacher');
         }
-        if ($waited && ! $class->isUndated()) {
+        // Those who joined are told when the first day is chosen, and when the day or the time changes.
+        if ($was && ! $class->isUndated() && $class->is_open && ($was[0] !== $class->starts_on || substr((string) $was[1], 0, 5) !== substr((string) $class->start_time, 0, 5))) {
             $day = date('d/m/Y', strtotime($class->starts_on));
-            Notice::send($class->students()->pluck('users.id'), $class->english()." begins on $day", "{$class->name} linaanza tarehe $day", 'classes', 'class_week');
+            [$en, $sw] = $class->start_time ? [', '.date('g:i A', strtotime($class->start_time)), ', saa '.Clock::swahili($class->start_time)] : ['', ''];
+            Notice::send($class->students()->pluck('users.id'), $class->english().($was[2] ? " begins on $day$en" : ": the schedule has changed. It begins on $day$en"), $class->name.($was[2] ? " linaanza tarehe $day$sw" : ": ratiba imebadilika. Linaanza tarehe $day$sw"), 'classes', 'class_week');
         }
         if ($class->wasChanged('is_open')) {
             $this->clock->graduate($class);
@@ -111,7 +120,7 @@ class ClassController extends Controller
         abort_unless($request->user()->managesClasses(), 403);
 
         return [
-            'ready' => collect(config('series.classes'))->map(fn ($x, $key) => ['ready' => $key, 'name_sw' => $x['name'], 'name_en' => $x['name_en'], 'about_sw' => $x['about'], 'about_en' => $x['about_en'], 'lessons' => count($x['lessons'])])->values(),
+            'ready' => collect(config('series.classes'))->map(fn ($x, $key) => ['ready' => $key, 'name_sw' => $x['name'], 'name_en' => $x['name_en'], 'about_sw' => $x['about'], 'about_en' => $x['about_en'], 'lessons' => count($x['lessons']), 'lengths' => Agenda::lengths($key)])->values(),
             'training' => collect(Setting::read('info', config('info'))['training'] ?? [])->map(fn ($x) => ['name_sw' => $x['name']['sw'], 'name_en' => $x['name']['en'], 'about_sw' => $x['text']['sw'], 'about_en' => $x['text']['en']])->values(),
             'programmes' => Activity::upcoming()->with('studyClass:id,name,is_open')->whereNull('weekly_session_id')->orderBy('starts_on')->limit(60)->get()
                 ->map(fn (Activity $a) => ['id' => $a->id, 'name_sw' => $a->title_sw, 'name_en' => $a->title_en, 'about_sw' => $a->details_sw, 'about_en' => $a->details_en ?? $a->details_sw] + $a->only(['starts_on', 'ends_on', 'month_only', 'start_time', 'meeting_url'])

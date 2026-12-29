@@ -2,6 +2,7 @@
 import AuthLayout from '../layouts/AuthLayout.vue';
 import { store, useForm } from '../store';
 import { t, tr } from '../i18n';
+import { HQ } from '../labels';
 import { useRoute } from 'vue-router';
 import { nextTick, ref } from 'vue';
 import { blank, place, tidy } from '../about';
@@ -43,7 +44,7 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
             <button type="button" class="btn btn-primary" @click="next">{{ t('Continue', 'Endelea') }}</button></div></div>
             <div v-show="step === 2" ref="two"><div v-if="step > 1" class="d-grid gap-3"><p class="mb-0">{{ t('This helps KDTC prepare teaching and help that suit you.', 'Hii inaisaidia KDTC kuandaa mafundisho na msaada unaokufaa.') }}</p><AboutFields :form="form" />
             <FormField name="department_id" :form="form" :label="t('Department you want to serve in', 'Idara unayotaka kuhudumu')" :empty="t('Not yet', 'Bado')" :options="store.state.public.departments.map((d) => ({ value: d.id, label: tr(d) }))" />
-            <FormField v-if="store.state.public.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="t('Main centre', 'Kituo kikuu')" :options="store.state.public.centres.map((c) => ({ value: c.id, label: [c.name, c.region].filter(Boolean).join(', ') }))" />
+            <FormField v-if="store.state.public.centres.length" name="centre_id" :form="form" :label="t('Centre', 'Kituo')" :empty="HQ" :options="store.state.public.centres.map((c) => ({ value: c.id, label: [c.name, c.region].filter(Boolean).join(', ') }))" />
             <div class="d-flex gap-2"><button type="button" class="btn btn-outline-primary" @click="back">{{ t('Back', 'Rudi') }}</button><button type="button" class="btn btn-primary flex-grow-1" @click="next">{{ t('Continue', 'Endelea') }}</button></div></div></div>
             <div v-if="step === 3" class="d-grid gap-3"><SalvationQuestion :form="form" />
             <div class="form-check"><input id="f-agree" v-model="form.data.agree" type="checkbox" class="form-check-input" :class="{ 'is-invalid': form.errors.agree }" required><label for="f-agree" class="form-check-label">{{ t('I accept the', 'Nakubali') }} <a href="/terms" target="_blank">{{ t('terms and conditions', 'vigezo na masharti') }}</a> {{ t('and the', 'na') }} <a href="/privacy" target="_blank">{{ t('privacy policy', 'sera ya faragha') }}</a>. {{ t('I consent to KDTC using my details, including those that show my faith, and keeping them with service providers outside Tanzania.', 'Naridhia KDTC itumie taarifa zangu, zikiwemo zinazoonyesha imani yangu, na izihifadhi kwa watoa huduma walio nje ya Tanzania.') }}</label><div v-if="form.errors.agree" class="invalid-feedback d-block">{{ form.errors.agree }}</div></div>

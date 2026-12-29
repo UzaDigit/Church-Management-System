@@ -5,7 +5,7 @@ import { api, clockNow, me, phase, store } from '../store';
 import Icon from './Icon.vue';
 import ClassCard from './ClassCard.vue';
 import LibraryShelf from './LibraryShelf.vue';
-import { clock, date, named, t, today, tr, undated } from '../i18n';
+import { clock, date, named, span, t, today, tr, undated, weekday } from '../i18n';
 import { columns } from '../fit';
 /** Classes and library on the public page. Every class is one cover, its lessons can be seen; opening anything begins with membership. */
 const router = useRouter();
@@ -31,7 +31,7 @@ const journeys = computed(() => data.value.classes.filter((c) => c.kind === 'jou
 const picked = ref({});
 const seen = (c) => c.weeks.find((w) => w.week === picked.value[c.id]) ?? c.weeks.filter((w) => w.read).at(-1) ?? c.weeks.find((w) => !w.ended && phase(w) !== 'held') ?? c.weeks.at(-1);
 const pick = (c, w) => { picked.value = { ...picked.value, [c.id]: w.week }; const box = document.getElementById(`panel-${c.id}`); const top = box?.getBoundingClientRect().top ?? 0; if (top < 120) scrollTo({ top: scrollY + top - 135, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-const at = (w) => date(w.held_on) + (w.start_time ? `, ${clock(w.start_time)}` : '');
+const at = (w) => `${weekday(w.held_on)} ${date(w.held_on)}` + (w.start_time ? `, ${span(w.start_time, current.value?.length)}` : '');
 const moment = (w) => (undated(w) ? t('The date will be announced', 'Tarehe itatangazwa') : w.ended ? t('Held on ', 'Lilifanyika ') + date(w.held_on) : phase(w) === 'live' ? t('On now', 'Linaendelea sasa') : phase(w) === 'held' ? t('Held on ', 'Lilifanyika ') + date(w.held_on) : t('Begins ', 'Litaanza ') + at(w));
 const about = (c, w) => (w.ended || phase(w) === 'held' ? t('This lesson has been taught. Join the class and go on with the lessons that remain.', 'Somo hili limeshafundishwa. Jiunge na darasa uendelee na masomo yaliyobaki.') : w.active ? t('This lesson is open for the students of the class. Join, and learn with them.', 'Somo hili limefunguliwa kwa wanafunzi wa darasa. Jiunge ujifunze pamoja nao.') : t('This lesson has not begun yet. Join the class now, so that you are ready when its day comes.', 'Somo hili bado halijaanza. Jiunge na darasa sasa, ili uwe tayari siku yake ikifika.'));
 // In a class without dates no lesson is "the next one", so all of them are shown clearly.

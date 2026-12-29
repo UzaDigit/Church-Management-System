@@ -18,13 +18,14 @@ class Meetings
     public const RULE = 'nullable|url:https|max:500';
 
     /** What one person gets about a meeting. Null when it has no time, or is over. */
-    public static function present(?string $url, string $day, ?string $time, bool $leads, ?array $mark = null): ?array
+    public static function present(?string $url, string $day, ?string $time, bool $leads, ?array $mark = null, ?int $minutes = null): ?array
     {
         if (! $time) {
             return null;
         }
         $at = Carbon::parse($day.' '.substr($time, 0, 5));
-        $until = $at->copy()->addHours(Operating::get('meeting_hours'));
+        // Never closed before the lesson itself is over.
+        $until = $at->copy()->addMinutes(max(Operating::get('meeting_hours') * 60, $minutes ?? 0));
         if ($until->isPast()) {
             return null;
         }
@@ -57,7 +58,7 @@ class Meetings
             return null;
         }
 
-        return self::present($w->meeting_url ?? $c->meeting_url, $w->held_on, $w->start_time ?? $c->start_time, $leads, $enrolled && $w->isActive() && ! $claimed ? ["classes/{$c->id}/weeks/{$w->week}/done", ['done' => true]] : null);
+        return self::present($w->meeting_url ?? $c->meeting_url, $w->held_on, $w->start_time ?? $c->start_time, $leads, $enrolled && $w->isActive() && ! $claimed ? ["classes/{$c->id}/weeks/{$w->week}/done", ['done' => true]] : null, $c->length());
     }
 
     /** Meetings of today that this person may join, for the bar at the top of every page. */

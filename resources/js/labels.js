@@ -3,6 +3,8 @@ import { store } from './store';
 
 /** Lists the administrator may change in System setup (App\\Support\\Choices). word: how a key is shown; choices: what may be chosen now, with the one a record already has. */
 const rows = (list) => store.state?.public?.choices?.[list] ?? [];
+/** The main centre, where everything is held that names no other. */
+export const HQ = 'KDTC HQ, Sinza Bamaga';
 export const word = (list, key) => { const x = rows(list).find((i) => i.key === key); return x ? t(x.en, x.sw) : key ?? ''; };
 export const choices = (list, also = null) => rows(list).filter((i) => !i.off || i.key === also).map((i) => ({ value: i.key, label: t(i.en, i.sw) }));
 /** Numbers KDTC works by (App\\Support\\Operating). */

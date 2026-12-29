@@ -870,7 +870,7 @@ class FeaturesTest extends TestCase
         // One week with its own link and time.
         $this->actingAs($admin)->putJson("/api/classes/{$class->id}/weeks/1", ['held_on' => '2027-01-07', 'meeting_url' => 'https://zoom.example.org/zqxv1', 'start_time' => '20:45'])->assertOk();
         $this->actingAs($asha)->getJson('/api/classes')->assertJsonPath('classes.0.weeks.0.meeting.url', 'https://zoom.example.org/zqxv1')->assertJsonMissingPath('classes.0.weeks.0.own_link')->assertJsonPath('classes.0.meeting_url', null);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-08 00:10'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2027-01-08 00:50'));
         $see($asha)->assertJsonCount(0, 'state.meetings');
         auth()->logout();
         $this->assertStringNotContainsString('zqxv', $this->getJson('/api/public/programmes')->assertJsonPath('weekly.0.online', fn ($x) => is_bool($x))->getContent());

@@ -7,6 +7,7 @@ use App\Support\Series;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** One week or lesson of a class: topic, teacher, day, notes and materials. Students see inside once it is activated. */
 class ClassWeek extends Model
@@ -72,7 +73,7 @@ class ClassWeek extends Model
     /** The moment the lesson begins. Without a time, the whole day counts. */
     public function startsAt(): Carbon { return Carbon::parse(trim($this->held_on.' '.($this->start_time ?? $this->studyClass->start_time))); }
 
-    public function endsAt(): Carbon { return $this->start_time ?? $this->studyClass->start_time ? $this->startsAt()->addHours(Operating::get('meeting_hours')) : $this->startsAt()->endOfDay(); }
+    public function endsAt(): Carbon { return $this->start_time ?? $this->studyClass->start_time ? $this->startsAt()->addMinutes($this->studyClass->length() ?? Operating::get('meeting_hours') * 60) : $this->startsAt()->endOfDay(); }
 
     /** By the date and time alone: soon, live or held. */
     public function phase(): string { return now()->lessThan($this->startsAt()) ? 'soon' : (now()->lessThan($this->endsAt()) ? 'live' : 'held'); }
@@ -86,6 +87,21 @@ class ClassWeek extends Model
 
     /** Was open, and closed again on its day or later. */
     public function hasEnded(): bool { return ! $this->isActive() && $this->ended_at !== null; }
+
+    /** Ended, or its day has come and someone took it. Such a lesson keeps its day when the plan of the class changes. */
+    public function isTaught(): bool
+    {
+        if ($this->hasEnded()) {
+            return true;
+        }
+        if (! $this->isActive() || $this->held_on > now()->toDateString()) {
+            return false;
+        }
+
+        return $this->claims()->exists() || ($this->studyClass->isJourney()
+            ? DB::table('lesson_progress')->where('study_class_id', $this->study_class_id)->where('week', $this->week)->exists()
+            : DB::table('class_attendance')->where('class_week_id', $this->id)->exists());
+    }
 
     /** From its day on, or earlier when the coordinator has opened it. */
     public function mayBeMarked(): bool { return $this->isActive() || $this->held_on <= now()->toDateString(); }

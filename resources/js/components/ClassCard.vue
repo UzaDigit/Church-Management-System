@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { clockNow, phase, store } from '../store';
-import { clock, date, named, t, today, tr, undated } from '../i18n';
+import { date, lasts, named, span, t, today, tr, undated, weekday } from '../i18n';
 import LibraryCover from './LibraryCover.vue';
 /** One class as a cover, like a series in the library: its picture, how many lessons it has, and what comes next. Pressing it opens the lessons. */
 const props = defineProps({ c: Object, tone: Number, big: Boolean, open: Boolean, controls: String });
@@ -14,12 +14,12 @@ const n = computed(() => c.value.weeks.length);
 const lessons = computed(() => t(n.value === 1 ? '1 lesson' : `${n.value} lessons`, `Masomo ${n.value}`));
 const part = (w) => (c.value.kind === 'journey' ? t(`Week ${w.week}`, `Wiki ya ${w.week}`) : t(`Lesson ${w.week}`, `Somo la ${w.week}`));
 const title = (w) => (/\d$/.test(tr(w, 'title') ?? '') ? '' : `: ${tr(w, 'title')}`);
-const line = computed(() => (c.value.is_open === false ? t('Finished', 'Limemalizika') : next.value && undated(next.value) ? c.value.enrolling ? t('Join now. You will be told when the date is set.', 'Jiunge sasa. Utajulishwa tarehe ikipangwa.') : t('The dates will be announced.', 'Tarehe zitatangazwa.') : !next.value ? t('All the lessons were held', 'Masomo yote yamefanyika') : `${live.value ? t('On now: ', 'Linaendelea sasa: ') : t('Next: ', 'Linalofuata: ')}${part(next.value)}${title(next.value)}${live.value ? '' : `, ${date(next.value.held_on)}${next.value.start_time ? `, ${clock(next.value.start_time)}` : ''}`}`));
+const line = computed(() => (c.value.is_open === false ? t('Finished', 'Limemalizika') : next.value && undated(next.value) ? c.value.enrolling ? t('Join now. You will be told when the date is set.', 'Jiunge sasa. Utajulishwa tarehe ikipangwa.') : t('The dates will be announced.', 'Tarehe zitatangazwa.') : !next.value ? t('All the lessons were held', 'Masomo yote yamefanyika') : `${live.value ? t('On now: ', 'Linaendelea sasa: ') : t('Next: ', 'Linalofuata: ')}${part(next.value)}${title(next.value)}${live.value ? '' : `, ${date(next.value.held_on)}${next.value.start_time ? `, ${span(next.value.start_time, c.value.length)}` : ''}`}`));
 </script>
 
 <template>
     <article class="course" :class="{ big, open }"><button type="button" class="face" :aria-expanded="open" :aria-controls="controls" :aria-label="`${named(c)}, ${lessons}`" @click="emit('open')"><LibraryCover :src="t(c.picture_en ?? c.picture, c.picture)" :tone="tone"><span class="n">{{ lessons }}</span><span v-if="live" class="live">● {{ t('On now', 'Sasa') }}</span></LibraryCover></button>
-        <div class="words"><h3>{{ named(c) }}</h3><p class="by">{{ [c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, centre, undated(c) ? t('dates to be announced', 'tarehe zitatangazwa') : (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</p><p class="next">{{ line }}</p><p v-if="named(c, 'about')" class="about">{{ named(c, 'about') }}</p><slot name="more" />
+        <div class="words"><h3>{{ named(c) }}</h3><p class="by">{{ [c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, centre, undated(c) ? t('dates to be announced', 'tarehe zitatangazwa') : (c.starts_on > today() ? t('starts ', 'linaanza ') : t('started ', 'lilianza ')) + date(c.starts_on), !undated(c) && c.every === 7 && t(`every ${weekday(c.starts_on)}`, `kila ${weekday(c.starts_on)}`), c.length && lasts(c.length), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</p><p class="next">{{ line }}</p><p v-if="named(c, 'about')" class="about">{{ named(c, 'about') }}</p><slot name="more" />
             <div class="do"><button type="button" class="btn" :class="open ? 'btn-dark' : 'btn-primary'" @click="emit('open')">{{ open ? t('Close the lessons', 'Funga masomo') : t('See the lessons', 'Tazama masomo') }}</button><slot /></div></div></article>
 </template>
 

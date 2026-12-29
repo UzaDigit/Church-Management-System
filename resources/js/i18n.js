@@ -37,6 +37,16 @@ export function date(value, monthOnly = false) {
     const [y, m, d] = value.slice(0, 10).split('-').map(Number);
     return monthOnly ? `${MONTHS[locale.lang][m - 1]} ${y}` : `${d} ${MONTHS[locale.lang][m - 1].slice(0, 3)} ${y}`;
 }
+/** 210 minutes in words. */
+export function lasts(min) {
+    const h = Math.floor(min / 60); const m = min % 60;
+    return t([h && `${h} h`, m && `${m} min`].filter(Boolean).join(' '), [h && `saa ${h}`, m && `dakika ${m}`].filter(Boolean).join(' na '));
+}
+/** From when to when: '19:00' and 210 minutes are "7:00 PM – 10:30 PM". Without a length only the beginning. */
+export const plus = (time, min) => { const [h, m] = time.split(':').map(Number); const x = (h * 60 + m + min) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+export const span = (time, min) => (min ? `${clock(time)} – ${clock(plus(time, min)).replace(/^saa /, '')}` : clock(time));
+/** A day some days later. */
+export const later = (value, days) => { const d = new Date(`${value}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 export function weekday(value) {
     const [y, m, d] = value.split('-').map(Number);
     return dayName(new Date(y, m - 1, d).getDay());

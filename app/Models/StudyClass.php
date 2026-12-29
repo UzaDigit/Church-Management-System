@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Http\Controllers\ProgrammeController;
+use App\Support\Agenda;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -29,11 +30,10 @@ class StudyClass extends Model
         static::created(function (StudyClass $class) {
             $class->plan();
         });
-        // A new start day moves the weeks that have not been opened yet.
+        // A new start day or rhythm sets the days again. What was already taught keeps its day.
         static::updated(function (StudyClass $class) {
-            if ($class->wasChanged('starts_on')) {
-                $days = (int) Carbon::parse($class->getPrevious()['starts_on'])->diffInDays(Carbon::parse($class->starts_on));
-                $class->weeks()->whereNull('activated_at')->whereNull('ended_at')->get()->each(fn ($w) => $w->update(['held_on' => Carbon::parse($w->held_on)->addDays($days)->toDateString()]));
+            if ($class->wasChanged(['starts_on', 'every'])) {
+                $class->weeks()->get()->each(fn (ClassWeek $w) => $w->setRelation('studyClass', $class)->isTaught() || $w->update(['held_on' => $class->dayOf($w->week)]));
             }
         });
     }
@@ -53,6 +53,15 @@ class StudyClass extends Model
 
     /** Its words in config/series.php, when it is one of the ready classes. */
     public function series(): ?array { return $this->ready ? config("series.classes.{$this->ready}") : null; }
+
+    /** The day of one lesson by the plan: the first day, and then every so many days. */
+    public function dayOf(int $week): string { return Carbon::parse($this->starts_on)->addDays(($week - 1) * $this->every)->toDateString(); }
+
+    /** Which facilitator guide this class follows (config/agenda.php), if any. */
+    public function guide(): ?string { return $this->isJourney() ? 'journey' : ($this->ready && Agenda::has($this->ready) ? $this->ready : null); }
+
+    /** Minutes of each lesson: what the administrator chose, or the full lesson of the guide. */
+    public function length(): ?int { return $this->minutes ?? Agenda::lengths($this->guide())[0] ?? null; }
 
     public function isUndated(): bool { return $this->starts_on >= self::LATER; }
 
