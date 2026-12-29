@@ -5,31 +5,37 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\HomeGroup;
 use App\Models\HomeGroupMeeting;
+use App\Models\HomeGroupPlan;
 use App\Models\Notice;
 use App\Models\User;
+use App\Services\Chat;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
  * Home groups. Everyone sees the open groups, their area, day and leader; the house itself and the names only those of the group. The leader and the assistant
- * write each week who came and a short report. Those with the permission 'groups' make the groups and see them all.
+ * write each week who came and a short report. A group may have a fixed day and house, or its people propose where to meet and the leader confirms one. Those with the permission 'groups' make the groups and see them all.
  */
 class HomeGroupController extends Controller
 {
+    public function __construct(private Chat $chat) {}
+
     public function index(Request $request)
     {
         $me = $request->user();
         $manage = $me->managesGroups();
-        $groups = HomeGroup::with(['leader:id,name,phone', 'assistant:id,name,phone', 'people:id,name,phone', 'meetings' => fn ($q) => $q->where('met_on', '>=', now()->subMonths(6)->toDateString()), 'meetings.people:id'])
+        $groups = HomeGroup::with(['leader:id,name,phone', 'assistant:id,name,phone', 'people:id,name,phone', 'meetings' => fn ($q) => $q->where('met_on', '>=', now()->subMonths(6)->toDateString()), 'meetings.people:id', 'plans' => fn ($q) => $q->where('meets_on', '>=', now()->toDateString()), 'plans.people:id,name', 'plans.user:id,name'])
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('leader_id', $me->id)->orWhere('assistant_id', $me->id)))->orderByDesc('is_open')->orderBy('name')->get();
+        $home = ['region' => $me->region, 'district' => $me->details?->district];
 
-        return ['manage' => $manage, 'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
+        return ['manage' => $manage, 'home' => $home, 'regions' => $manage ? $this->regions() : [], 'people' => $manage ? User::active()->orderBy('name')->get(['id', 'name']) : [],
             'groups' => $groups->map(function (HomeGroup $g) use ($me, $manage) {
                 $lead = $manage || $g->ledBy($me);
                 $mine = $g->people->contains('id', $me->id);
-                $row = $g->only(['id', 'name', 'area', 'weekday', 'start_time', 'about', 'is_open']) + ['leader' => $g->leader?->name, 'assistant' => $g->assistant?->name, 'count' => $g->people->count(), 'mine' => $mine, 'leading' => $g->ledBy($me), 'can_lead' => $lead];
+                $row = $g->only(['id', 'name', 'area', 'region', 'district', 'weekday', 'start_time', 'about', 'is_open']) + ['leader' => $g->leader?->name, 'assistant' => $g->assistant?->name, 'count' => $g->people->count(), 'mine' => $mine, 'leading' => $g->ledBy($me), 'can_lead' => $lead];
                 if ($lead || $mine) {
+                    $row += ['chat' => $g->conversation_id, 'plans' => $g->plans->map(fn ($p) => $p->only(['id', 'place', 'meets_on', 'start_time', 'note']) + ['by' => $p->user?->name, 'chosen' => $p->chosen_at !== null, 'names' => $p->people->pluck('name'), 'coming' => $p->people->contains('id', $me->id), 'may_drop' => $lead || ($p->user_id === $me->id && ! $p->chosen_at)])->values()];
                     $row += ['place' => $g->place, 'leader_phone' => $g->leader?->phone, 'members' => $g->people->sortBy('name')->values()->map(fn ($u) => $u->only($lead ? ['id', 'name', 'phone'] : ['id', 'name']))];
                 }
                 if ($lead) {
@@ -46,21 +52,52 @@ class HomeGroupController extends Controller
     {
         abort_unless($request->user()->managesGroups(), 403);
         $active = Rule::exists('users', 'id')->where('status', 'active');
-        $data = $request->validate(['name' => 'required|string|max:120', 'leader_id' => ['nullable', 'integer', $active], 'assistant_id' => ['nullable', 'integer', 'different:leader_id', $active], 'centre_id' => 'nullable|integer|exists:centres,id', 'area' => 'required|string|max:120',
-            'place' => 'nullable|string|max:200', 'weekday' => 'required|integer|min:0|max:6', 'start_time' => 'required|date_format:H:i', 'about' => 'nullable|string|max:600', 'is_open' => 'boolean']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'leader_id' => ['nullable', 'integer', $active], 'assistant_id' => ['nullable', 'integer', 'different:leader_id', $active], 'centre_id' => 'nullable|integer|exists:centres,id', 'area' => 'nullable|required_without:region|string|max:120', 'region' => 'nullable|string|max:60', 'district' => 'nullable|string|max:120', 'fill' => 'boolean',
+            'place' => 'nullable|string|max:200', 'weekday' => 'nullable|integer|min:0|max:6', 'start_time' => 'nullable|required_with:weekday|date_format:H:i', 'about' => 'nullable|string|max:600', 'is_open' => 'boolean']);
+        $fill = $data['fill'] ?? false;
+        unset($data['fill']);
+        if (($data['weekday'] ?? null) === null) {
+            $data = ['weekday' => null, 'start_time' => null] + $data;
+        }
+        $data['area'] = ($data['area'] ?? null) ?: (($data['district'] ?? null) ?: $data['region']);
         $before = $group?->exists ? [$group->leader_id, $group->assistant_id] : [];
         $group = $group?->exists ? tap($group)->update($data) : HomeGroup::create($data);
         Notice::send(array_diff(array_filter([$group->leader_id, $group->assistant_id]), $before), "You lead the home group: {$group->name}. Write each week who came.", "Unaongoza kikundi cha nyumbani: {$group->name}. Kila wiki andika waliohudhuria.", 'home-groups', 'group');
+        if ($fill && $group->region) {
+            $new = $this->put($group, $this->alone($group->region, $group->district)->pluck('id')->all());
+            $this->welcome($group, $new);
+        }
+        $this->chat->home($group->fresh(), $before);
 
         return $this->done(__('Saved'));
     }
+
+    /** Active members who live there and are in no group. */
+    private function alone(string $region, ?string $district)
+    {
+        return User::active()->where('region', $region)->when($district, fn ($q) => $q->whereHas('details', fn ($q) => $q->where('district', $district)))->whereNotIn('id', DB::table('home_group_user')->select('user_id'))->get(['id']);
+    }
+
+    /** Where members live and how many of them have no group yet. */
+    private function regions()
+    {
+        $in = DB::table('home_group_user')->pluck('user_id')->flip();
+        $groups = HomeGroup::where('is_open', true)->whereNotNull('region')->selectRaw('region, count(*) as n')->groupBy('region')->pluck('n', 'region');
+
+        return User::active()->whereNotNull('region')->with('details:user_id,district')->get(['id', 'region'])->groupBy('region')->map(fn ($all, $region) => ['region' => $region, 'people' => $all->count(), 'alone' => $all->reject(fn ($u) => $in->has($u->id))->count(), 'groups' => (int) ($groups[$region] ?? 0),
+            'districts' => $all->reject(fn ($u) => $in->has($u->id))->countBy(fn ($u) => $u->details?->district ?: '')->except('')->sortDesc()])->sortByDesc('alone')->values();
+    }
+
+    private function welcome(HomeGroup $group, array $new): void { Notice::send($new, "You were added to the home group {$group->name}.", "Umeongezwa kwenye kikundi cha nyumbani {$group->name}.", 'home-groups', 'group'); }
 
     /** A group that has met is only closed, so its record stays. */
     public function destroy(Request $request, HomeGroup $group)
     {
         abort_unless($request->user()->managesGroups(), 403);
         abort_if($group->meetings()->exists(), 409, __('This group has already met. Close it instead, so that its record stays.'));
+        $chat = $group->conversation;
         $group->delete();
+        $chat?->update(['archived_at' => now()]);
         AuditEntry::record('Deleted a home group', $group->name);
 
         return $this->done(__('Removed'));
@@ -72,12 +109,14 @@ class HomeGroupController extends Controller
         $me = $request->user();
         if (! $request->validate(['in' => 'required|boolean'])['in']) {
             $group->people()->detach($me->id);
+            $this->chat->home($group, [$me->id]);
             Notice::send([$group->leader_id, $group->assistant_id], "{$me->name} left the group {$group->name}.", "{$me->name} ameondoka kwenye kikundi {$group->name}.", 'home-groups', 'group');
 
             return $this->done(__('You have left the group'));
         }
         abort_unless($group->is_open, 409, __('This group is closed.'));
         $this->put($group, [$me->id]);
+        $this->chat->home($group);
         Notice::send([$group->leader_id, $group->assistant_id], "{$me->name} joined your group {$group->name}. Phone: {$me->phone}.", "{$me->name} amejiunga na kikundi chako {$group->name}. Simu: {$me->phone}.", 'home-groups', 'group');
 
         return $this->done(__('Welcome. You now see the place and the people of your group.'));
@@ -87,12 +126,14 @@ class HomeGroupController extends Controller
     {
         abort_unless($request->user()->managesGroups(), 403);
         $ids = User::active()->whereIn('id', $request->validate(['ids' => 'present|array|max:500', 'ids.*' => 'integer'])['ids'])->pluck('id');
+        $was = $group->everyone();
         $new = DB::transaction(function () use ($group, $ids) {
             $group->people()->detach($group->people()->pluck('users.id')->diff($ids));
 
             return $this->put($group, $ids->all());
         });
-        Notice::send($new, "You were added to the home group {$group->name}.", "Umeongezwa kwenye kikundi cha nyumbani {$group->name}.", 'home-groups', 'group');
+        $this->chat->home($group, $was);
+        $this->welcome($group, $new);
 
         return $this->done(__('Saved'));
     }
@@ -101,10 +142,73 @@ class HomeGroupController extends Controller
     private function put(HomeGroup $group, array $ids): array
     {
         $new = array_values(array_diff($ids, $group->people()->pluck('users.id')->all()));
+        $old = DB::table('home_group_user')->whereIn('user_id', $new)->get()->groupBy('home_group_id');
         DB::table('home_group_user')->whereIn('user_id', $new)->delete();
         $group->people()->attach($new);
+        foreach (HomeGroup::whereIn('id', $old->keys())->get() as $other) {
+            $this->chat->home($other, $old[$other->id]->pluck('user_id')->all());
+        }
 
         return $new;
+    }
+
+    // ---------- Where to meet ----------
+
+    private function inside(Request $request, HomeGroup $group): bool
+    {
+        $lead = $request->user()->managesGroups() || $group->ledBy($request->user());
+        abort_unless($lead || $group->people()->whereKey($request->user()->id)->exists(), 403);
+
+        return $lead;
+    }
+
+    /** Anyone of the group proposes a place, a day and a time. */
+    public function propose(Request $request, HomeGroup $group)
+    {
+        $this->inside($request, $group);
+        abort_unless($group->is_open, 409, __('This group is closed.'));
+        $data = $request->validate(['place' => 'required|string|max:200', 'meets_on' => 'required|date_format:Y-m-d|after_or_equal:today|before:'.now()->addMonths(6)->toDateString(), 'start_time' => 'required|date_format:H:i', 'note' => 'nullable|string|max:300']);
+        abort_if($group->plans()->where('meets_on', '>=', now()->toDateString())->count() >= 10, 409, __('There are already ten proposals. Choose one of them first.'));
+        $plan = $group->plans()->create($data + ['user_id' => $request->user()->id]);
+        $plan->people()->attach($request->user()->id);
+        [$en, $sw] = $plan->words();
+        Notice::send(array_diff($group->everyone(), [$request->user()->id]), "{$request->user()->name} proposes where to meet. $en. Can you come?", "{$request->user()->name} amependekeza mahali pa kukutana. $sw. Utaweza kuja?", 'home-groups', 'group');
+
+        return $this->done(__('Your proposal was sent to the group.'));
+    }
+
+    public function come(Request $request, HomeGroup $group, HomeGroupPlan $plan)
+    {
+        $this->inside($request, $group);
+        abort_unless($plan->home_group_id === $group->id, 404);
+        $request->validate(['in' => 'required|boolean'])['in'] ? $plan->people()->syncWithoutDetaching([$request->user()->id]) : $plan->people()->detach($request->user()->id);
+
+        return $this->done(__('Saved'));
+    }
+
+    /** The leader confirms one: that is where the group meets that day. */
+    public function choose(Request $request, HomeGroup $group, HomeGroupPlan $plan)
+    {
+        abort_unless($this->inside($request, $group), 403);
+        abort_unless($plan->home_group_id === $group->id, 404);
+        abort_if($plan->meets_on < now()->toDateString(), 409, __('That day has passed.'));
+        $group->plans()->where('meets_on', $plan->meets_on)->whereKeyNot($plan->id)->update(['chosen_at' => null]);
+        $plan->update(['chosen_at' => now(), 'reminded_on' => $plan->meets_on === now()->toDateString() ? now()->toDateString() : null]);
+        [$en, $sw] = $plan->words();
+        Notice::send(array_diff($group->everyone(), [$request->user()->id]), "The place to meet is confirmed. $en.", "Mahali pa kukutana pamethibitishwa. $sw.", 'home-groups', 'group');
+
+        return $this->done(__('Confirmed. The group has been told.'));
+    }
+
+    public function drop(Request $request, HomeGroup $group, HomeGroupPlan $plan)
+    {
+        $lead = $this->inside($request, $group);
+        abort_unless($plan->home_group_id === $group->id && ($lead || ($plan->user_id === $request->user()->id && ! $plan->chosen_at)), 403);
+        [$en, $sw] = $plan->words();
+        $plan->chosen_at && $plan->meets_on >= now()->toDateString() && Notice::send(array_diff($group->everyone(), [$request->user()->id]), "This meeting is cancelled. $en.", "Mkutano huu umefutwa. $sw.", 'home-groups', 'group');
+        $plan->delete();
+
+        return $this->done(__('Removed'));
     }
 
     /** What happened on one day. Written again for the same day, it takes the place of the first. */

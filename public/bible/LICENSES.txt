@@ -1,0 +1,14 @@
+Bible texts in this folder. One file for each book; the wording of the verses is not changed. Footnotes and cross-references are left out, and the layout is KDTC's.
+
+neno       Biblica® Toleo Wazi Neno: Bibilia Takatifu™ (Biblica® Open Kiswahili Contemporary Version™), 2015
+           Hakimiliki © 1984, 1989, 2009, 2015 na Biblica, Inc.
+maandiko   Biblica® Toleo Wazi Neno: Maandiko Matakatifu™ (Biblica® Open Kiswahili Contemporary Scriptures™), 2024
+           Hakimiliki © 2018, 2024 na Biblica, Inc.
+           "Biblica" is a trademark registered in the United States Patent and Trademark Office by Biblica, Inc. Used with permission.
+           Both are made available under the Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+           Whoever passes them on must do so under the same licence. The original works are free at www.biblica.com and open.bible.
+           Source: github.com/BibleAquifer/OpenKiswahiliContemporaryVersion and .../OpenKiswahiliContemporaryScriptures2024
+
+kjv        King James Version. Public domain. Source: github.com/seven1m/open-bibles
+bsb        The Holy Bible, Berean Standard Bible, BSB, is produced in cooperation with Bible Hub, Discovery Bible, OpenBible.com and the Berean Bible Translation Committee. Dedicated to the public domain. Source: github.com/BibleAquifer/BereanStandardBible
+web        World English Bible. Public domain. The name is a trademark of eBible.org and is used here for the faithful text. Source: github.com/BibleAquifer/WorldEnglishBible

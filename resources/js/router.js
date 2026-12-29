@@ -57,6 +57,7 @@ const router = createRouter({
                 page('calling', 'calling', () => import('./pages/Calling.vue')),
                 page('giftings', 'giftings', () => import('./pages/Giftings.vue'), 'giftings'),
                 page('bible', 'bible', () => import('./pages/Bible.vue')),
+                page('bible/read/:chapter(\\d+)?', 'bible-read', () => import('./pages/BibleRead.vue')),
                 page('bible-report', 'bible-report', () => import('./pages/BibleReport.vue'), 'bible'),
                 page('growth', 'growth', () => import('./pages/Growth.vue')),
                 page('growth-analysis', 'growth-analysis', () => import('./pages/GrowthAnalysis.vue'), 'admin'),

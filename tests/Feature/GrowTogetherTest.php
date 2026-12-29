@@ -114,6 +114,61 @@ class GrowTogetherTest extends TestCase
         $this->assertSame(1, $g->meetings()->first()->people()->count());
     }
 
+    /** Members who live far apart: a group of a region, which agrees where to meet, with its own chat. */
+    public function test_a_group_of_a_region_agrees_where_to_meet(): void
+    {
+        [$admin, $lead, $m, $far] = [$this->person('admin'), $this->person(), $this->person(), $this->person()];
+        foreach ([[$lead, 'Mbeya', 'Chunya'], [$m, 'Mbeya', 'Rungwe'], [$far, 'Mwanza', 'Ilemela']] as [$u, $region, $district]) {
+            $u->update(['region' => $region]);
+            \App\Models\MemberDetail::updateOrCreate(['user_id' => $u->id], ['district' => $district]);
+        }
+        $this->actingAs($admin)->getJson('/api/home-groups')->assertJsonPath('regions.0.region', 'Mbeya')->assertJsonPath('regions.0.alone', 2);
+        $this->postJson('/api/home-groups', ['name' => 'KDTC Mbeya'])->assertJsonValidationErrors('area');
+        $this->postJson('/api/home-groups', ['name' => 'KDTC Mbeya', 'region' => 'Mbeya', 'leader_id' => $lead->id, 'weekday' => null, 'fill' => true])->assertOk();
+        $g = HomeGroup::first();
+        $this->assertSame(['Mbeya', null], [$g->area, $g->weekday]);
+        $this->assertEqualsCanonicalizing([$lead->id, $m->id], $g->people()->pluck('users.id')->all());
+        $this->assertFalse($g->isLate());
+        // its chat has the same people, and the leader leads it
+        $in = fn ($g) => \App\Models\Participant::where('conversation_id', $g->fresh()->conversation_id)->pluck('role', 'user_id')->all();
+        $this->assertEquals([$lead->id => 'leader', $m->id => 'member'], $in($g));
+        $this->actingAs($far)->getJson('/api/home-groups')->assertJsonMissingPath('groups.0.chat')->assertJsonMissingPath('groups.0.plans')->assertJsonPath('regions', []);
+        $this->postJson("/api/home-groups/{$g->id}/plans", $p = ['place' => 'Kwa Mama Neema, Mwanjelwa', 'meets_on' => now()->addDays(5)->toDateString(), 'start_time' => '16:00'])->assertForbidden();
+        // any member proposes, others say yes, only the leader confirms
+        $this->actingAs($m)->postJson("/api/home-groups/{$g->id}/plans", ['meets_on' => now()->subDay()->toDateString()] + $p)->assertJsonValidationErrors('meets_on');
+        $this->postJson("/api/home-groups/{$g->id}/plans", $p)->assertOk();
+        $this->postJson("/api/home-groups/{$g->id}/plans", ['place' => 'Shuleni'] + $p)->assertOk();
+        [$one, $two] = $g->plans()->orderBy('id')->get();
+        $this->putJson("/api/home-groups/{$g->id}/plans/{$one->id}/choose")->assertForbidden();
+        $this->actingAs($lead)->putJson("/api/home-groups/{$g->id}/plans/{$one->id}/come", ['in' => true])->assertOk();
+        $this->putJson("/api/home-groups/{$g->id}/plans/{$two->id}/choose")->assertOk();
+        $this->putJson("/api/home-groups/{$g->id}/plans/{$one->id}/choose")->assertOk();   // the other one of that day is free again
+        $this->assertSame([true, false], [(bool) $one->fresh()->chosen_at, (bool) $two->fresh()->chosen_at]);
+        $this->actingAs($m)->deleteJson("/api/home-groups/{$g->id}/plans/{$one->id}")->assertForbidden();
+        $this->deleteJson("/api/home-groups/{$g->id}/plans/{$two->id}")->assertOk();
+        $this->getJson('/api/home-groups')->assertJsonPath('groups.0.plans.0.chosen', true)->assertJsonCount(2, 'groups.0.plans.0.names');
+        // reminded once the day before; afterwards the leader is asked to write who came
+        $before = $this->said($m, 'home-groups');
+        $this->travel(4)->days();
+        app(Reminders::class)->run();
+        app(Reminders::class)->run();
+        $this->assertSame($before + 1, $this->said($m, 'home-groups'));
+        $this->travel(2)->days();
+        $this->assertTrue($g->fresh()->isLate());
+        // leaving, joining, another leader and closing reach the chat
+        $this->actingAs($m)->postJson("/api/home-groups/{$g->id}/join", ['in' => false])->assertOk();
+        $this->actingAs($far)->postJson("/api/home-groups/{$g->id}/join", ['in' => true])->assertOk();
+        $this->assertEquals([$lead->id => 'leader', $far->id => 'member'], $in($g));
+        $this->actingAs($admin)->putJson("/api/home-groups/{$g->id}", ['name' => 'KDTC Mbeya', 'region' => 'Mbeya', 'leader_id' => $far->id, 'weekday' => null, 'is_open' => false])->assertOk();
+        $this->assertEquals([$lead->id => 'member', $far->id => 'leader'], $in($g));
+        $this->assertNotNull($g->fresh()->conversation->archived_at);
+        $this->getJson('/api/chat/admin')->assertJsonPath('groups.0.home', true);
+        // moving a person takes them out of the first chat
+        $this->postJson('/api/home-groups', ['name' => 'Cha pili', 'area' => 'Sinza', 'weekday' => 3, 'start_time' => '18:00'])->assertOk();
+        $this->putJson('/api/home-groups/'.HomeGroup::max('id').'/members', ['ids' => [$lead->id]])->assertOk();
+        $this->assertEquals([$far->id => 'leader'], $in($g));
+    }
+
     public function test_ready_questions_cover_every_lesson(): void
     {
         foreach (['journey', ...array_keys(config('series.classes'))] as $key) {

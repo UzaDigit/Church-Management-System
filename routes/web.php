@@ -227,6 +227,9 @@ Route::prefix('api')->group(function () {
         Route::get('calling/members', [CallingController::class, 'members']);
         Route::post('calling', [CallingController::class, 'store'])->middleware('throttle:20,60');
         Route::delete('calling/{assessment}', [CallingController::class, 'destroy']);
+        Route::get('bible/search', [BibleController::class, 'search'])->middleware('throttle:60,1');
+        Route::get('bible/versions', [BibleController::class, 'versions']);
+        Route::put('bible/versions', [BibleController::class, 'versions']);
         Route::get('bible', [BibleController::class, 'index']);
         Route::post('bible', [BibleController::class, 'start']);
         Route::post('bible/again', [BibleController::class, 'again']);
@@ -274,6 +277,10 @@ Route::prefix('api')->group(function () {
         Route::delete('home-groups/{group}', [HomeGroupController::class, 'destroy']);
         Route::post('home-groups/{group}/join', [HomeGroupController::class, 'join']);
         Route::put('home-groups/{group}/members', [HomeGroupController::class, 'members']);
+        Route::post('home-groups/{group}/plans', [HomeGroupController::class, 'propose']);
+        Route::put('home-groups/{group}/plans/{plan}/come', [HomeGroupController::class, 'come']);
+        Route::put('home-groups/{group}/plans/{plan}/choose', [HomeGroupController::class, 'choose']);
+        Route::delete('home-groups/{group}/plans/{plan}', [HomeGroupController::class, 'drop']);
         Route::put('home-groups/{group}/meeting', [HomeGroupController::class, 'meeting']);
         Route::delete('home-groups/{group}/meetings/{meeting}', [HomeGroupController::class, 'forget']);
 

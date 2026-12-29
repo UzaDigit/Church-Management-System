@@ -1,4 +1,4 @@
-// Makes KDTC installable. Only the design files are stored on the phone, never member data.
+// Makes KDTC installable. Only the design files and the books of the Bible that were opened are stored on the phone, never member data.
 const CACHE = 'kdtc-files-1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(
@@ -6,7 +6,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
     const url = new URL(e.request.url);
     if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-    if (/^\/(build\/assets|icons)\//.test(url.pathname) || url.pathname === '/logo.png') {
+    if (/^\/(build\/assets|icons|bible)\//.test(url.pathname) || url.pathname === '/logo.png') {
         e.respondWith(caches.open(CACHE).then(async (cache) => {
             const saved = await cache.match(e.request);
             if (saved) return saved;

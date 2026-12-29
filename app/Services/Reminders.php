@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Duty;
 use App\Models\HomeGroup;
+use App\Models\HomeGroupPlan;
 use App\Models\Mentorship;
 use App\Models\Notice;
 use App\Support\Operating;
@@ -13,7 +14,7 @@ class Reminders
 {
     public function run(): void
     {
-        foreach (['duties', 'meetings', 'quiet', 'groups'] as $step) {
+        foreach (['duties', 'meetings', 'quiet', 'groups', 'places'] as $step) {
             rescue(fn () => $this->$step());
         }
     }
@@ -52,6 +53,17 @@ class Reminders
         foreach ($rows->filter(fn ($m) => $m->isQuiet($m->meetings_max_met_on)) as $m) {
             $m->update(['reminded_on' => now()->toDateString()]);
             Notice::send($m->mentor_id, "No meeting with {$m->disciple->name} was recorded for more than $days days. Call them today.", "Hakuna mkutano uliorekodiwa na {$m->disciple->name} kwa zaidi ya siku $days. Mpigie leo.", 'discipleship', 'mentor', self: true);
+        }
+    }
+
+    /** The day before a home group meets where it agreed, or on the day itself. */
+    public function places(): void
+    {
+        $rows = HomeGroupPlan::with('group')->whereNotNull('chosen_at')->whereNull('reminded_on')->whereBetween('meets_on', [now()->toDateString(), now()->addDay()->toDateString()])->get();
+        foreach ($rows->filter(fn ($p) => $p->group->is_open) as $p) {
+            [$en, $sw] = $p->words();
+            $p->update(['reminded_on' => now()->toDateString()]);
+            Notice::send($p->group->everyone(), "Your group meets. $en.", "Kikundi chako kinakutana. $sw.", 'home-groups', 'group', self: true);
         }
     }
 

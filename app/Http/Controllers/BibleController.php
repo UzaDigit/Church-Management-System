@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\BiblePlan;
 use App\Models\Notice;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\BibleReading;
+use App\Support\BibleText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -20,7 +22,7 @@ class BibleController extends Controller
     {
         $plan = BiblePlan::find($request->user()->id);
 
-        return ['books' => $this->books(), 'paces' => config('bible.paces'), 'mine' => $plan ? $this->mine($plan) : null];
+        return ['books' => $this->books(), 'paces' => config('bible.paces'), 'versions' => BibleText::open(), 'mine' => $plan ? $this->mine($plan) : null];
     }
 
     private function mine(BiblePlan $plan): array
@@ -74,6 +76,30 @@ class BibleController extends Controller
         }
 
         return ['mine' => $this->mine($plan->fresh()), 'finished' => $finished];
+    }
+
+    // ---------- The text ----------
+
+    /** Verses with these words in one version. A single word of two letters would find half the Bible. */
+    public function search(Request $request)
+    {
+        $data = $request->validate(['q' => 'required|string|min:3|max:80', 'v' => ['required', Rule::in(array_keys(BibleText::open()->keyBy('key')->all()))]]);
+
+        return BibleText::search($data['v'], $data['q']);
+    }
+
+    /** Which versions members may choose. At least one stays. */
+    public function versions(Request $request)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+        if ($request->isMethod('get')) {
+            return BibleText::all();
+        }
+        $on = $request->validate(['on' => 'required|array|min:1', 'on.*' => ['string', 'distinct', Rule::in(array_keys(config('bible.versions')))]], ['on.required' => __('Leave at least one switched on.')])['on'];
+        Setting::updateOrCreate(['key' => 'bible_versions'], ['value' => ['on' => array_values($on)]]);
+        AuditEntry::record('Changed the Bible versions', implode(', ', $on));
+
+        return $this->done(__('Saved'));
     }
 
     // ---------- Reports ----------

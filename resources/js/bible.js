@@ -11,3 +11,11 @@ export const passages = (chapters, books) => {
 export const STATE = { none: ['b-plain', () => t('No calendar', 'Hana kalenda')], on_time: ['b-ok', () => t('On time', 'Anaenda vizuri')], behind: ['b-wait', () => t('Behind', 'Amechelewa')], stopped: ['b-no', () => t('Stopped', 'Amesimama')], finished: ['b-ok', () => t('Finished', 'Amemaliza')] };
 export const later = (day, n) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const between = (a, b) => Math.round((new Date(`${b}T12:00:00Z`) - new Date(`${a}T12:00:00Z`)) / 864e5);
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9: ]/g, ' ').replace(/\s+/g, ' ').trim();
+/** "Yohana 3:16", "1 kor 13", "John 3" → { chapter: 1000, verse: '16' }, or null when it is not a place in the Bible. The beginning of a name is enough, also without "Wa": 1 Kor for 1 Wakorintho. */
+export const find = (words, books) => {
+    const m = plain(words ?? '').match(/^((?:[123] )?[a-z][a-z ]*?) ?(\d+)(?: ?: ?(\d+)| (\d+))?/); if (!m) return null;
+    const names = (b) => [b.sw, b.en, b.sw.replace(/Wa(?=[a-z])/, '')].map(plain);
+    const b = books.find((x) => names(x).includes(m[1])) ?? (m[1].length > 2 ? books.find((x) => names(x).some((n) => n.startsWith(m[1]))) : null);
+    const n = Number(m[2]); return b && n >= 1 && n <= b.chapters ? { chapter: b.from + n - 1, verse: m[3] ?? m[4] ?? null } : null;
+};

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\HomeGroup;
 use App\Models\ChatMessage;
 use App\Models\Conversation;
 use App\Models\MemberDetail;
@@ -132,6 +133,51 @@ class Chat
     }
 
     // ---------------------------------------------------------------- writing
+
+    /** Puts people in a group. @return \Illuminate\Support\Collection those who were not in it */
+    public function add(Conversation $c, array $ids, string $role = 'member', bool $tell = true)
+    {
+        $here = Participant::where('conversation_id', $c->id)->pluck('user_id');
+        $new = User::active()->whereIn('id', $ids)->whereNotIn('id', $here)->get(['id', 'name']);
+        if ($new->isEmpty()) {
+            return $new;
+        }
+        $last = (int) $c->last_message_id;
+        $row = fn ($u) => ['conversation_id' => $c->id, 'user_id' => $u->id, 'role' => $role, 'from_message_id' => $c->shows_history ? 0 : $last, 'last_read_message_id' => $last, 'last_delivered_message_id' => $last, 'joined_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+        foreach ($new->chunk(500) as $some) {
+            DB::table('conversation_participants')->insertOrIgnore($some->map($row)->values()->all());
+        }
+        DB::table('chat_requests')->where('conversation_id', $c->id)->whereIn('user_id', $new->pluck('id'))->delete();
+        [$en, $sw] = $new->count() > 3 ? [$new->count().' people were added', 'Watu '.$new->count().' wameongezwa'] : [$new->pluck('name')->join(', ', ' and ').($new->count() > 1 ? ' were' : ' was').' added', $new->pluck('name')->join(', ', ' na ').($new->count() > 1 ? ' wameongezwa' : ' ameongezwa')];
+        $this->system($c, $en, $sw);
+        $as = $role === 'leader' ? [' as a leader', ' kama kiongozi'] : ['', ''];
+        $tell && Notice::send($new->pluck('id'), "You were added to the chat group {$c->name}{$as[0]}.", "Umeongezwa kwenye kikundi cha mazungumzo {$c->name}{$as[1]}.", 'chat', 'chat_group');
+        $this->refreshFor($c);
+
+        return $new;
+    }
+
+    /** The chat of a home group: the same people, and its leaders lead it. An administrator who went in on their own stays. */
+    public function home(HomeGroup $g, array $left = []): void
+    {
+        $name = mb_substr($g->name, 0, 100);
+        $c = $g->conversation;
+        if (! $c) {
+            $c = Conversation::create(['type' => 'group', 'name' => $name, 'purpose' => 'home', 'description' => $g->about, 'is_announcement_only' => false, 'may_ask' => false, 'shows_history' => true, 'created_by' => auth()->id()])->fresh();
+            $g->update(['conversation_id' => $c->id]);
+            $this->system($c, 'The group was created', 'Kikundi kimeanzishwa');
+        }
+        $c->update(['name' => $name, 'archived_at' => $g->is_open ? null : ($c->archived_at ?? now())]);
+        $all = $g->everyone();
+        $leads = array_values(array_filter([$g->leader_id, $g->assistant_id]));
+        $gone = array_diff($left, $all);
+        Participant::where('conversation_id', $c->id)->whereIn('user_id', $gone)->delete();
+        $this->add($c, array_diff($all, $leads), 'member', false);
+        $this->add($c, $leads, 'leader', false);
+        Participant::where('conversation_id', $c->id)->whereIn('user_id', $leads)->update(['role' => 'leader', 'silenced_until' => null]);
+        Participant::where('conversation_id', $c->id)->whereIn('user_id', array_diff($all, $leads))->update(['role' => 'member']);
+        $this->refreshFor($c, array_values($gone));
+    }
 
     /** @param array<string, mixed> $data the columns of the message */
     public function write(Conversation $c, User $me, array $data): ChatMessage

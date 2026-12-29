@@ -25,9 +25,11 @@ class ChatGroupController extends Controller
     /** For administrators. It has no messages: only the ones people reported. */
     public function index(Request $request)
     {
+        $home = \App\Models\HomeGroup::whereNotNull('conversation_id')->pluck('conversation_id')->all();
+
         return [
             'groups' => Conversation::where('type', 'group')->withCount('users')->orderBy('name')->get()->map(fn ($c) => $c->only(['id', 'name', 'description', 'purpose', 'is_announcement_only', 'may_ask', 'shows_history'])
-                + ['picture' => $c->picture(), 'members' => $c->users_count, 'archived' => $c->archived_at !== null, 'people' => Participant::where('conversation_id', $c->id)->get(['user_id', 'role'])->map->only(['user_id', 'role'])]),
+                + ['picture' => $c->picture(), 'members' => $c->users_count, 'archived' => $c->archived_at !== null, 'home' => in_array($c->id, $home, true), 'people' => Participant::where('conversation_id', $c->id)->get(['user_id', 'role'])->map->only(['user_id', 'role'])]),
             'reports' => MessageReport::openFor($request->user())->with(['user:id,name', 'about:id,name,status', 'reviewer:id,name', 'message:id,file_key,deleted_at,conversation_id', 'message.conversation:id,type'])->orderByRaw("case when status = 'open' then 0 else 1 end")->latest('id')->limit(100)->get()
                 ->map(fn ($r) => $r->only(['id', 'reason', 'note', 'copy', 'status', 'action', 'message_id', 'about_id']) + ['by' => $r->user?->name, 'about' => $r->about?->name, 'reviewer' => $r->reviewer?->name, 'at' => $r->created_at->format('Y-m-d H:i'),
                     'file' => (bool) $r->message?->file_key, 'gone' => ! $r->message || $r->message->deleted_at !== null, 'group' => $r->message?->conversation?->type === 'group']),
@@ -102,31 +104,9 @@ class ChatGroupController extends Controller
     {
         abort_unless($conversation->type === 'group', 404);
         $data = $request->validate(['ids' => 'required|array|min:1|max:2000', 'ids.*' => 'integer', 'leader' => 'nullable|boolean']);
-        $new = $this->put($conversation, $data['ids'], ($data['leader'] ?? false) ? 'leader' : 'member');
+        $new = $this->chat->add($conversation, $data['ids'], ($data['leader'] ?? false) ? 'leader' : 'member');
 
         return ['message' => $new->count() === 1 ? __('One person was added.') : __(':n people were added.', ['n' => $new->count()])];
-    }
-
-    private function put(Conversation $c, array $ids, string $role = 'member')
-    {
-        $here = Participant::where('conversation_id', $c->id)->pluck('user_id');
-        $new = User::active()->whereIn('id', $ids)->whereNotIn('id', $here)->get(['id', 'name']);
-        if ($new->isEmpty()) {
-            return $new;
-        }
-        $last = (int) $c->last_message_id;
-        $row = fn ($u) => ['conversation_id' => $c->id, 'user_id' => $u->id, 'role' => $role, 'from_message_id' => $c->shows_history ? 0 : $last, 'last_read_message_id' => $last, 'last_delivered_message_id' => $last, 'joined_at' => now(), 'created_at' => now(), 'updated_at' => now()];
-        foreach ($new->chunk(500) as $some) {
-            DB::table('conversation_participants')->insertOrIgnore($some->map($row)->values()->all());
-        }
-        DB::table('chat_requests')->where('conversation_id', $c->id)->whereIn('user_id', $new->pluck('id'))->delete();
-        [$en, $sw] = $new->count() > 3 ? [$new->count().' people were added', 'Watu '.$new->count().' wameongezwa'] : [$new->pluck('name')->join(', ', ' and ').($new->count() > 1 ? ' were' : ' was').' added', $new->pluck('name')->join(', ', ' na ').($new->count() > 1 ? ' wameongezwa' : ' ameongezwa')];
-        $this->chat->system($c, $en, $sw);
-        $as = $role === 'leader' ? [' as a leader', ' kama kiongozi'] : ['', ''];
-        Notice::send($new->pluck('id'), "You were added to the chat group {$c->name}{$as[0]}.", "Umeongezwa kwenye kikundi cha mazungumzo {$c->name}{$as[1]}.", 'chat', 'chat_group');
-        $this->chat->refreshFor($c);
-
-        return $new;
     }
 
     /** Administrators, and the leaders of the group, except another leader or an administrator. */
@@ -181,7 +161,7 @@ class ChatGroupController extends Controller
         $yes = $request->validate(['yes' => 'required|boolean'])['yes'];
         abort_unless(DB::table('chat_requests')->where('conversation_id', $conversation->id)->where('user_id', $member->id)->delete(), 404);
         if ($yes) {
-            $this->put($conversation, [$member->id]);
+            $this->chat->add($conversation, [$member->id]);
         } else {
             Notice::send($member->id, "Your request to join {$conversation->name} was not accepted.", "Ombi lako la kujiunga na {$conversation->name} halikukubaliwa.", 'chat', 'chat_group');
             $this->chat->refreshFor($conversation);

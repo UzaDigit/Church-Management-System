@@ -88,7 +88,7 @@ class Together
             ['Groups', 'Vikundi', $groups->where('is_open', true)->count(), null], ['People in groups', 'Watu kwenye vikundi', $groups->where('is_open', true)->sum('people_count'), ['grouped', []]], ['Meetings held', 'Mikutano iliyofanyika', $held->count(), ['groupweeks', []]], ['Average attendance', 'Wastani wa mahudhurio', $average($held), null],
             ['Visitors', 'Wageni', $held->sum('visitors'), ['groupweeks', ['is' => 'visitors']]], ['Received Jesus', 'Walimpokea Yesu', $held->sum('saved'), ['groupweeks', ['is' => 'saved']]],
         ], [['Group', 'Kikundi'], ['Leader', 'Kiongozi'], ['People', 'Watu'], ['Meetings', 'Mikutano'], ['Average', 'Wastani'], ['Visitors', 'Wageni'], ['Received Jesus', 'Walimpokea Yesu']],
-            $groups->filter(fn ($g) => $g->is_open || $held->contains('home_group_id', $g->id))->map(fn ($g) => [$g->name, $g->leader?->name ?? '–', $g->people_count, ($mine = $held->where('home_group_id', $g->id))->count(), $average($mine), $mine->sum('visitors'), $mine->sum('saved')]));
+            $groups->filter(fn ($g) => $g->is_open || $held->contains('home_group_id', $g->id))->map(fn ($g) => [$g->name.($g->region && ! str_contains($g->name, $g->region) ? " ({$g->region})" : ''), $g->leader?->name ?? '–', $g->people_count, ($mine = $held->where('home_group_id', $g->id))->count(), $average($mine), $mine->sum('visitors'), $mine->sum('saved')]));
     }
 
     private function serving(): array

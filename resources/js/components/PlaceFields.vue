@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { REGIONS } from '../labels';
 import { t } from '../i18n';
 /** Region, district, ward and street, each from the one before. A name that is missing from the list can be written. */
-const props = defineProps({ form: Object, optional: Boolean, noStreet: Boolean });
+const props = defineProps({ form: Object, optional: Boolean, noStreet: Boolean, noWard: Boolean });
 const OUT = 'Nje ya Tanzania'; const OTHER = '__other';
 const data = ref(null); const waiting = ref(false); const failed = ref(false);
 const d = computed(() => props.form.data); const abroad = computed(() => d.value.region === OUT);
@@ -19,7 +19,7 @@ const clear = (...keys) => keys.forEach((k) => { if (k in d.value) d.value[k] = 
 watch(() => d.value.region, async (now, before) => { if (before !== undefined && now !== before) clear('district', 'ward', 'street'); await load(now); for (const k of ['district', 'ward', 'street']) if (d.value[k] && !abroad.value && data.value && !lists.value[k].includes(d.value[k])) written.value[k] = true; }, { immediate: true });
 const choose = (k, value) => { const below = { district: ['ward', 'street'], ward: ['street'], street: [] }[k]; clear(k, ...below); if (value === OTHER) written.value[k] = true; else d.value[k] = value || null; };
 const LABELS = computed(() => (abroad.value ? { district: t('Country', 'Nchi'), ward: t('City or town', 'Mji au jiji'), street: t('Street (optional)', 'Mtaa (si lazima)') } : { district: t('District', 'Wilaya'), ward: t('Ward', 'Kata'), street: t('Street or village', 'Mtaa au kijiji') }));
-const keys = computed(() => ['district', 'ward', ...(props.noStreet ? [] : ['street'])]);
+const keys = computed(() => ['district', ...(props.noWard ? [] : ['ward']), ...(props.noStreet || props.noWard ? [] : ['street'])]);
 const must = (k) => !props.optional && !(abroad.value && k === 'street');
 </script>
 

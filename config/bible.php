@@ -6,6 +6,15 @@ return [
     'all' => 1189,
     // Days a member may choose to finish in. Up to 260 days, every day has a chapter of the New Testament.
     'paces' => [180, 260, 365, 730],
+    // The Bibles that can be read here (public/bible/{key}/{book}.json, public/bible/LICENSES.txt). Only texts whose owners allow it: open licences and the public domain.
+    // The Union Version (SUV) and Habari Njema belong to the Bible Society of Tanzania and need its written permission first. on = shown until an administrator changes it.
+    'versions' => [
+        'neno' => ['lang' => 'sw', 'short' => 'NENO', 'name' => 'Neno: Bibilia Takatifu', 'on' => true, 'sw' => 'Kiswahili cha leo, rahisi kusoma', 'en' => 'Today’s Swahili, easy to read', 'notice' => 'Biblica® Toleo Wazi Neno: Bibilia Takatifu™. Hakimiliki © 1984, 1989, 2009, 2015 na Biblica, Inc. CC BY-SA 4.0.', 'link' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+        'maandiko' => ['lang' => 'sw', 'short' => 'NMM', 'name' => 'Neno: Maandiko Matakatifu 2024', 'on' => false, 'sw' => 'Toleo la 2024. Yesu anaitwa Isa, Yohana ni Yahya, na Bwana ni Mwenyezi Mungu', 'en' => 'The 2024 edition. Jesus is called Isa, John is Yahya, and the Lord is Mwenyezi Mungu', 'notice' => 'Biblica® Toleo Wazi Neno: Maandiko Matakatifu™. Hakimiliki © 2018, 2024 na Biblica, Inc. CC BY-SA 4.0.', 'link' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+        'bsb' => ['lang' => 'en', 'short' => 'BSB', 'name' => 'Berean Standard Bible', 'on' => true, 'sw' => 'Kiingereza cha leo', 'en' => 'Modern English', 'notice' => 'Berean Standard Bible. Public domain.', 'link' => 'https://berean.bible/terms.htm'],
+        'web' => ['lang' => 'en', 'short' => 'WEB', 'name' => 'World English Bible', 'on' => true, 'sw' => 'Kiingereza cha leo, karibu na lugha za asili. Jina la Mungu linaandikwa Yahweh', 'en' => 'Modern English, close to the original. God’s name is written Yahweh', 'notice' => 'World English Bible. Public domain.', 'link' => 'https://ebible.org/web/copyright.htm'],
+        'kjv' => ['lang' => 'en', 'short' => 'KJV', 'name' => 'King James Version', 'on' => true, 'sw' => 'Kiingereza cha zamani', 'en' => 'Classic English', 'notice' => 'King James Version. Public domain.', 'link' => null],
+    ],
     'books' => [
         ['Mwanzo', 'Genesis', 50],
         ['Kutoka', 'Exodus', 40],

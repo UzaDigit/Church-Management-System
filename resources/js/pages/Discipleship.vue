@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { act, ask, store, useForm, usePage } from '../store';
 import Icon from '../components/Icon.vue';
@@ -22,6 +22,13 @@ const day = ref(null); const next = useForm({ next_on: null });
 const saveDay = async () => { next.data.next_on ||= null; if (await next.send('PUT', `mentors/${day.value.id}/next`)) { day.value = null; page.reload(); } };
 const ending = ref(null); const end = useForm({ why: 'grown' });
 const finish = async () => { if (await end.send('POST', `mentors/${ending.value.id}/end`)) { ending.value = null; page.reload(); } };
+// ---- many disciples: one line each, those who need the mentor first; a press opens the person
+const soon = (() => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
+const rank = (p) => (p.quiet ? 0 : p.next_on && p.next_on < today() ? 1 : p.next_on ? 2 : 3);
+const many = computed(() => page.data.disciples.length > 1); const q = ref(''); const only = ref('all'); const opened = ref(null);
+const KINDS = { all: [() => t('All', 'Wote'), () => true], quiet: [() => t('Not met for long', 'Muda mrefu bila kukutana'), (p) => p.quiet], soon: [() => t('Meeting within 7 days', 'Mnakutana ndani ya siku 7'), (p) => p.next_on && p.next_on >= today() && p.next_on <= soon], none: [() => t('No next day set', 'Hawana siku ijayo'), (p) => !p.next_on || p.next_on < today()] };
+const kinds = computed(() => Object.entries(KINDS).map(([k, [name, test]]) => ({ k, name: name(), n: page.data.disciples.filter(test).length })).filter((x) => x.k === 'all' || x.n));
+const list = computed(() => page.data.disciples.filter((p) => KINDS[only.value][1](p) && p.name.toLowerCase().includes(q.value.trim().toLowerCase())).sort((a, b) => rank(a) - rank(b) || (a.next_on ?? '').localeCompare(b.next_on ?? '') || a.name.localeCompare(b.name)));
 const more = ref({});
 const shown = (p) => (more.value[p.id] ? p.meetings : p.meetings.slice(0, 3));
 </script>
@@ -31,14 +38,16 @@ const shown = (p) => (more.value[p.id] ? p.meetings : p.meetings.slice(0, 3));
         <div><h1 class="mb-1">{{ t('One-to-one discipleship', 'Ulezi wa kiroho') }}</h1><p class="text-secondary mb-0">{{ t('Every person has someone who walks with them, and then walks with another.', 'Kila mtu ana wa kutembea naye, kisha naye anatembea na mwingine.') }}</p></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
-        <section v-if="page.ready"><h2 class="h4">{{ t('My mentor', 'Mlezi wangu') }}</h2>
+        <section v-if="page.ready" :class="{ last: many && !page.data.mentor }"><h2 class="h4">{{ t('My mentor', 'Mlezi wangu') }}</h2>
             <div v-if="!page.data.mentor" class="ask"><Icon name="people" :size="30" /><div><template v-if="page.data.asked"><b>{{ t('Your request is with KDTC.', 'Ombi lako liko KDTC.') }}</b><p class="mb-0">{{ t('You will be told when someone has been chosen to walk with you.', 'Utajulishwa ukichaguliwa mtu wa kutembea nawe.') }}</p></template><template v-else><b>{{ t('You have no mentor yet.', 'Bado huna mlezi.') }}</b><p class="mb-0">{{ t('Ask for one. You will meet, read the Word and pray together.', 'Omba upewe. Mtakutana, mtasoma Neno na kuomba pamoja.') }}</p></template></div><button class="btn" :class="page.data.asked ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy" @click="wish(!page.data.asked)">{{ page.data.asked ? t('Take the request back', 'Ondoa ombi') : t('Ask for a mentor', 'Omba mlezi') }}</button></div></section>
 
-        <section v-for="g in [{ mine: false, rows: page.data.mentor ? [page.data.mentor] : [] }, { mine: true, rows: page.data.disciples }].filter((x) => x.rows.length || x.mine)" v-show="page.ready" :key="g.mine">
-            <h2 v-if="g.mine" class="h4">{{ t('Those I disciple', 'Ninaowalea') }}<span v-if="g.rows.length" class="text-secondary"> ({{ g.rows.length }})</span></h2>
-            <p v-if="g.mine && !g.rows.length" class="text-secondary mb-0">{{ t('Nobody yet. KDTC gives you a person, and you are told.', 'Bado hakuna. KDTC itakupa mtu, nawe utajulishwa.') }}</p>
-            <div class="pairs"><article v-for="p in g.rows" :key="p.id" class="card"><div class="card-body">
-                <div class="top"><Avatar :src="p.photo" :name="p.name" :size="54" /><div class="who"><h3>{{ p.name }}</h3><div class="text-secondary">{{ t('Since ', 'Tangu ') }}{{ date(p.started_on) }} <span v-if="p.quiet" class="badge b-no">{{ t('Not met for long', 'Muda mrefu bila kukutana') }}</span></div></div></div>
+        <section v-for="g in [{ mine: false, rows: page.data.mentor ? [page.data.mentor] : [] }, { mine: true, rows: many ? list : page.data.disciples }].filter((x) => x.rows.length || x.mine)" v-show="page.ready" :key="g.mine">
+            <h2 v-if="g.mine" class="h4">{{ t('Those I disciple', 'Ninaowalea') }}<span v-if="page.data.disciples.length" class="text-secondary"> ({{ page.data.disciples.length }})</span></h2>
+            <div v-if="g.mine && many" class="find"><div class="d-flex flex-wrap gap-2"><button v-for="x in kinds" :key="x.k" type="button" class="btn btn-sm" :class="only === x.k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="only === x.k" @click="only = x.k">{{ x.name }} ({{ x.n }})</button></div><input v-if="page.data.disciples.length > 6" v-model="q" type="search" class="form-control" :aria-label="t('Search a name', 'Tafuta jina')" :placeholder="t('Search a name', 'Tafuta jina')"></div>
+            <p v-if="g.mine && many && !g.rows.length" class="text-secondary mb-0">{{ t('Nobody here.', 'Hakuna mtu hapa.') }}</p><p v-if="g.mine && !page.data.disciples.length" class="text-secondary mb-0">{{ t('Nobody yet. KDTC gives you a person, and you are told.', 'Bado hakuna. KDTC itakupa mtu, nawe utajulishwa.') }}</p>
+            <div class="pairs" :class="{ list: g.mine && many }"><article v-for="p in g.rows" :key="p.id" class="card"><div v-if="g.mine && many" class="line"><button type="button" class="person" :aria-expanded="opened === p.id" @click="opened = opened === p.id ? null : p.id"><Avatar :src="p.photo" :name="p.name" :size="44" /><span><b class="name">{{ p.name }}</b> <span v-if="p.quiet" class="badge b-no">{{ t('Not met for long', 'Muda mrefu bila kukutana') }}</span><small>{{ p.meetings.length ? t(`Last met ${date(p.meetings[0].met_on)}`, `Mlikutana ${date(p.meetings[0].met_on)}`) : t('No meeting recorded', 'Hakuna mkutano uliorekodiwa') }}<template v-if="p.next_on && p.next_on >= today()"> · {{ t('next', 'ijayo') }} <b>{{ date(p.next_on) }}</b></template></small><small v-if="p.next_step">{{ t('Step: ', 'Hatua: ') }}{{ p.next_step }}</small></span><span class="turn" aria-hidden="true">{{ opened === p.id ? '▴' : '▾' }}</span></button><button class="btn btn-sm btn-primary" @click="write(p)">{{ t('Record', 'Rekodi') }}</button></div>
+                <div v-if="!g.mine || !many || opened === p.id" class="card-body">
+                <div v-if="!g.mine || !many" class="top"><Avatar :src="p.photo" :name="p.name" :size="54" /><div class="who"><h3>{{ p.name }}</h3><div class="text-secondary">{{ t('Since ', 'Tangu ') }}{{ date(p.started_on) }} <span v-if="p.quiet" class="badge b-no">{{ t('Not met for long', 'Muda mrefu bila kukutana') }}</span></div></div></div>
                 <div class="d-flex flex-wrap gap-2 my-3"><a class="btn btn-sm btn-outline-primary" :href="`tel:${p.phone}`">{{ t('Call', 'Piga simu') }}</a><a class="btn btn-sm btn-outline-primary" :href="wa(p)" target="_blank" rel="noopener"><Icon name="whatsapp" class="me-1" />WhatsApp</a><template v-if="g.mine"><button class="btn btn-sm btn-primary" @click="write(p)">{{ t('Record a meeting', 'Rekodi mkutano') }}</button><button class="btn btn-sm btn-outline-primary" @click="next.reset({ next_on: p.next_on }); day = p">{{ t('Next day', 'Siku ijayo') }}</button></template></div>
                 <p v-if="p.young && g.mine" class="young">{{ t('This person is under 18. Meet where others can see you, and let the parent or guardian know each time.', 'Mtu huyu ana chini ya miaka 18. Kutaneni mahali penye watu, na mzazi au mlezi wake ajulishwe kila mara.') }}</p>
                 <div v-if="p.next_on || p.next_step" class="next"><div v-if="p.next_on">{{ t('Next meeting', 'Mkutano ujao') }}<b>{{ weekday(p.next_on) }}, {{ date(p.next_on) }}</b></div><div v-if="p.next_step">{{ t('Next step', 'Hatua inayofuata') }}<b>{{ p.next_step }}</b></div></div>
@@ -56,6 +65,8 @@ const shown = (p) => (more.value[p.id] ? p.meetings : p.meetings.slice(0, 3));
 </template>
 
 <style scoped>
+.last { order: 1; }
+.find { display: grid; gap: .7rem; margin: .4rem 0 1rem; max-width: 760px; } .pairs.list { grid-template-columns: minmax(0, 1fr); gap: .6rem; } .line { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; } .person { flex: 1; min-width: 0; display: flex; align-items: center; gap: .8rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; line-height: 1.3; } .person > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .person small { display: block; color: var(--t-dim); margin-top: .15rem; } .name { font-size: 1.1rem; } .turn { color: var(--t-act); } .list .card-body { border-top: 1px solid var(--bs-border-color); padding-top: .4rem; }
 .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; background: var(--c-note); border-radius: .8rem; padding: 1.1rem 1.2rem; } .ask > div { flex: 1 1 220px; }
 .pairs { display: grid; gap: 1.2rem; } @media (min-width: 1100px) { .pairs { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); } } .pairs .card { max-width: 760px; }
 .top { display: flex; gap: .9rem; align-items: center; } .who { min-width: 0; } h3 { font-size: 1.35rem; margin: 0; overflow-wrap: anywhere; } .young { background: var(--c-note); border-radius: .5rem; padding: .6rem .8rem; }

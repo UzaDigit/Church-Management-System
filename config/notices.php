@@ -39,7 +39,7 @@ return [
         'care' => ['in' => 'people', 'sw' => 'Umepewa mwanachama wa kumfuatilia', 'en' => 'A member to follow up was given to you', 'to' => $all, 'email' => $office],
 
         'mentor' => ['in' => 'people', 'sw' => 'Ulezi wa kiroho: kupewa mlezi au mwanafunzi, na kukumbushwa kukutana', 'en' => 'Discipleship: given a mentor or a disciple, and reminders to meet', 'to' => $all, 'email' => []],
-        'group' => ['in' => 'people', 'sw' => 'Vikundi vya nyumbani: kujiunga, na kukumbushwa kuandika waliohudhuria', 'en' => 'Home groups: joining, and reminders to write who came', 'to' => $all, 'email' => []],
+        'group' => ['in' => 'people', 'sw' => 'Vikundi vya nyumbani: kujiunga, mahali pa kukutana, na kukumbushwa kuandika waliohudhuria', 'en' => 'Home groups: joining, where to meet, and reminders to write who came', 'to' => $all, 'email' => []],
         'salvation' => ['in' => 'people', 'sw' => 'Mwanachama yuko tayari kuokoka, au ameokoka', 'en' => 'A member is ready to be saved, or was saved', 'to' => $office, 'email' => ['admin', 'leader']],
 
         'graduate' => ['in' => 'classes', 'sw' => 'Kuhitimu na cheti kuwa tayari', 'en' => 'Graduation, certificate ready', 'to' => $all, 'email' => $all],
