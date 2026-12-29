@@ -68,6 +68,7 @@ class ClassWeek extends Model
     /** From its day on, or earlier when the coordinator has opened it. */
     public function mayBeMarked(): bool { return $this->isActive() || $this->held_on <= now()->toDateString(); }
 
+    /** Who may see the inside of the week before it opens, and its students. It gives no right to change anything. */
     public function taughtBy(User $user): bool
     {
         return $user->managesClasses() || ($user->isActive() && in_array($user->id, [$this->teacher_id, $this->studyClass->teacher_id], true));

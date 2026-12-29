@@ -34,7 +34,7 @@ class LibraryController extends Controller
     /** Step 1: a signed address the browser sends the file to, and a sealed note of what was allowed. */
     public function upload(Request $request)
     {
-        abort_unless($request->user()->managesLibrary() || $request->user()->teachesAny(), 403);
+        abort_unless($request->user()->managesLibrary(), 403);
         abort_unless($this->storage->ready(), 409, __('Uploading files is not set up yet.'));
         $data = $request->validate(['name' => 'required|string|max:200', 'size' => 'required|integer|min:1']);
         $extension = strtolower(pathinfo($data['name'], PATHINFO_EXTENSION));
@@ -61,7 +61,7 @@ class LibraryController extends Controller
     {
         // Added inside a class: it belongs to that week and stays out of the library.
         $week = $request->filled('class_week_id') ? ClassWeek::findOrFail($request->integer('class_week_id')) : null;
-        abort_unless($week ? $week->taughtBy($request->user()) : $request->user()->managesLibrary(), 403);
+        abort_unless($week ? $request->user()->managesClasses() : $request->user()->managesLibrary(), 403);
         $data = $request->validate([
             'title' => 'required|string|max:160', 'description' => 'nullable|string|max:600',
             'kind' => 'required|in:video,audio,document,book,link', 'ticket' => 'nullable|string|max:4000', 'url' => 'nullable|required_without:ticket|url:https|max:500', 'thumb' => 'nullable|string|max:400000',

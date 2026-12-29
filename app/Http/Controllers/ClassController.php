@@ -23,8 +23,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * Classes: Safari ya Kugundua Kusudi with its ten weeks, or one made from an area of training or a special programme with its own lessons. The coordinator opens each week when its day comes;
- * members enrol themselves; a teacher confirms who took each class. Graduation: User::setWeeks.
+ * Classes: Safari ya Kugundua Kusudi with its ten weeks, or one made from an area of training or a special programme with its own lessons. Administrators set everything here and
+ * confirm who took each class (so does the office operator, AttendanceController); a teacher only sees. Members enrol themselves. Graduation: User::setWeeks.
  */
 class ClassController extends Controller
 {
@@ -169,7 +169,7 @@ class ClassController extends Controller
         if ($request->validate(['in' => 'required|boolean'])['in']) {
             abort_unless($class->is_open && $class->enrolling, 409, __('This class is not taking new students.'));
             if ($class->students()->syncWithoutDetaching([$me->id])['attached']) {
-                Notice::send([$class->teacher_id, ...User::allowed('classes')->pluck('id')], $me->name.' joined the class: '.$class->english(), $me->name.' amejiunga na darasa: '.$class->name, 'classes', 'class_joined');
+                Notice::send([$class->teacher_id], $me->name.' joined the class: '.$class->english(), $me->name.' amejiunga na darasa: '.$class->name, 'classes', 'class_joined');
             }
 
             return $this->done(__('You have joined the class. Your name is on the attendance list.'));
@@ -179,25 +179,23 @@ class ClassController extends Controller
         return $this->done(__('You have left the class'));
     }
 
-    /** Topic, teacher and day by the coordinator; notes and library materials also by whoever teaches the week. */
+    /** Topic, teacher, day, notes and library materials of one week. */
     public function saveWeek(Request $request, StudyClass $class, int $week)
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
-        abort_unless($row->taughtBy($request->user()), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         $data = $request->validate(['notes' => 'nullable|string|max:10000', 'notes_en' => 'nullable|string|max:10000', 'notes_private' => 'boolean', 'resources' => 'array|max:60', 'resources.*' => ['integer', Rule::exists('resources', 'id')->where('for_class', false)], 'meeting_url' => Meetings::RULE, 'start_time' => 'nullable|date_format:H:i']);
         $changes = ['notes' => $data['notes'] ?? null] + array_intersect_key($data, ['notes_en' => 1, 'meeting_url' => 1, 'start_time' => 1, 'notes_private' => 1]);
         if (filled($data['meeting_url'] ?? null) && blank($data['start_time'] ?? null) && ! $class->start_time) {
             $this->refuse('start_time', __('Set the time the meeting begins.'));
         }
-        if ($request->user()->managesClasses()) {
-            $plan = $request->validate(['title' => 'nullable|string|max:160', 'title_en' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
-            $lesson = $class->isJourney() ? Lesson::where('week', $week)->first() : null;
-            $usual = ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en];
-            $own = fn (?string $title) => in_array(trim((string) $title), $usual, true) ? null : trim($title);
-            $changes += ['held_on' => $plan['held_on'], 'teacher_id' => $plan['teacher_id'] ?? null,
-                // The usual words are not copied, so they keep both languages.
-                'title' => $own($plan['title'] ?? null), 'title_en' => $own($plan['title_en'] ?? null), 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
-        }
+        $plan = $request->validate(['title' => 'nullable|string|max:160', 'title_en' => 'nullable|string|max:160', 'verse' => 'nullable|string|max:120', 'teacher_id' => 'nullable|exists:users,id', 'held_on' => 'required|date_format:Y-m-d']);
+        $lesson = $class->isJourney() ? Lesson::where('week', $week)->first() : null;
+        $usual = ['', ...$class->part($week), $lesson?->title_sw, $lesson?->title_en];
+        $own = fn (?string $title) => in_array(trim((string) $title), $usual, true) ? null : trim($title);
+        $changes += ['held_on' => $plan['held_on'], 'teacher_id' => $plan['teacher_id'] ?? null,
+            // The usual words are not copied, so they keep both languages.
+            'title' => $own($plan['title'] ?? null), 'title_en' => $own($plan['title_en'] ?? null), 'verse' => in_array($plan['verse'] ?? null, [null, $lesson?->verse], true) ? null : $plan['verse']];
         $before = $row->teacher_id;
         $row->update($changes);
         if ($row->teacher_id && $row->teacher_id !== $before) {
@@ -214,7 +212,7 @@ class ClassController extends Controller
     public function picture(Request $request, StudyClass $class, int $week)
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
-        abort_unless($row->taughtBy($request->user()), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         $data = $request->validate(['picture' => 'nullable|string|max:300000'])['picture'] ?? null;
         $picture = Picture::jpeg($data);
         if ($data && ! $picture) {
@@ -227,7 +225,7 @@ class ClassController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** The coordinator opens a week to the students, or closes it again. */
+    /** An administrator opens a week to the students, or closes it again. */
     public function activate(Request $request, StudyClass $class, int $week)
     {
         abort_unless($request->user()->managesClasses(), 403);
@@ -251,7 +249,7 @@ class ClassController extends Controller
         return $this->done($active ? __('Week :n is open to the students', ['n' => $week]) : ($row->hasEnded() ? __('Week :n has ended', ['n' => $week]) : __('Week :n is closed again', ['n' => $week])));
     }
 
-    /** A student says they took this class. The teacher sees it and confirms. */
+    /** A student says they took this class. The office confirms it. */
     public function claim(Request $request, StudyClass $class, int $week)
     {
         $me = $request->user();
@@ -262,12 +260,12 @@ class ClassController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** The teacher confirms who took one week. */
+    /** Who took one week. */
     public function mark(Request $request, StudyClass $class)
     {
         $data = $request->validate(['week' => 'required|integer|min:1|max:60', 'ids' => 'present|array', 'ids.*' => 'integer']);
         $row = $class->weeks()->where('week', $data['week'])->firstOrFail();
-        abort_unless($row->taughtBy($request->user()), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         abort_unless($row->mayBeMarked(), 409, __('Open this week first.'));
 
         foreach ($class->students as $student) {
@@ -281,7 +279,7 @@ class ClassController extends Controller
     public function removeMaterial(Request $request, StudyClass $class, int $week, Resource $resource, FileStorage $storage)
     {
         $row = $class->weeks()->where('week', $week)->firstOrFail();
-        abort_unless($row->taughtBy($request->user()), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         $row->resources()->detach($resource->id);
         if ($resource->for_class && ! $resource->classWeeks()->exists()) {
             $key = $resource->file_key;

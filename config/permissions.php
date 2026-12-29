@@ -19,7 +19,6 @@ return [
             'activities' => ['sw' => 'Matukio na mahudhurio ya idara yake', 'en' => 'Events and attendance of their own department'],
             'activities_all' => ['sw' => 'Matukio na mahudhurio yote kwenye kalenda', 'en' => 'All events and attendance on the calendar'],
             'attendance' => ['sw' => 'Operator: kuthibitisha waliokuja kwenye matukio na madarasa yote', 'en' => 'Operator: tick who came to every event and class'],
-            'classes' => ['sw' => 'Madarasa yote ya uanafunzi', 'en' => 'All discipleship classes'],
             'bible' => ['sw' => 'Kuona ripoti ya usomaji wa Biblia na kuwakumbusha wanachama', 'en' => 'See the Bible reading report and remind members'],
             'library' => ['sw' => 'Kuongeza vitu kwenye Maktaba', 'en' => 'Add to the Library'],
             'giftings' => ['sw' => 'Kuona vipawa vya wanachama wa idara yake', 'en' => 'See the giftings of their own department'],
@@ -36,5 +35,5 @@ return [
     ],
     // Having the first gives the second as well.
     'implies' => ['activities_all' => ['activities'], 'giftings_all' => ['giftings'], 'finance_handle' => ['finance_see']],
-    'admin_only' => ['sw' => 'Kuteua viongozi, ruhusa, mipangilio, uchambuzi wa ukuaji wa kiroho, na kukamilisha Ripoti ya KDTC hubaki kwa msimamizi mkuu.', 'en' => 'Appointing leaders, permissions, setup, spiritual growth analysis and completing the KDTC report stay with the administrator.'],
+    'admin_only' => ['sw' => 'Kuteua viongozi, ruhusa, mipangilio, madarasa, uchambuzi wa ukuaji wa kiroho, na kukamilisha Ripoti ya KDTC hubaki kwa msimamizi mkuu.', 'en' => 'Appointing leaders, permissions, setup, classes, spiritual growth analysis and completing the KDTC report stay with the administrator.'],
 ];

@@ -124,18 +124,18 @@ class FeaturesTest extends TestCase
         $this->putJson("/api/classes/$id/students", ['ids' => [$a->id, $b->id]])->assertOk();
         $this->actingAs($a)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$a->id]])->assertForbidden();
         $this->assertSame([], $this->actingAs($a)->getJson('/api/classes')->assertJsonPath('classes.0.count', 2)->json('classes.0.students'));
-        $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => []])->assertStatus(409);   // not opened yet
-        $this->postJson("/api/classes/$id/weeks/1/activate", ['active' => true])->assertForbidden();                    // the coordinator opens weeks
+        $this->actingAs($admin)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => []])->assertStatus(409);   // not opened yet
+        $this->actingAs($teacher)->postJson("/api/classes/$id/weeks/1/activate", ['active' => true])->assertForbidden();
         for ($w = 1; $w <= 8; $w++) {
             $this->actingAs($admin)->postJson("/api/classes/$id/weeks/$w/activate", ['active' => true])->assertOk();
-            $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => $w, 'ids' => $w < 7 ? [$a->id, $b->id] : [$a->id]])->assertOk();
+            $this->putJson("/api/classes/$id/week", ['week' => $w, 'ids' => $w < 7 ? [$a->id, $b->id] : [$a->id]])->assertOk();
         }
         $this->assertSame([8, 6], [$a->fresh()->weeks_completed, $b->fresh()->weeks_completed]);
         $this->assertNull($a->fresh()->completed_on);   // enough classes, but the class is still under way
         $this->actingAs($admin)->postJson("/api/classes/$id/weeks/10/activate", ['active' => true])->assertOk();
         $this->assertNotNull($a->fresh()->completed_on);
         $this->assertNull($b->fresh()->completed_on);
-        $this->actingAs($teacher)->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => [$b->id]])->assertOk();
+        $this->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => [$b->id]])->assertOk();
         $this->assertNotNull($b->fresh()->completed_on);   // the seventh class
         $this->putJson("/api/classes/$id/week", ['week' => 10, 'ids' => []])->assertOk();
         $this->assertNull($b->fresh()->completed_on);
@@ -166,16 +166,23 @@ class FeaturesTest extends TestCase
         $this->actingAs($asha);
         $see()->assertJsonPath('classes.0.weeks.0.notes', 'Siri ya wiki')->assertJsonPath('classes.0.weeks.0.materials.0.title', 'Video ya darasa')->assertJsonMissingPath('classes.0.weeks.1.notes');
         $this->postJson("/api/classes/$id/weeks/1/done", ['done' => true])->assertOk();
-        $this->assertSame(0, $asha->fresh()->weeks_completed);   // only the teacher's confirmation counts
+        $this->assertSame(0, $asha->fresh()->weeks_completed);   // only the office's confirmation counts
         $this->actingAs($guest);
         $see()->assertJsonPath('classes.0.weeks.0.materials_count', 1)->assertJsonMissingPath('classes.0.weeks.0.materials');
 
         $this->actingAs($teacher);
         $see()->assertJsonPath('classes.0.weeks.0.claims', [$asha->id])->assertJsonPath('classes.0.weeks.1.can_teach', false);
-        $this->putJson("/api/classes/$id/weeks/2", $plan)->assertForbidden();
-        $this->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$asha->id]])->assertOk();
-        $this->assertSame(1, $asha->fresh()->weeks_completed);
+        // A teacher sees the lesson and changes nothing in it.
+        $see()->assertJsonPath('classes.0.weeks.0.notes', 'Siri ya wiki')->assertJsonPath('classes.0.students.0.name', 'Asha');
         $item = \App\Models\Resource::first();
+        foreach ([['PUT', "$id/weeks/1", $plan], ['PUT', "$id/weeks/1/picture", ['picture' => null]], ['PUT', "$id/week", ['week' => 1, 'ids' => [$asha->id]]], ['POST', "$id/weeks/1/activate", ['active' => false]],
+            ['DELETE', "$id/weeks/1/materials/{$item->id}", []], ['PUT', "$id/students", ['ids' => []]], ['PUT', $id, ['name' => 'X', 'starts_on' => now()->toDateString()]]] as [$how, $where, $what]) {
+            $this->json($how, "/api/classes/$where", $what)->assertForbidden();
+        }
+        $this->postJson('/api/library', ['title' => 'x', 'kind' => 'link', 'url' => 'https://a.test', 'class_week_id' => $class['weeks'][0]['id']])->assertForbidden();
+        $this->postJson('/api/library/upload', ['name' => 'a.pdf', 'size' => 5])->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/classes/$id/week", ['week' => 1, 'ids' => [$asha->id]])->assertOk();
+        $this->assertSame(1, $asha->fresh()->weeks_completed);
         $this->assertTrue($item->opensFor($asha->fresh()));
         $this->assertFalse($item->opensFor($guest));
         $this->deleteJson("/api/classes/$id/weeks/1/materials/{$item->id}")->assertOk();

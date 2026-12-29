@@ -112,12 +112,11 @@ class User extends Authenticatable
         return $this->isActive() && $this->department?->kind === $kind && in_array($this->position, ['leader', 'assistant'], true);
     }
 
-    public function managesClasses(): bool { return $this->may('classes') || ($this->may('department') && $this->guides('programmes')); }
+    /** Everything about a class is set by administrators. Whoever teaches it only sees it: ClassWeek::taughtBy. */
+    public function managesClasses(): bool { return $this->isAdmin(); }
 
-    /** The office operator, and those who manage all events or all classes. */
-    public function takesAttendance(): bool { return $this->may('attendance') || $this->may('activities_all') || $this->managesClasses(); }
-
-    public function teachesAny(): bool { return $this->managesClasses() || ($this->isActive() && (StudyClass::where('teacher_id', $this->id)->exists() || ClassWeek::where('teacher_id', $this->id)->exists())); }
+    /** The office operator, and those who manage all events. */
+    public function takesAttendance(): bool { return $this->may('attendance') || $this->may('activities_all'); }
 
     public function managesCare(): bool { return $this->may('care') || $this->guides('welfare'); }
 
