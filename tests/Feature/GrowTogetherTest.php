@@ -255,12 +255,17 @@ class GrowTogetherTest extends TestCase
         $this->assertSame($bank[$sheet['questions'][19]['sw']]['answers_sw'][0], $r['rows'][19]['right'][0]);   // the answers are shown at once
         $this->postJson($url, ['version' => $sheet['version'], 'answers' => $fill($sheet, 20)])->assertStatus(409);   // once
         $this->getJson($url)->assertJsonPath('questions', [])->assertJsonPath('mine.percent', 40);
+        // the administrator sees the mark before the class at once, with everyone still to come
+        $rows = $this->actingAs($admin)->getJson('/api/class-comparison')->assertOk()->assertJsonPath('0.taken', 1)->json('0.blocks.1.rows');
+        $this->assertSame([$s->name, 40, '–', '–', '–'], $rows[0]);
+        $this->assertCount(2, $rows);
         // the questions with their answers, the results and the comparison are only for an administrator, also when someone teaches the class
         $teacher = $this->person('leader');
         $class->update(['teacher_id' => $teacher->id]);
         $class->weeks()->where('week', 2)->update(['teacher_id' => $late->id]);
         foreach ([$teacher, $late, $s] as $who) {
             $this->actingAs($who)->getJson("/api/classes/{$class->id}/test/all")->assertForbidden();
+            $this->getJson('/api/class-comparison')->assertForbidden();
             $this->get("/export/class-comparison/{$class->id}.docx")->assertForbidden();
             $this->assertStringNotContainsString('taken_n', $this->getJson('/api/classes')->getContent());
         }
@@ -283,8 +288,8 @@ class GrowTogetherTest extends TestCase
         $this->assertCount(10, $this->getJson($test)->json('growth.lessons'));
 
         $report = $this->actingAs($admin)->getJson("$test/all")->assertJsonPath('students.0.before', 40)->json('growth');
-        $this->assertSame(['improved', 'lessons', 'students'], array_column($report, 'key'));
-        $this->assertSame([$s->name, 40, 70, '+30', 100], $report[2]['rows'][0]);
+        $this->assertSame(['improved', 'students', 'lessons'], array_column($report, 'key'));
+        $this->assertSame([$s->name, 40, 70, '+30', 100], $report[1]['rows'][0]);
         $this->get("/export/class-comparison/{$class->id}.docx")->assertOk();
         $this->actingAs($s)->get("/export/class-comparison/{$class->id}.docx")->assertForbidden();
         $block = app(\App\Services\Together::class)->improved(now()->toImmutable()->subDay(), now()->toImmutable());

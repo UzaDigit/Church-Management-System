@@ -49,6 +49,7 @@ const router = createRouter({
                 page('attendance', 'attendance', () => import('./pages/Attendance.vue'), 'attendance'),
                 page('classes', 'classes', () => import('./pages/Classes.vue')),
                 page('classes/:id(\\d+)/test', 'class-test', () => import('./pages/ClassTest.vue')),
+                page('class-comparison', 'class-comparison', () => import('./pages/ClassComparison.vue')),
                 page('classes/:id(\\d+)/pretest', 'class-pretest', () => import('./pages/ClassPreTest.vue')),
                 page('classes/:id(\\d+)/questions', 'class-questions', () => import('./pages/ClassQuestions.vue')),
                 page('discipleship', 'discipleship', () => import('./pages/Discipleship.vue')),

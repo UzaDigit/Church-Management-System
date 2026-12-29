@@ -293,6 +293,7 @@ Route::prefix('api')->group(function () {
 
         Route::get('classes/{class}/test', [TestController::class, 'show']);
         Route::post('classes/{class}/test', [TestController::class, 'answer']);
+        Route::get('class-comparison', [TestController::class, 'comparison']);
         Route::get('classes/{class}/pretest', [TestController::class, 'pre']);
         Route::post('classes/{class}/pretest', [TestController::class, 'answerPre']);
         Route::put('classes/{class}/pretest', [TestController::class, 'openPre']);

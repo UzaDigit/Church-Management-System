@@ -81,6 +81,15 @@ class TestController extends Controller
         return $this->done(__('Saved'));
     }
 
+    /** Every class that has students, with its comparison. */
+    public function comparison(Request $request)
+    {
+        abort_unless($request->user()->managesClasses(), 403);
+
+        return StudyClass::where(fn ($q) => $q->whereHas('students')->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->latest('id')->get()
+            ->sortByDesc(fn ($c) => $c->taken + $c->after > 0)->values()->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'pre_open', 'test_open', 'taken', 'after']) + ['finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
+    }
+
     /** The comparison of the class in Word. */
     public function word(Request $request, StudyClass $class)
     {
