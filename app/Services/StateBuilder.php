@@ -10,6 +10,7 @@ use App\Http\Controllers\SiteController;
 use App\Models\Account;
 use App\Models\Activity;
 use App\Models\Announcement;
+use App\Models\Budget;
 use App\Models\Centre;
 use App\Models\ClassWeek;
 use App\Models\Contribution;
@@ -99,6 +100,7 @@ class StateBuilder
         if ($user->isStaff()) {
             $state['team'] = $user->isAdmin() ? [] : User::active()->where('department_id', $user->department_id ?? 0)->orderBy('name')->get(['id', 'name', 'phone', 'position']);
             $state['expenses'] = $this->expenses($user);
+            $state['department_budgets'] = $this->budgets($user);
             $state['projects'] = $this->projects();
         }
         if ($user->seesFinance()) {
@@ -244,6 +246,16 @@ class StateBuilder
                 // Who the request is waiting for, so nobody has to guess.
                 'waits_for' => $e->status === 'requested' ? $names($e->user?->role === 'admin' ? $forAdmins : $usual, $e) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),
             ]);
+    }
+
+    /** This year's budget of each department that has one, and what is paid or already approved out of it. Shown when money is asked for. */
+    private function budgets(User $user)
+    {
+        $from = now()->startOfYear()->toDateString();
+        $used = Expense::where(fn ($q) => $q->where(fn ($q) => $q->where('status', 'paid')->where('paid_on', '>=', $from))->orWhere('status', 'approved'))->groupBy('department_id')->selectRaw('department_id, sum(amount) as total')->pluck('total', 'department_id');
+
+        return Budget::where('year', now()->year)->where('amount', '>', 0)->when(! $user->seesFinance() && ! $user->approvesExpenses(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
+            ->get()->map(fn (Budget $b) => ['department_id' => $b->department_id, 'budget' => $b->amount, 'used' => (int) ($used[$b->department_id] ?? 0)]);
     }
 
     private function projects()

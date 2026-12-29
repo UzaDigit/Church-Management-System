@@ -11,6 +11,7 @@ use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\CentreController;
 use App\Http\Controllers\CodeController;
 use App\Http\Controllers\BibleController;
+use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CallingController;
 use App\Http\Controllers\CareController;
 use App\Http\Controllers\CertificateController;
@@ -243,7 +244,12 @@ Route::prefix('api')->group(function () {
         Route::post('care/{follow}/finish', [CareController::class, 'finish']);
 
         Route::middleware('can:staff')->group(function () {
-            Route::get('budgets', [ReportController::class, 'budgets']);
+            Route::get('budgets', [BudgetController::class, 'index']);
+            Route::put('budgets/plan', [BudgetController::class, 'plan']);
+            // Checked in the controller: administrators, and whoever handles the money.
+            Route::put('budgets', [BudgetController::class, 'share']);
+            Route::post('budgets/return', [BudgetController::class, 'giveBack']);
+            Route::post('budgets/approve', [BudgetController::class, 'approve']);
             Route::post('announcements', [AnnouncementController::class, 'store']);
             Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy']);
             Route::post('expenses', [ExpenseController::class, 'store']);
@@ -266,7 +272,6 @@ Route::prefix('api')->group(function () {
             Route::get('accounts', [AccountController::class, 'index']);
             Route::get('accounts/{account}/ledger', [AccountController::class, 'ledger'])->whereNumber('account');
             Route::get('statement', [ReportController::class, 'statement']);
-            Route::put('budgets', [ReportController::class, 'saveBudget']);
         });
 
         Route::middleware('can:finance')->group(function () {
@@ -408,6 +413,7 @@ Route::prefix('api')->group(function () {
 });
 
 Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
+    Route::get('budget.csv', [BudgetController::class, 'export']);
     Route::get('calling-sample.docx', [CallingController::class, 'word']);
     Route::get('calling/{assessment}.docx', [CallingController::class, 'word']);
     Route::get('giftings.docx', [CallingController::class, 'overviewWord']);

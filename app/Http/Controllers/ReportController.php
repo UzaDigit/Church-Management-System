@@ -5,9 +5,6 @@ namespace App\Http\Controllers;
 use App\Documents\AnalyticsDocument;
 use App\Documents\ReportDocument;
 use App\Models\AuditEntry;
-use App\Models\Budget;
-use App\Models\Department;
-use App\Models\Expense;
 use App\Services\Analytics;
 use App\Services\FinancialStatement;
 use App\Services\Sources;
@@ -95,27 +92,6 @@ class ReportController extends Controller
             }
             fclose($out);
         }, $name.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /** Budget and spending of each department in one year. */
-    public function budgets(Request $request)
-    {
-        $me = $request->user();
-        $year = (int) ($request->validate(['year' => 'nullable|integer|min:2020|max:2100'])['year'] ?? now()->year);
-        $set = Budget::where('year', $year)->pluck('amount', 'department_id');
-        $spent = Expense::where('status', 'paid')->whereBetween('paid_on', ["$year-01-01", "$year-12-31"])->groupBy('department_id')->selectRaw('department_id, sum(amount) as total')->pluck('total', 'department_id');
-
-        return Department::orderBy('id')->when(! $me->seesFinance(), fn ($q) => $q->whereKey($me->department_id ?? 0))->get()
-            ->map(fn ($d) => ['department_id' => $d->id, 'budget' => (int) ($set[$d->id] ?? 0), 'spent' => (int) ($spent[$d->id] ?? 0)]);
-    }
-
-    public function saveBudget(Request $request)
-    {
-        $data = $request->validate(['year' => 'required|integer|min:2020|max:2100', 'department_id' => 'required|exists:departments,id', 'amount' => 'required|integer|min:0|max:100000000000']);
-        Budget::updateOrCreate(['year' => $data['year'], 'department_id' => $data['department_id']], ['amount' => $data['amount']]);
-        AuditEntry::record('Changed budget', Department::find($data['department_id'])->name_sw.' '.$data['year'].', TZS '.number_format($data['amount']));
-
-        return $this->done(__('Saved'));
     }
 
     private function period(Request $request): array

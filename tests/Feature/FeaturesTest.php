@@ -207,6 +207,49 @@ class FeaturesTest extends TestCase
         $this->actingAs($this->person('treasurer'))->getJson('/api/pledges?all=1')->assertJsonCount(1);
     }
 
+    public function test_the_budget_is_made_by_the_departments_and_shared_from_the_main_amount(): void
+    {
+        [$a, $b] = Department::orderBy('id')->limit(2)->pluck('id')->all();
+        [$admin, $treasurer, $leader, $member] = [$this->person('admin'), $this->person('treasurer'), $this->person('leader', ['department_id' => $a]), $this->person()];
+        $y = now()->year;
+        $lines = [['name' => 'Kamera', 'quantity' => 2, 'price' => 300000], ['name' => 'Data', 'quantity' => 12, 'price' => 50000]];
+        $plan = ['year' => $y, 'department_id' => $a, 'send' => true, 'lines' => $lines];
+        $this->actingAs($member)->getJson('/api/budgets')->assertForbidden();
+        $this->actingAs($leader)->putJson('/api/budgets/plan', ['lines' => [['name' => '', 'quantity' => 0, 'price' => null]]] + $plan)->assertJsonValidationErrors(['lines.0.name', 'lines.0.quantity', 'lines.0.price']);
+        $this->putJson('/api/budgets/plan', ['department_id' => $b] + $plan)->assertForbidden();
+        $this->putJson('/api/budgets/plan', $plan)->assertOk();
+        $this->assertSame(1, Notice::where('user_id', $treasurer->id)->where('page', 'budget')->where('text_en', 'like', '%1,200,000')->count());
+        $this->getJson("/api/budgets?year=$y")->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.asked', 1200000)->assertJsonPath('total', null)->assertJsonPath('received', null)->assertJsonPath('may_share', false);
+        foreach ([['PUT', 'budgets', ['year' => $y, 'given' => []]], ['POST', 'budgets/return', ['year' => $y, 'department_id' => $a, 'reason' => 'x']], ['POST', 'budgets/approve', ['year' => $y, 'approve' => true]]] as [$how, $where, $what]) {
+            $this->json($how, "/api/$where", $what)->assertForbidden();
+        }
+        $this->get("/export/budget.csv?year=$y")->assertForbidden();
+
+        $this->actingAs($treasurer)->postJson('/api/budgets/return', ['year' => $y, 'department_id' => $a, 'reason' => 'Punguza kamera'])->assertOk();
+        $this->assertSame(1, Notice::where('user_id', $leader->id)->where('text_sw', 'like', '%Punguza kamera')->count());
+        $this->actingAs($leader)->getJson("/api/budgets?year=$y")->assertJsonPath('rows.0.status', 'returned')->assertJsonPath('rows.0.reason', 'Punguza kamera');
+        $this->putJson('/api/budgets/plan', $plan)->assertOk();
+
+        // The main amount cannot be passed.
+        $give = fn ($x, $z, $total) => ['year' => $y, 'total' => $total, 'given' => [['department_id' => $a, 'amount' => $x], ['department_id' => $b, 'amount' => $z]]];
+        $this->actingAs($admin)->postJson('/api/budgets/approve', ['year' => $y, 'approve' => true])->assertStatus(409);
+        $this->actingAs($treasurer)->putJson('/api/budgets', $give(1200000, 900000, 2000000))->assertJsonValidationErrors('total');
+        $this->putJson('/api/budgets', $give(1000000, 700000, 2000000))->assertOk();
+        $this->postJson('/api/budgets/approve', ['year' => $y, 'approve' => true])->assertForbidden();
+        $this->actingAs($admin)->postJson('/api/budgets/approve', ['year' => $y, 'approve' => true])->assertOk();
+        $this->assertSame(1, Notice::where('user_id', $leader->id)->where('text_en', 'like', '%approved%1,000,000')->count());
+        $this->assertSame(0, Notice::where('user_id', $member->id)->where('page', 'budget')->count());
+        $this->getJson("/api/budgets?year=$y")->assertJsonPath('total', 2000000)->assertJsonPath('approved_by', $admin->name)->assertJsonPath('rows.0.budget', 1000000);
+        $this->assertStringContainsString('Kamera', $this->get("/export/budget.csv?year=$y")->assertOk()->streamedContent());
+
+        // Approved: closed for everyone until it is opened again.
+        $this->putJson('/api/budgets', $give(1, 1, null))->assertStatus(409);
+        $this->actingAs($leader)->putJson('/api/budgets/plan', $plan)->assertStatus(409);
+        $this->getJson('/api/state')->assertJsonCount(1, 'state.department_budgets')->assertJsonPath('state.department_budgets.0.budget', 1000000);
+        $this->actingAs($admin)->postJson('/api/budgets/approve', ['year' => $y, 'approve' => false])->assertOk();
+        $this->putJson('/api/budgets', $give(5, 6, null))->assertOk();
+    }
+
     public function test_a_payment_for_a_pledge_waits_for_the_treasurer(): void
     {
         [$u, $treasurer] = [$this->person(), $this->person('treasurer')];
@@ -280,10 +323,10 @@ class FeaturesTest extends TestCase
         $this->postJson('/api/library', $book)->assertOk();
         $this->actingAs($mate)->getJson('/api/library')->assertJsonCount(1, 'items');
 
-        $budget = ['year' => 2027, 'department_id' => $media, 'amount' => 500000];
+        $budget = ['year' => 2027, 'total' => null, 'given' => [['department_id' => $media, 'amount' => 500000]]];
         $this->actingAs($leader)->putJson('/api/budgets', $budget)->assertForbidden();
         $this->actingAs($this->person('treasurer'))->putJson('/api/budgets', $budget)->assertOk();
-        $this->actingAs($leader)->getJson('/api/budgets?year=2027')->assertJsonCount(1)->assertJsonPath('0.budget', 500000);
+        $this->actingAs($leader)->getJson('/api/budgets?year=2027')->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.budget', 500000);
     }
 
     public function test_report_adds_up_and_names_no_giver(): void

@@ -22,6 +22,7 @@ return [
         'contribution_new' => ['in' => 'money', 'sw' => 'Mchango mpya', 'en' => 'New contribution', 'to' => $office, 'email' => ['admin', 'treasurer']],
         'contribution_answer' => ['in' => 'money', 'sw' => 'Risiti: mchango umethibitishwa, umekataliwa au umefutwa', 'en' => 'Receipt: contribution confirmed, declined or voided', 'to' => $all, 'email' => $all],
         'expense_new' => ['in' => 'money', 'sw' => 'Matumizi yanasubiri idhini', 'en' => 'Expense waiting for approval', 'to' => $office, 'email' => $office],
+        'budget' => ['in' => 'money', 'sw' => 'Bajeti ya idara: imetumwa, imerudishwa au imeidhinishwa', 'en' => 'Department budget sent, returned or approved', 'to' => $office, 'email' => $office],
         'expense_pay' => ['in' => 'money', 'sw' => 'Matumizi ya kulipa', 'en' => 'Expense to pay', 'to' => $office, 'email' => $office],
         'expense_answer' => ['in' => 'money', 'sw' => 'Matumizi yameidhinishwa, yamekataliwa au yamelipwa', 'en' => 'Expense approved, declined or paid', 'to' => $office, 'email' => $office],
         'pledge_due' => ['in' => 'money', 'sw' => 'Kukumbusha ahadi kabla ya siku yake', 'en' => 'Reminder before a pledge is due', 'to' => $all, 'email' => $all],

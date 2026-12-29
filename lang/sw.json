@@ -338,5 +338,14 @@
     "Tick to agree, so that KDTC may contact you.": "Weka alama ya kukubali, ili KDTC iwasiliane nawe.",
     "Changed the rules of the chat": "Alibadilisha kanuni za mazungumzo",
     "This kind of file cannot be read inside KDTC. Save it as PDF, then upload the PDF.": "Aina hii ya faili haisomeki ndani ya KDTC. Lihifadhi kama PDF, kisha upakie hiyo PDF.",
-    "The document could not be opened. Try again.": "Hati haikufunguka. Jaribu tena."
+    "The document could not be opened. Try again.": "Hati haikufunguka. Jaribu tena.",
+    "Write at least one item.": "Andika angalau kitu kimoja.",
+    "Write the name of each item.": "Andika jina la kila kitu.",
+    "Write how many, from 1.": "Andika idadi, kuanzia 1.",
+    "Write the price of each item.": "Andika bei ya kila kitu.",
+    "This total is too big. Check the numbers.": "Jumla hii ni kubwa mno. Kagua namba.",
+    "You have shared out TZS :more more than the main budget.": "Umegawa TZS :more zaidi ya bajeti kuu.",
+    "This budget is approved. An administrator must open it again first.": "Bajeti hii imeidhinishwa. Msimamizi mkuu lazima aifungue tena kwanza.",
+    "First give the departments their amounts.": "Kwanza zipe idara kiasi chao.",
+    "The budget is approved": "Bajeti imeidhinishwa"
 }

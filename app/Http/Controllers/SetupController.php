@@ -27,7 +27,7 @@ class SetupController extends Controller
         'funds' => ['model' => Fund::class, 'name' => 'name_sw', 'closes' => true, 'used' => ['contributions.fund_id', 'expenses.fund_id', 'projects.fund_id', 'pledges.fund_id']],
         'projects' => ['model' => Project::class, 'name' => 'name_sw', 'closes' => true, 'used' => ['expenses.project_id']],
         'centres' => ['model' => Centre::class, 'name' => 'name', 'closes' => true, 'used' => ['users.centre_id', 'study_classes.centre_id']],
-        'departments' => ['model' => Department::class, 'name' => 'name_sw', 'closes' => false, 'used' => ['users.department_id', 'expenses.department_id', 'activities.department_id', 'tasks.department_id', 'budgets.department_id', 'assets.department_id', 'department_reports.department_id']],
+        'departments' => ['model' => Department::class, 'name' => 'name_sw', 'closes' => false, 'used' => ['users.department_id', 'expenses.department_id', 'activities.department_id', 'tasks.department_id', 'budgets.department_id', 'budget_plans.department_id', 'assets.department_id', 'department_reports.department_id']],
     ];
 
     /** Closed: it can no longer be chosen, and everything already recorded with it stays. */
