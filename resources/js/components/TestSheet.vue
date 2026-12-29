@@ -19,7 +19,7 @@ const send = async () => {
 
 <template>
     <form @submit.prevent="send"><section :key="sheet.version"><fieldset v-for="(q, i) in sheet.questions" :id="`q-${i}`" :key="i" class="q"><legend>{{ i + 1 }}. {{ t(q.en, q.sw) }}</legend><label v-for="(a, k) in q.answers" :key="k" class="pick" :class="{ on: answers[i] === k }"><input v-model="answers[i]" type="radio" :name="`q${i}`" :value="k"><span>{{ t(a.en, a.sw) }}</span></label></fieldset></section>
-        <div class="foot"><p v-if="problem" class="text-danger mb-2" role="alert">{{ problem }}</p><div class="d-flex align-items-center justify-content-between gap-3"><b>{{ t(`${done} of ${all} answered`, `Umejibu ${done} kati ya ${all}`) }}</b><button class="btn btn-primary" :disabled="sending">{{ t('Send my answers', 'Tuma majibu') }}</button></div></div></form>
+        <div class="foot"><p v-if="problem" class="text-danger mb-2" role="alert">{{ problem }}</p><div class="d-flex align-items-center justify-content-between gap-3"><b>{{ t(`${done} of ${all} answered`, `Umejibu ${done} kati ya ${all}`) }}</b><button class="btn btn-primary" :disabled="sending">{{ t('Submit', 'Tuma') }}</button></div></div></form>
 </template>
 
 <style scoped>
