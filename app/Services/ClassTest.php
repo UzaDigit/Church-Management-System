@@ -136,12 +136,32 @@ class ClassTest
         return [$rows, (int) floor(count(array_filter($rows, fn ($r) => $r['ok'])) * 100 / count($rows))];
     }
 
+    /** Tests this member can take now, for the home page. */
+    public function waiting(User $user): array
+    {
+        $out = [];
+        foreach (StudyClass::whereHas('students', fn ($q) => $q->whereKey($user->id))->where(fn ($q) => $q->where('pre_open', true)->orWhere('test_open', true))->get() as $class) {
+            $taken = count(ClassProgress::taken($class, [$user->id])[$user->id] ?? []);
+            $row = ['id' => $class->id, 'name' => $class->name, 'name_en' => $class->name_en];
+            if ($this->isForPre($class, $user, $taken) && ! PreTest::where(['study_class_id' => $class->id, 'user_id' => $user->id])->whereNotNull('taken_at')->exists()) {
+                $out[] = $row + ['pre' => true];
+            } elseif ($this->isReady($class, $taken) && ! self::passed($user, $class)) {
+                $out[] = $row + ['pre' => false];
+            }
+        }
+
+        return $out;
+    }
+
     // ---------- Before the class ----------
 
-    /** Once, by a student who has not taken any lesson yet. */
+    /** The test before a class may still be taken by someone who has had one lesson, for those who joined on that day. */
+    public const PRE_UNTIL = 1;
+
+    /** Once, by a student who has hardly begun. */
     public function isForPre(StudyClass $class, User $user, ?int $taken = null): bool
     {
-        return $class->pre_open && $class->is_open && $user->isActive() && $class->students()->whereKey($user->id)->exists() && ($taken ?? count(ClassProgress::taken($class, [$user->id])[$user->id] ?? [])) === 0
+        return $class->pre_open && $class->is_open && $user->isActive() && $class->students()->whereKey($user->id)->exists() && ($taken ?? count(ClassProgress::taken($class, [$user->id])[$user->id] ?? [])) <= self::PRE_UNTIL
             && $this->questions($class) !== [] && ! TestResult::where(['study_class_id' => $class->id, 'user_id' => $user->id])->where('tries', '>', 0)->exists();
     }
 
@@ -168,17 +188,17 @@ class ClassTest
         });
     }
 
-    /** Only the mark: neither which answers were wrong nor the right ones. */
+    /** The mark and every answer. It spoils nothing: the first try after the class asks the other questions, and only that try is compared. */
     public function preResult(?PreTest $row): ?array
     {
-        return $row?->taken_at ? ['percent' => $row->percent, 'right' => count(array_filter($row->result, fn ($r) => $r['ok'])), 'total' => count($row->result), 'on' => $row->taken_at->toDateString()] : null;
+        return $row?->taken_at ? ['percent' => $row->percent, 'right' => count(array_filter($row->result, fn ($r) => $r['ok'])), 'total' => count($row->result), 'on' => $row->taken_at->toDateString(), 'rows' => $row->result] : null;
     }
 
     /** Students who have not begun hear that the test before the class is open. */
     public function tellPre(StudyClass $class): void
     {
         $ids = $class->students()->pluck('users.id')->diff(PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('user_id'));
-        $began = array_keys(ClassProgress::taken($class, $ids));
+        $began = array_keys(array_filter(ClassProgress::taken($class, $ids), fn ($weeks) => count($weeks) > self::PRE_UNTIL));
         Notice::send($ids->diff($began), 'Before '.$class->english().' begins, take a short test, once. After the class you will see how much you have learned.', 'Kabla ya '.$class->name.' kuanza, fanya jaribio fupi, mara moja. Baada ya darasa utaona ulivyojifunza.', 'classes', 'class_test');
     }
 

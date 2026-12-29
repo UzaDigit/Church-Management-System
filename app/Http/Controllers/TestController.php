@@ -11,7 +11,7 @@ use App\Services\ClassTest;
 use App\Services\Improvement;
 use Illuminate\Http\Request;
 
-/** The test of a class (App\Services\ClassTest). Students take it after the last lesson; teachers see the results; only an administrator writes and opens it. */
+/** The test of a class (App\Services\ClassTest). Students take it after the last lesson. The questions with their answers, the results and the comparison are only for administrators: a teacher is often a student too. */
 class TestController extends Controller
 {
     public function __construct(private ClassTest $test, private Improvement $improvement) {}
@@ -43,7 +43,7 @@ class TestController extends Controller
         if ($mine = $this->test->preResult(PreTest::where(['study_class_id' => $class->id, 'user_id' => $me->id])->first())) {
             return ['questions' => [], 'lessons' => [], 'mine' => $mine];
         }
-        abort_unless($this->test->isForPre($class, $me), 403, __('This test is taken before the first lesson.'));
+        abort_unless($this->test->isForPre($class, $me), 403, __('This test is closed for you: it is taken before the second lesson.'));
 
         return $this->test->preSheet($class, $me) + ['mine' => null];
     }
@@ -51,7 +51,7 @@ class TestController extends Controller
     public function answerPre(Request $request, StudyClass $class)
     {
         $me = $request->user();
-        abort_unless($this->test->isForPre($class, $me), 403, __('This test is taken before the first lesson.'));
+        abort_unless($this->test->isForPre($class, $me), 403, __('This test is closed for you: it is taken before the second lesson.'));
         $row = $this->test->preMark($class, $me, ...$this->sent($request));
 
         return $this->done('', ['result' => $this->test->preResult($row)]);
@@ -84,7 +84,7 @@ class TestController extends Controller
     /** The comparison of the class in Word. */
     public function word(Request $request, StudyClass $class)
     {
-        abort_unless($this->teaches($request->user(), $class), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
         app(\App\Documents\ReportDocument::class)->improvement(app()->isLocale('sw') ? $class->name : $class->english(), $this->improvement->report($class, $this->test->lessons($class)), $path);
         AuditEntry::record('Downloaded the comparison of a class', $class->name);
@@ -92,10 +92,10 @@ class TestController extends Controller
         return response()->download($path, 'KDTC-kabla-na-baada-'.$class->id.'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
-    /** For those who teach: every question with its right answer, and how each student did. */
+    /** Every question with its right answer, and how each student did. Never for a teacher, a leader or a member. */
     public function manage(Request $request, StudyClass $class)
     {
-        abort_unless($this->teaches($request->user(), $class), 403);
+        abort_unless($request->user()->managesClasses(), 403);
         $rows = TestResult::where('study_class_id', $class->id)->get()->keyBy('user_id');
         $pre = PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('percent', 'user_id');
 
@@ -140,6 +140,4 @@ class TestController extends Controller
 
         return $this->done(__('Saved'));
     }
-
-    private function teaches(User $me, StudyClass $class): bool { return $class->weeks->contains(fn ($w) => $w->setRelation('studyClass', $class)->taughtBy($me)); }
 }

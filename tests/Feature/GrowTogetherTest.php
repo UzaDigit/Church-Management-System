@@ -252,11 +252,24 @@ class GrowTogetherTest extends TestCase
         $sheet = $this->getJson($url)->assertOk()->json();
         $this->assertCount(20, $sheet['questions']);
         $r = $this->postJson($url, ['version' => $sheet['version'], 'answers' => $fill($sheet, 8)])->assertOk()->assertJsonPath('result.percent', 40)->json('result');
-        $this->assertSame(['on', 'percent', 'right', 'total'], collect($r)->keys()->sort()->values()->all());   // only the mark is told
+        $this->assertSame($bank[$sheet['questions'][19]['sw']]['answers_sw'][0], $r['rows'][19]['right'][0]);   // the answers are shown at once
         $this->postJson($url, ['version' => $sheet['version'], 'answers' => $fill($sheet, 20)])->assertStatus(409);   // once
         $this->getJson($url)->assertJsonPath('questions', [])->assertJsonPath('mine.percent', 40);
-        // whoever has begun the lessons is too late
+        // the questions with their answers, the results and the comparison are only for an administrator, also when someone teaches the class
+        $teacher = $this->person('leader');
+        $class->update(['teacher_id' => $teacher->id]);
+        $class->weeks()->where('week', 2)->update(['teacher_id' => $late->id]);
+        foreach ([$teacher, $late, $s] as $who) {
+            $this->actingAs($who)->getJson("/api/classes/{$class->id}/test/all")->assertForbidden();
+            $this->get("/export/class-comparison/{$class->id}.docx")->assertForbidden();
+            $this->assertStringNotContainsString('taken_n', $this->getJson('/api/classes')->getContent());
+        }
+        // one lesson does not close it, two do; the home page offers it while it can be taken
         app(\App\Services\ClassProgress::class)->mark($class, 1, $late, true);
+        $this->actingAs($late)->getJson($url)->assertOk();
+        $this->getJson('/api/state')->assertJsonPath('state.my_tests.0.pre', true);
+        app(\App\Services\ClassProgress::class)->mark($class, 2, $late, true);
+        $this->getJson('/api/state')->assertJsonPath('state.my_tests', []);
         $this->actingAs($late)->getJson($url)->assertForbidden();
 
         $test = "/api/classes/{$class->id}/test";

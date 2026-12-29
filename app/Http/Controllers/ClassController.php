@@ -54,7 +54,7 @@ class ClassController extends Controller
                 return $c->only(['id', 'name', 'name_en', 'centre_id', 'teacher_id', 'starts_on', 'is_open', 'enrolling', 'kind', 'about', 'about_en', 'lessons', 'every', 'minutes']) + $c->cover() + [
                     'needed' => $c->needed(), 'graduated_on' => $c->isJourney() ? $me->completed_on : $graduated[$me->id] ?? null, 'certificate' => $enrolled || $c->isJourney() ? $this->certificate($c, $c->students->firstWhere('id', $me->id) ?? $me) : null,
                     'length' => $c->length(), 'lengths' => Agenda::lengths($c->guide()),
-                    'test' => $this->test($c, $me, $enrolled, count($done[$me->id] ?? []), $teaches),
+                    'test' => $this->test($c, $me, $enrolled, count($done[$me->id] ?? []), $manage),
                     'own_cover' => (bool) $c->picture_version,
                     'my_weeks' => $done[$me->id] ?? [],
                     'last_on' => $c->weeks->max('held_on'),
@@ -67,18 +67,18 @@ class ClassController extends Controller
         ];
     }
 
-    /** Where the test of the class stands, which must be passed to graduate: for a student whether it can be taken and how it went, for a teacher how many passed. */
-    private function test(StudyClass $c, User $me, bool $enrolled, int $taken, bool $teaches): ?array
+    /** Where the test of the class stands, which must be passed to graduate: for a student whether it can be taken and how it went, for an administrator how many passed. */
+    private function test(StudyClass $c, User $me, bool $enrolled, int $taken, bool $manage): ?array
     {
         $t = app(\App\Services\ClassTest::class);
         $mine = $c->testResults->firstWhere('user_id', $me->id);
 
         $pre = $c->preTests->firstWhere('user_id', $me->id);
-        $pre = ['open' => (bool) $c->pre_open, 'percent' => $pre?->taken_at ? $pre->percent : null, 'now' => $enrolled && $c->is_open && $c->pre_open && ! $pre?->taken_at && $taken === 0 && ! $mine?->tries && $t->size($c) > 0]
-            + ($teaches ? ['n' => $c->preTests->whereNotNull('taken_at')->count()] : []);
+        $pre = ['open' => (bool) $c->pre_open, 'percent' => $pre?->taken_at ? $pre->percent : null, 'now' => $enrolled && $c->is_open && $c->pre_open && ! $pre?->taken_at && $taken <= $t::PRE_UNTIL && ! $mine?->tries && $t->size($c) > 0]
+            + ($manage ? ['n' => $c->preTests->whereNotNull('taken_at')->count()] : []);
 
-        return ['pre' => $pre, 'first' => $mine?->first, 'open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $teaches && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
-            + ($teaches ? ['passed_n' => $c->testResults->whereNotNull('passed_at')->count(), 'taken_n' => $c->testResults->where('tries', '>', 0)->count()] : []);
+        return ['pre' => $pre, 'first' => $mine?->first, 'open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $manage && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]
+            + ($manage ? ['passed_n' => $c->testResults->whereNotNull('passed_at')->count(), 'taken_n' => $c->testResults->where('tries', '>', 0)->count()] : []);
     }
 
     private function certificate(StudyClass $c, User $student): ?array { return ($c->isJourney() ? $student->certificate : $student->classCertificates->firstWhere('study_class_id', $c->id))?->present(); }
