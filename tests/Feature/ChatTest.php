@@ -564,7 +564,7 @@ class ChatTest extends TestCase
         [$a, $old, $admin, $helper] = [$this->person(), $this->person(), $this->person('admin'), $this->person()];
         \App\Models\MemberDetail::create(['user_id' => $old->id, 'saved' => 'yes', 'saved_when' => '2001']);
         // a visitor
-        $me = ['name' => 'Neema Mgeni', 'phone' => '0754 111 222', 'region' => 'Mbeya', 'call_time' => 'evening', 'note' => 'Familia yangu'];
+        $me = ['name' => 'Neema Mgeni', 'phone' => '0754 111 222', 'email' => 'neema@k.test', 'region' => 'Mbeya', 'call_time' => 'evening', 'note' => 'Familia yangu'];
         $this->postJson('/api/public/safari/yes', $me)->assertStatus(422)->assertJsonValidationErrors('agree');
         $this->postJson('/api/public/safari/yes', ['phone' => '12', 'agree' => true] + $me)->assertStatus(422)->assertJsonValidationErrors('phone');
         $this->postJson('/api/public/safari/yes', $me + ['agree' => true])->assertOk()->assertJsonMissingPath('state');
@@ -586,10 +586,14 @@ class ChatTest extends TestCase
         $this->actingAs($old)->postJson('/api/public/safari/finished', ['was_saved' => false])->assertOk();
         $this->assertSame(3, \DB::table('journey_ends')->count());
         $this->assertSame(2, \DB::table('journey_ends')->where('was_saved', true)->count());
-        // member care: the phone only for the one it was given to
+        // member care: administrators, and the one it was given to, see the contact
         $rows = collect($this->actingAs($admin)->getJson('/api/care')->assertOk()->json('follow_ups'))->keyBy('name');
         $this->assertTrue($rows['Neema Mgeni']['guest']);
-        $this->assertNull($rows['Neema Mgeni']['phone']);
+        $this->assertSame(['+255754111222', 'neema@k.test', $on, '16:30'], [$rows['Neema Mgeni']['phone'], $rows['Neema Mgeni']['email'], $rows['Neema Mgeni']['call_on'], $rows['Neema Mgeni']['call_at']]);
+        $care = $this->person('member', ['department_id' => \App\Models\Department::where('kind', 'welfare')->value('id'), 'position' => 'assistant']);
+        $theirs = collect($this->actingAs($care)->getJson('/api/care')->assertOk()->json('follow_ups'))->keyBy('name')['Neema Mgeni'];
+        $this->assertSame([null, null], [$theirs['phone'], $theirs['email']]);   // not given to them
+        $this->actingAs($admin);
         $this->putJson("/api/care/{$guest->id}", ['assigned_to' => $helper->id])->assertOk();
         $this->assertSame(1, Notice::where('user_id', $helper->id)->where('text_en', 'like', '%Neema Mgeni%4:30 PM%255754111222%')->count());
         $this->actingAs($helper)->postJson("/api/care/{$guest->id}/finish", ['outcome' => 'Tumeomba'])->assertStatus(422)->assertJsonValidationErrors('result');

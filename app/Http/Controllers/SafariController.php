@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 /** The short journey of salvation (resources/js/safari.js). Only what someone chooses to send comes here, and that they finished; the rest stays on the phone. */
 class SafariController extends Controller
 {
-    private const GUEST = ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'region' => 'nullable|string|max:60', 'agree' => 'accepted'];
+    private const GUEST = ['name' => 'required|string|min:3|max:120', 'phone' => 'required|string|max:20', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'agree' => 'accepted'];
 
     /** Only what an administrator changed; the original words are in the app itself. */
     public function words()
@@ -105,7 +105,7 @@ class SafariController extends Controller
         $phone = Phone::normalize($data['phone']);
         Phone::valid($phone) || throw ValidationException::withMessages(['phone' => __('Check the phone number.')]);
 
-        return [['user_id' => null, 'guest_phone' => $phone], ['guest_name' => $data['name']] + (filled($data['region'] ?? null) ? ['guest_region' => $data['region']] : [])];
+        return [['user_id' => null, 'guest_phone' => $phone], ['guest_name' => $data['name']] + (filled($data['region'] ?? null) ? ['guest_region' => $data['region']] : []) + (filled($data['email'] ?? null) ? ['guest_email' => $data['email']] : [])];
     }
 
     /** One open salvation follow-up for each person; what they write later is added to it. */

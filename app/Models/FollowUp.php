@@ -23,6 +23,8 @@ class FollowUp extends Model
 
     public function phone(): ?string { return $this->user ? $this->user->phone : $this->guest_phone; }
 
+    public function email(): ?string { return ($this->user ? $this->user->email : $this->guest_email) ?: null; }
+
     public function user() { return $this->belongsTo(User::class); }
 
     /** Why, in words that say what to do. */
@@ -72,7 +74,7 @@ class FollowUp extends Model
     {
         $when = $this->when($lang);
 
-        return $lang === 'sw' ? "Tafadhali mfuatilie {$this->name()}: {$this->why('sw')}.".($when ? " Apigiwe $when." : '')." Simu: {$this->phone()}" : "Please follow up {$this->name()}: {$this->why('en')}.".($when ? " Call on $when." : '')." Phone: {$this->phone()}";
+        return $lang === 'sw' ? "Tafadhali mfuatilie {$this->name()}: {$this->why('sw')}.".($when ? " Apigiwe $when." : '')." Simu: {$this->phone()}".($this->email() ? ". Barua pepe: {$this->email()}" : '') : "Please follow up {$this->name()}: {$this->why('en')}.".($when ? " Call on $when." : '')." Phone: {$this->phone()}".($this->email() ? ". Email: {$this->email()}" : '');
     }
 
     public function assignee() { return $this->belongsTo(User::class, 'assigned_to'); }
