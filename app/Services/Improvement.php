@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PreTest;
 use App\Models\StudyClass;
+use App\Models\TestAttempt;
 use App\Models\TestResult;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -63,23 +64,32 @@ class Improvement
     {
         $pairs = $this->pairs([$class->id]);
         $names = collect($lessons)->keyBy('week');
-        $pre = PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('percent', 'user_id');
+        $before = PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->get(['user_id', 'percent', 'taken_at'])->keyBy('user_id');
+        $pre = $before->map->percent;
+        $tries = TestAttempt::where('study_class_id', $class->id)->orderBy('number')->get()->groupBy('user_id');
         $post = TestResult::where('study_class_id', $class->id)->whereNotNull('first')->get(['user_id', 'first', 'best'])->keyBy('user_id');
         // Whoever left the class after a test stays in its comparison.
         $people = $class->students()->get(['users.id', 'name'])->merge(User::whereIn('id', $pre->keys()->merge($post->keys()))->get(['id', 'name']))->unique('id');
-        $rows = $people->map(function ($u) use ($pre, $post) {
+        $rows = $people->map(function ($u) use ($pre, $post, $tries) {
             [$a, $b] = [$pre[$u->id] ?? null, $post[$u->id] ?? null];
 
-            return ['sort' => [$a !== null && $b ? 0 : ($a !== null || $b ? 1 : 2), $a !== null && $b ? $a - $b->first : 0, $u->name], 'row' => [$u->name, $a ?? '–', $b?->first ?? '–', $a !== null && $b ? self::sign($b->first - $a) : '–', $b?->best ?? '–']];
+            return ['sort' => [$a !== null && $b ? 0 : ($a !== null || $b ? 1 : 2), $a !== null && $b ? $a - $b->first : 0, $u->name], 'row' => [$u->name, $a ?? '–', $b?->first ?? '–', $a !== null && $b ? self::sign($b->first - $a) : '–', $b?->best ?? '–', count($tries[$u->id] ?? [])]];
         })->sortBy('sort')->pluck('row');
+        // Person by person: the Pre-Test, then every try in its order.
+        $attempts = $people->sortBy('name')->flatMap(fn ($u) => [
+            ...(isset($before[$u->id]) ? [[$u->name, ['Pre-Test', 'Jaribio la awali'], $before[$u->id]->percent, '–', $this->when($before[$u->id]->taken_at)]] : []),
+            ...($tries[$u->id] ?? collect())->map(fn ($a) => [$u->name, ["Attempt $a->number", "Mara ya $a->number"], $a->percent, $a->passed ? ['Passed', 'Amefaulu'] : ['Not yet', 'Bado'], $this->when($a->taken_at)])]);
         $block = fn ($key, $en, $sw, $cards, $head, $rows, $note = null) => ['key' => $key, 'title' => [$en, $sw], 'cards' => $cards, 'head' => $head, 'rows' => collect($rows)->values()->all(), 'note' => $note];
 
         return array_values(array_filter([
             $block('improved', 'Pre-Test and the test after the class', 'Jaribio la awali na la baada ya darasa', [['Students', 'Wanafunzi', $class->students()->count(), null], ['Took the Pre-Test', 'Waliofanya jaribio la awali', $pre->count(), null], ['Took the test after the class', 'Waliofanya jaribio la baada ya darasa', $post->count(), null], ...($pairs->isEmpty() ? ($pre->isEmpty() ? [] : [['Average of the Pre-Test, %', 'Wastani wa jaribio la awali, %', (int) round($pre->avg()), null]]) : $this->cards($pairs))], [], [], self::NOTE),
-            $rows->isEmpty() ? null : $block('students', 'Each student', 'Kila mwanafunzi', [], [['Student', 'Mwanafunzi'], ['Pre-Test, %', 'Awali, %'], ['After, %', 'Baada, %'], ['Change', 'Mabadiliko'], ['Best mark, %', 'Alama ya juu, %']], $rows),
+            $rows->isEmpty() ? null : $block('students', 'Each student', 'Kila mwanafunzi', [], [['Student', 'Mwanafunzi'], ['Pre-Test, %', 'Awali, %'], ['After, %', 'Baada, %'], ['Change', 'Mabadiliko'], ['Best mark, %', 'Alama ya juu, %'], ['Attempts', 'Majaribio']], $rows),
+            $attempts->isEmpty() ? null : $block('attempts', 'Every attempt', 'Majaribio yote', [], [['Student', 'Mwanafunzi'], ['Test', 'Jaribio'], ['Mark, %', 'Alama, %'], ['Result', 'Matokeo'], ['Date and time', 'Tarehe na saa']], $attempts),
             $pairs->isEmpty() ? null : $block('lessons', 'Lesson by lesson, percent right', 'Somo kwa somo, asilimia ya majibu sahihi', [], [['Lesson', 'Somo'], ['Before', 'Kabla'], ['After', 'Baada'], ['Change', 'Mabadiliko']], collect($this->lessons($pairs))->map(fn ($l) => [["{$l['week']}. ".($names[$l['week']]['title_en'] ?? ''), "{$l['week']}. ".($names[$l['week']]['title_sw'] ?? '')], $l['before'], $l['after'], self::sign($l['change'])])),
         ]));
     }
+
+    private function when($at): string { return $at->format('d/m/Y, H:i'); }
 
     /** All the classes in a period, for the KDTC report and the analytics. */
     public function classes(callable $first): array

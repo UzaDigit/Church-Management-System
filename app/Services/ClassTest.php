@@ -6,6 +6,7 @@ use App\Models\Lesson;
 use App\Models\Notice;
 use App\Models\PreTest;
 use App\Models\StudyClass;
+use App\Models\TestAttempt;
 use App\Models\TestResult;
 use App\Models\User;
 use App\Support\Operating;
@@ -112,6 +113,7 @@ class ClassTest
             [$rows, $percent] = $this->grade($all, $row?->sheet, $key, $answers);
             $row->update(['best' => max($percent, $row->best), 'last' => $percent, 'tries' => $row->tries + 1, 'result' => $rows, 'sheet' => null, 'passed_at' => $percent >= self::pass() ? now() : null]
                 + ($row->tries ? [] : ['first' => $percent, 'first_result' => $rows, 'first_at' => now()]));
+            TestAttempt::create(['study_class_id' => $class->id, 'user_id' => $user->id, 'number' => $row->tries, 'percent' => $percent, 'passed' => $row->passed_at !== null, 'taken_at' => now()]);
             $row->passed_at && $this->graduate($class, $user);
 
             return $row;

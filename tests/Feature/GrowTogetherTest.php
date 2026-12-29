@@ -257,7 +257,7 @@ class GrowTogetherTest extends TestCase
         $this->getJson($url)->assertJsonPath('questions', [])->assertJsonPath('mine.percent', 40);
         // the administrator sees the mark before the class at once, with everyone still to come
         $rows = $this->actingAs($admin)->getJson('/api/class-comparison')->assertOk()->assertJsonPath('0.taken', 1)->json('0.blocks.1.rows');
-        $this->assertSame([$s->name, 40, '–', '–', '–'], $rows[0]);
+        $this->assertSame([$s->name, 40, '–', '–', '–', 0], $rows[0]);
         $this->assertCount(2, $rows);
         // the questions with their answers, the results and the comparison are only for an administrator, also when someone teaches the class
         $teacher = $this->person('leader');
@@ -288,8 +288,9 @@ class GrowTogetherTest extends TestCase
         $this->assertCount(10, $this->getJson($test)->json('growth.lessons'));
 
         $report = $this->actingAs($admin)->getJson("$test/all")->assertJsonPath('students.0.before', 40)->json('growth');
-        $this->assertSame(['improved', 'students', 'lessons'], array_column($report, 'key'));
-        $this->assertSame([$s->name, 40, 70, '+30', 100], $report[1]['rows'][0]);
+        $this->assertSame(['improved', 'students', 'attempts', 'lessons'], array_column($report, 'key'));
+        $this->assertSame([$s->name, 40, 70, '+30', 100, 2], $report[1]['rows'][0]);
+        $this->assertSame([['Pre-Test', 40, '–'], ['Attempt 1', 70, 'Not yet'], ['Attempt 2', 100, 'Passed']], array_map(fn ($r) => [$r[1][0], $r[2], is_array($r[3]) ? $r[3][0] : $r[3]], $report[2]['rows']));
         $this->get("/export/class-comparison/{$class->id}.docx")->assertOk();
         $this->actingAs($s)->get("/export/class-comparison/{$class->id}.docx")->assertForbidden();
         $block = app(\App\Services\Together::class)->improved(now()->toImmutable()->subDay(), now()->toImmutable());
