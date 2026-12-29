@@ -3,7 +3,8 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 import { overall } from '../growth';
 import { rule } from '../labels';
-/** How a result is worked out, in plain words, with the person's own numbers when there are some. The rules are in Growth*, GrowthCheck and CallingScore. */
+import { me } from '../store';
+/** For administrators only: KDTC keeps its way of scoring to itself. How a result is worked out, in plain words, with the person's own numbers when there are some. The rules are in Growth*, GrowthCheck and CallingScore. */
 const props = defineProps({ kind: String, areas: Object, scores: Array, office: Boolean });
 const mine = computed(() => Object.values(props.areas ?? {}).filter(Boolean));
 const list = computed(() => (props.kind === 'growth' ? [
@@ -23,6 +24,6 @@ const list = computed(() => (props.kind === 'growth' ? [
 ]).filter(Boolean));
 </script>
 
-<template><details class="how d-print-none"><summary>{{ t('How is this worked out?', 'Hii inahesabiwaje?') }}</summary><ul><li v-for="x in list" :key="x">{{ x }}</li></ul></details></template>
+<template><details v-if="me?.role === 'admin'" class="how d-print-none"><summary>{{ t('How is this worked out?', 'Hii inahesabiwaje?') }}</summary><ul><li v-for="x in list" :key="x">{{ x }}</li></ul></details></template>
 
 <style scoped>.how summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--t-act); cursor: pointer; } .how summary::before { content: '+'; display: inline-block; width: 1.3rem; font-weight: 900; } .how[open] summary::before { content: '−'; } .how ul { padding-left: 1.3rem; margin-bottom: 0; } .how li { margin-bottom: .3rem; overflow-wrap: anywhere; }</style>
