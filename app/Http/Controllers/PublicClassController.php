@@ -23,8 +23,11 @@ class PublicClassController extends Controller
 {
     private const COLUMNS = ['resources.id', 'title', 'description', 'kind', 'url', 'series_id', 'part', 'resources.updated_at', 'resources.created_at'];
 
-    public function index(ClassClock $clock)
+    public function index(Request $request, ClassClock $clock)
     {
+        // A shared teaching or series is always in the answer, however old it is.
+        $item = (int) $request->query('item');
+        $series = (int) $request->query('series') ?: (int) ($item ? Resource::where('for_class', false)->whereKey($item)->value('series_id') : 0);
         $clock->tick();
         $lessons = Lesson::get()->keyBy('week');
         $classes = StudyClass::with(['teacher:id,name', 'weeks.teacher:id,name'])->withCount('students')->where('is_open', true)->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')->get();
@@ -38,9 +41,9 @@ class PublicClassController extends Controller
                     'held_on' => $w->held_on, 'start_time' => $w->start_time ?? $c->start_time, 'at' => $w->startsAt()->timestamp, 'until' => $w->endsAt()->timestamp, 'teacher' => $w->teacher?->name ?? $c->teacher?->name, 'active' => $w->isActive(), 'ended' => $w->hasEnded()]
                     + ($w->isActive() ? ['has_notes' => $w->hasNotes(), 'read' => $w->readable() ? ['id' => $w->id, 'first' => $this->start($w->notes ?? $w->notes_en), 'first_en' => $this->start($w->notes_en ?? $w->notes)] : null] : []))]),
             'finished' => $finished->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'centre_id', 'starts_on']) + ['teacher' => $c->teacher?->name, 'count' => $c->students_count]),
-            'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')])->whereHas('items')->latest('updated_at')->limit(12)->get()
+            'series' => MediaSeries::select(['id', 'title', 'description', 'updated_at'])->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->with(['items' => fn ($q) => $q->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')])->whereHas('items')->orderByRaw('case when id = ? then 0 else 1 end', [$series])->latest('updated_at')->limit(12)->get()
                 ->map(fn (MediaSeries $s) => $s->only(['id', 'title', 'description']) + ['items' => $items = $s->items->map(fn ($r) => $this->item($r) + ['part' => $r->part]), 'parts' => $s->items->unique('part')->count(), 'picture' => $s->picture() ?? $items->pluck('picture')->filter()->first(), 'picture_en' => $s->picture() ? $s->pictureEn() : $items->firstWhere('picture')['picture_en'] ?? null]),
-            'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
+            'library' => Resource::where('for_class', false)->whereNull('series_id')->select(self::COLUMNS)->selectRaw('thumb is not null as has_thumb, thumb_en is not null as has_thumb_en')->orderByRaw('case when id = ? then 0 else 1 end', [$item])->latest('id')->limit(12)->get()->map(fn ($r) => $this->item($r)),
         ];
     }
 

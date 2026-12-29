@@ -14,11 +14,16 @@ const router = createRouter({
         if (saved || !to.hash) return saved ?? { top: 0 };
         for (let i = 0; i < 40 && !document.getElementById(to.hash.slice(1)); i++) await new Promise((ok) => setTimeout(ok, 100));
         const el = document.getElementById(to.hash.slice(1)); if (!el) return { top: 0 };
-        if (!to.query.event) bring(el);   // one event is brought by PublicProgrammes
+        if (!['event', 'darasa', 'mfululizo', 'kifaa'].some((k) => to.query[k])) bring(el);   // these are brought by PublicProgrammes and PublicClasses
         return false;
     },
     routes: [
         { path: '/', name: 'landing', component: Landing },
+        // Links that people share. They open the public page at the class or teaching; the server gives their name and picture (ShareController).
+        { path: '/darasa/:id(\\d+)', redirect: (to) => ({ path: '/', query: { darasa: to.params.id }, hash: '#classes' }) },
+        { path: '/maktaba', redirect: { path: '/', hash: '#library' } },
+        { path: '/maktaba/:id(\\d+)', redirect: (to) => ({ path: '/', query: { mfululizo: to.params.id }, hash: '#library' }) },
+        { path: '/maktaba/somo/:id(\\d+)', redirect: (to) => ({ path: '/', query: { kifaa: to.params.id }, hash: '#library' }) },
         { path: '/terms', name: 'terms', component: () => import('./pages/Legal.vue'), props: { name: 'terms' } },
         { path: '/privacy', name: 'privacy', component: () => import('./pages/Legal.vue'), props: { name: 'privacy' } },
         { path: '/somo/:id(\\d+)', name: 'lesson', component: () => import('./pages/Lesson.vue') },

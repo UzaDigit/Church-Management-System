@@ -45,6 +45,7 @@ use App\Http\Controllers\RecordController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportShareController;
 use App\Http\Controllers\ReportSignatureController;
+use App\Http\Controllers\ShareController;
 use App\Http\Controllers\SeriesController;
 use App\Http\Controllers\SafariController;
 use App\Http\Controllers\SetupController;
@@ -474,6 +475,9 @@ Route::middleware('throttle:60,1')->group(function () {
 
 // Every other address opens the Vue app, which draws the right screen.
 Route::get('/somo/{week}', [PublicClassController::class, 'lessonPage'])->whereNumber('week');
+Route::get('/darasa/{class}', [ShareController::class, 'studyClass'])->whereNumber('class');
+Route::get('/maktaba/{series?}', [ShareController::class, 'library'])->whereNumber('series');
+Route::get('/maktaba/somo/{item}', [ShareController::class, 'item'])->whereNumber('item');
 Route::get('/safari', [SafariController::class, 'page']);
 Route::get('/gallery/{album}', [GalleryController::class, 'page'])->whereNumber('album');
 Route::get('/gallery/{album}/cover.jpg', [GalleryController::class, 'cover'])->whereNumber('album');

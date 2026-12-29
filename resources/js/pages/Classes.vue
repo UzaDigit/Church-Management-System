@@ -5,6 +5,7 @@ import { act, ask, can, clockNow, me, phase, store, useForm, usePage } from '../
 import LegalText from '../components/LegalText.vue';
 import PosterView from '../components/PosterView.vue';
 import ClassSteps from '../components/ClassSteps.vue';
+import ShareClass from '../components/ShareClass.vue';
 import ClassCard from '../components/ClassCard.vue';
 import ClassForm from '../components/ClassForm.vue';
 import LessonAgenda from '../components/LessonAgenda.vue';
@@ -87,7 +88,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
             <ClassSteps dark class="mt-3" :total="c.weeks.length" :taken="c.my_weeks" :needed="c.needed" :graduated="c.graduated_on" /><button v-if="c.certificate" class="btn btn-sm btn-gold mt-2" @click="cert = c.certificate">{{ t('My certificate', 'Cheti changu') }}</button>
             <div class="d-flex flex-wrap gap-2 my-3">
                 <button v-if="c.is_open && !c.enrolled && c.enrolling" class="btn btn-primary" :disabled="store.busy" @click="enrol(c)">{{ t('Enrol in this class', 'Jiandikishe kwenye darasa hili') }}</button><span v-else-if="c.is_open && !c.enrolled && !can.classes" class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wanafunzi wapya') }}</span>
-                <template v-if="can.classes"><button class="btn btn-sm" :class="undated(c) ? 'btn-gold' : 'btn-outline-primary'" @click="timing = c">{{ undated(c) ? t('Set the schedule', 'Panga ratiba') : t('Change the schedule', 'Badili ratiba') }}</button><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="editing = c">{{ t('Edit class', 'Hariri darasa') }}</button></template>
+                <ShareClass v-if="c.is_open" :c="c" look="btn-sm btn-outline-primary" /><template v-if="can.classes"><button class="btn btn-sm" :class="undated(c) ? 'btn-gold' : 'btn-outline-primary'" @click="timing = c">{{ undated(c) ? t('Set the schedule', 'Panga ratiba') : t('Change the schedule', 'Badili ratiba') }}</button><button class="btn btn-sm btn-outline-primary" @click="openPick(c)">{{ t('Students', 'Wanafunzi') }}</button><button class="btn btn-sm btn-outline-primary" @click="editing = c">{{ t('Edit class', 'Hariri darasa') }}</button></template>
                 <button v-if="c.can_teach && c.weeks.some((w) => w.picture)" class="btn btn-sm btn-outline-primary" @click="posters = { c }">{{ t('View and download pictures', 'Ona na pakua picha') }}</button><button v-if="c.can_teach && c.students.length" class="btn btn-sm btn-outline-primary" @click="listing = listing === c.id ? null : c.id">{{ t('Progress', 'Maendeleo') }}</button></div>
 
             <p v-if="c.can_teach && !can.classes" class="small text-secondary">{{ t('You teach here, so you see the notes, the materials and how your students are doing. Only an administrator can change something.', 'Unafundisha hapa, hivyo unaona maelezo, vifaa na maendeleo ya wanafunzi wako. Msimamizi mkuu tu ndiye anayeweza kubadilisha kitu.') }}</p>

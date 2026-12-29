@@ -1,17 +1,30 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { api, clockNow, me, phase, store } from '../store';
+import { useRoute, useRouter } from 'vue-router';
+import { api, clockNow, me, phase, say, store } from '../store';
 import Icon from './Icon.vue';
 import ClassCard from './ClassCard.vue';
+import ShareClass from './ShareClass.vue';
+import ShareLink from './ShareLink.vue';
 import LibraryShelf from './LibraryShelf.vue';
 import { clock, date, named, span, t, today, tr, undated, weekday } from '../i18n';
-import { columns } from '../fit';
+import { bring, columns } from '../fit';
 /** Classes and library on the public page. Every class is one cover, its lessons can be seen; opening anything begins with membership. */
-const router = useRouter();
+const router = useRouter(); const route = useRoute();
 const data = ref(null); const gate = ref(null); const open = ref(null);
-const get = async () => { try { data.value = await api('GET', 'public/classes'); } catch { data.value ??= { classes: [], library: [], needed: 7 }; } };
-onMounted(get);
+// Someone followed a shared link (/darasa/5, /maktaba/2, /maktaba/somo/7, all sent here by the router). An older teaching is not in the list, so it is asked for.
+const asked_for = () => (route.query.kifaa ? `?item=${Number(route.query.kifaa)}` : route.query.mfululizo ? `?series=${Number(route.query.mfululizo)}` : '');
+const found = ref(null);
+const follow = async () => {
+    const q = route.query; const d = data.value; if (!d) return;
+    const put = async (id, block) => { await nextTick(); const el = document.getElementById(id); if (el) bring(el, block); return !!el; };
+    if (q.darasa) { const c = d.classes.find((x) => x.id === Number(q.darasa)); if (c) shown.value = c.id; else say(t('This class has ended or is not open now. See the others.', 'Darasa hili limemalizika au halipo wazi sasa. Tazama mengine.')); await put(c ? 'class-open' : 'classes'); }
+    else if (q.mfululizo) { open.value = Number(q.mfululizo); await put('library'); }
+    else if (q.kifaa) { const id = Number(q.kifaa); found.value = id; const home = d.series.find((s) => s.items.some((r) => r.id === id)); if (home) open.value = home.id; if (!home && !d.library.some((r) => r.id === id)) say(t('This teaching is no longer in the library.', 'Fundisho hili halipo tena kwenye maktaba.')); await put(`item-${id}`, 'center') || await put('library'); }
+};
+const get = async () => { try { data.value = await api('GET', `public/classes${asked_for()}`); } catch { data.value ??= { classes: [], library: [], needed: 7 }; } };
+onMounted(async () => { await get(); follow(); });
+watch(() => [route.query.darasa, route.query.mfululizo, route.query.kifaa].join(), async (x) => { if (x !== ',,') { await get(); follow(); } });
 // The server opens a week when its time comes.
 let asked = 0; watch(clockNow, () => { if (Date.now() - asked > 20000 && data.value?.classes.some((c) => c.weeks.some((w) => !w.active && !w.ended && phase(w) !== 'soon'))) { asked = Date.now(); get(); } });
 const centre = (id) => store.state.public.centres.find((c) => c.id === id)?.name;
@@ -42,9 +55,9 @@ const hide = (e) => { e.target.style.display = 'none'; };
     <section v-if="data?.classes.length || data?.finished?.length" id="classes" class="band"><div class="container-xl">
         <h2>{{ t('Classes', 'Madarasa') }}</h2><p class="lead">{{ t(`Take at least ${data.needed} lessons of a class, graduate and receive its certificate.`, `Hudhuria angalau masomo ${data.needed} ya darasa, uhitimu na upate cheti chake.`) }}</p>
         <p v-if="data.classes.length > 2" class="small text-secondary mb-2 d-sm-none">{{ t('Swipe left to see them all.', 'Peleka kushoto uone zote.') }}</p>
-        <div class="covers" :class="{ many: data.classes.length > 2, one: data.classes.length === 1 }" :style="{ '--n': columns(data.classes.length, [3, 4]) }"><ClassCard v-for="(c, i) in data.classes" :id="`class-${c.id}`" :key="c.id" :c="c" :tone="i" :big="data.classes.length === 1" :open="shown === c.id" controls="class-open" @open="enter(c)"><button v-if="c.enrolling" type="button" class="btn btn-outline-primary" @click="join(c)">{{ t('Join', 'Jiunge') }}</button><span v-else class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wapya') }}</span></ClassCard></div>
+        <div class="covers" :class="{ many: data.classes.length > 2, one: data.classes.length === 1 }" :style="{ '--n': columns(data.classes.length, [3, 4]) }"><ClassCard v-for="(c, i) in data.classes" :id="`class-${c.id}`" :key="c.id" :c="c" :tone="i" :big="data.classes.length === 1" :open="shown === c.id" controls="class-open" @open="enter(c)"><button v-if="c.enrolling" type="button" class="btn btn-outline-primary" @click="join(c)">{{ t('Join', 'Jiunge') }}</button><span v-else class="badge b-plain align-self-center">{{ t('Not taking new students', 'Halipokei wapya') }}</span><ShareClass :c="c" /></ClassCard></div>
         <article v-for="c in current ? [current] : []" id="class-open" :key="c.id" class="klass mt-4" tabindex="-1">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"><h3 class="h2 mb-0">{{ named(c) }}</h3><button type="button" class="btn btn-outline-primary" @click="enter(c)">{{ t('Close the lessons', 'Funga masomo') }}</button></div><p v-if="data.classes.length > 1 && named(c, 'about')" class="words about">{{ named(c, 'about') }}</p>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3"><h3 class="h2 mb-0">{{ named(c) }}</h3><div class="d-flex flex-wrap gap-2"><ShareClass :c="c" /><button type="button" class="btn btn-outline-primary" @click="enter(c)">{{ t('Close the lessons', 'Funga masomo') }}</button></div></div><p v-if="data.classes.length > 1 && named(c, 'about')" class="words about">{{ named(c, 'about') }}</p>
             <div :id="`panel-${c.id}`" class="taste" aria-live="polite"><img v-if="seen(c).picture" :key="seen(c).week" :src="t(seen(c).picture_en ?? seen(c).picture, seen(c).picture)" alt="" @error="hide"><div v-else class="none">{{ seen(c).week }}</div><div :key="`w${seen(c).week}`"><h4>{{ c.kind === 'journey' ? t('Week ', 'Wiki ya ') : t('Lesson ', 'Somo la ') }}{{ seen(c).week }}<template v-if="tr(seen(c), 'title') && !/\d$/.test(tr(seen(c), 'title'))">: {{ tr(seen(c), 'title') }}</template></h4>
                 <p class="sub">{{ [t(seen(c).verse_en ?? seen(c).verse, seen(c).verse), moment(seen(c)), seen(c).teacher].filter(Boolean).join(' · ') }}</p><p class="say">{{ t(seen(c).about_en, seen(c).about) || (seen(c).read ? t(seen(c).read.first_en, seen(c).read.first) : about(c, seen(c))) }}</p>
                 <div class="d-flex flex-wrap gap-2"><RouterLink v-if="seen(c).read" class="btn btn-gold" :to="`/somo/${seen(c).read.id}`"><Icon name="book" class="me-2" />{{ t('Read this lesson free', 'Soma somo hili bure') }}</RouterLink><button v-if="c.enrolling && !seen(c).read" type="button" class="btn btn-gold" @click="join(c)">{{ t('Join this class', 'Jiunge na darasa hili') }}</button></div></div></div>
@@ -56,8 +69,8 @@ const hide = (e) => { e.target.style.display = 'none'; };
         </article>
         <div v-if="data.finished?.length"><h3 class="h4">{{ t('Classes that have ended', 'Madarasa yaliyomalizika') }}</h3><div v-for="c in data.finished" :key="c.id" class="list-row"><div><b>{{ named(c) }}</b><div class="small text-secondary">{{ [centre(c.centre_id), c.teacher && t('Teacher: ', 'Mwalimu: ') + c.teacher, t('started ', 'lilianza ') + date(c.starts_on), c.count && c.count + ' ' + t('students', 'wanafunzi')].filter(Boolean).join(' · ') }}</div></div><span class="badge b-plain">{{ t('Ended', 'Limemalizika') }}</span></div></div></div></section>
 
-    <section v-if="data?.library.length || data?.series?.length" id="library" class="band soft"><div class="container-xl"><h2>{{ t('Library', 'Maktaba') }}</h2><p class="lead">{{ t('Teaching to watch, listen to and read, whenever you have time.', 'Mafundisho ya kutazama, kusikiliza na kusoma, wakati wowote unaoupata.') }}</p>
-        <LibraryShelf :series="data.series ?? []" :items="data.library" :chosen="open" :few="6" @choose="open = $event" @open="ask($event.kind)" /></div></section>
+    <section v-if="data?.library.length || data?.series?.length" id="library" class="band soft"><div class="container-xl"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"><div><h2>{{ t('Library', 'Maktaba') }}</h2><p class="lead mb-0">{{ t('Teaching to watch, listen to and read, whenever you have time.', 'Mafundisho ya kutazama, kusikiliza na kusoma, wakati wowote unaoupata.') }}</p></div><ShareLink to="/maktaba" :label="t('Share the library', 'Shiriki maktaba')" :title="t('KDTC library', 'Maktaba ya KDTC')" :text="t('KDTC library: teaching to watch, listen to and read.', 'Maktaba ya KDTC: mafundisho ya kutazama, kusikiliza na kusoma.')" /></div>
+        <LibraryShelf :series="data.series ?? []" :items="data.library" :chosen="open" :marked="found" :few="6" @choose="open = $event" @open="ask($event.kind)" /></div></section>
 
     <AppModal v-if="gate" :title="me ? t('Almost there', 'Bado kidogo') : t('Register first', 'Jisajili kwanza')" @close="gate = null">
         <template v-if="me"><p class="mb-0">{{ t('Your membership is waiting for approval. After that, the classes and all materials open for you.', 'Uanachama wako unasubiri kuidhinishwa. Kisha madarasa na vifaa vyote vitafunguka kwako.') }}</p></template>

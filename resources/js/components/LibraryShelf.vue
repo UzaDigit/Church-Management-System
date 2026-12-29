@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import Icon from './Icon.vue';
 import LibraryCover from './LibraryCover.vue';
+import ShareLink from './ShareLink.vue';
 import { KINDS } from '../labels';
 import { KIND_ICON, doing, lessons, titleOf } from '../media';
 import { date, t } from '../i18n';
@@ -10,7 +11,7 @@ import { columns } from '../fit';
  * The library, the same for visitors and members: the chosen series with its lessons, the other series beside it, then teachings that stand alone.
  * series: [{ id, title, description, picture, items: [{ id, part, title, kind, picture… }] }]; an item is opened by the parent. Slots: tools (series), menu and under (item).
  */
-const props = defineProps({ series: Array, items: Array, chosen: Number, few: { type: Number, default: 0 } });
+const props = defineProps({ series: Array, items: Array, chosen: Number, marked: Number, few: { type: Number, default: 0 } });
 const emit = defineEmits(['choose', 'open']);
 const now = computed(() => props.series.find((s) => s.id === props.chosen) ?? props.series[0]);
 const pic = (x) => t(x.picture_en || x.picture, x.picture);
@@ -18,7 +19,9 @@ const place = (s) => props.series.indexOf(s);
 const count = (s) => new Set(s.items.map((r) => r.part)).size;
 const kinds = (s) => [...new Set(s.items.map((r) => r.kind))];
 const all = ref(false); watch(() => now.value?.id, () => { all.value = false; });
-const rows = computed(() => (props.few && !all.value ? now.value.items.slice(0, props.few) : now.value.items));
+// A lesson that someone shared is never hidden behind "show all".
+const rows = computed(() => (props.few && !all.value && !now.value.items.slice(props.few).some((r) => r.id === props.marked) ? now.value.items.slice(0, props.few) : now.value.items));
+const words = (r, s) => t(`KDTC library: ${titleOf(r, s)}. Register free to open it:`, `Maktaba ya KDTC: ${titleOf(r, s)}. Jisajili bure ulifungue:`);
 const panel = ref(null);
 const choose = (s) => { emit('choose', s.id); const box = panel.value?.getBoundingClientRect(); if (box && box.top < 0) panel.value.scrollIntoView({ block: 'start' }); };
 </script>
@@ -26,15 +29,17 @@ const choose = (s) => { emit('choose', s.id); const box = panel.value?.getBoundi
 <template>
     <div class="library"><div v-if="now" class="stage" :class="{ alone: series.length < 2 }">
         <section ref="panel" class="screen" :aria-label="now.title"><div class="about"><LibraryCover :src="pic(now)" :tone="place(now)" /><div class="words-in"><h3>{{ now.title }}</h3><p class="meta">{{ lessons(count(now)) }}<template v-if="now.items.length"> <Icon v-for="k in kinds(now)" :key="k" :name="KIND_ICON[k]" /></template></p><p v-if="now.description" class="words">{{ now.description }}</p>
-                <div class="do"><button v-if="now.items.length" type="button" class="btn btn-gold" @click="$emit('open', now.items[0])"><Icon :name="KIND_ICON[now.items[0].kind]" class="me-2" />{{ t('Begin with the first lesson', 'Anza na somo la kwanza') }}</button><slot name="tools" :series="now" /></div></div></div>
-            <ol v-if="rows.length"><li v-for="(r, i) in rows" :key="r.id"><div class="row-in"><button type="button" class="lesson" @click="$emit('open', r)"><b class="n">{{ i && rows[i - 1].part === r.part ? '' : r.part }}</b><span class="sign"><Icon :name="KIND_ICON[r.kind]" :size="20" /></span><span class="what"><b>{{ titleOf(r, now) }}</b><small v-if="r.description && titleOf(r, now) !== r.description">{{ r.description }}</small></span><span class="act">{{ doing(r.kind) }}</span></button><slot name="menu" :item="r" /></div><slot name="under" :item="r" /></li></ol>
+                <div class="do"><button v-if="now.items.length" type="button" class="btn btn-gold" @click="$emit('open', now.items[0])"><Icon :name="KIND_ICON[now.items[0].kind]" class="me-2" />{{ t('Begin with the first lesson', 'Anza na somo la kwanza') }}</button><ShareLink look="btn-outline-light" :to="`/maktaba/${now.id}`" :title="now.title" :text="t(`KDTC teaching series: ${now.title}, ${lessons(count(now))}. See it here:`, `Mfululizo wa mafundisho wa KDTC: ${now.title}, ${lessons(count(now))}. Tazama hapa:`)" /><slot name="tools" :series="now" /></div></div></div>
+            <ol v-if="rows.length"><li v-for="(r, i) in rows" :id="`item-${r.id}`" :key="r.id" :class="{ marked: marked === r.id }"><div class="row-in"><button type="button" class="lesson" @click="$emit('open', r)"><b class="n">{{ i && rows[i - 1].part === r.part ? '' : r.part }}</b><span class="sign"><Icon :name="KIND_ICON[r.kind]" :size="20" /></span><span class="what"><b>{{ titleOf(r, now) }}</b><small v-if="r.description && titleOf(r, now) !== r.description">{{ r.description }}</small></span><span class="act">{{ doing(r.kind) }}</span></button><ShareLink bare look="send" :to="`/maktaba/somo/${r.id}`" :title="titleOf(r, now)" :text="words(r, now)" /><slot name="menu" :item="r" /></div><slot name="under" :item="r" /></li></ol>
             <p v-else class="none">{{ t('No lessons yet.', 'Bado hakuna somo.') }}</p>
-            <button v-if="few && now.items.length > few" type="button" class="all" @click="all = !all">{{ all ? t('Show fewer', 'Punguza') : t(`Show all ${now.items.length}`, `Onyesha yote ${now.items.length}`) }}</button></section>
+            <button v-if="few && now.items.length > few && (all || rows.length < now.items.length)" type="button" class="all" @click="all = !all">{{ all ? t('Show fewer', 'Punguza') : t(`Show all ${now.items.length}`, `Onyesha yote ${now.items.length}`) }}</button></section>
         <nav v-if="series.length > 1" class="side" :aria-label="t('Teaching series', 'Mfululizo wa masomo')"><h3>{{ t('Teaching series', 'Mfululizo wa masomo') }}</h3><div class="pick"><button v-for="s in series" :key="s.id" type="button" :class="{ on: s === now }" :aria-pressed="s === now" @click="choose(s)"><LibraryCover :src="pic(s)" :tone="place(s)" /><span><b>{{ s.title }}</b><small>{{ lessons(count(s)) }}</small></span></button></div></nav></div>
-        <section v-if="items.length" class="singles"><h3 v-if="now">{{ t('Other teachings', 'Mafundisho mengine') }}</h3><ul :style="{ '--n': Math.max(3, columns(items.length, [4, 3])) }"><li v-for="(r, i) in items" :key="r.id"><button type="button" class="single" @click="$emit('open', r)"><LibraryCover :src="pic(r)" :kind="r.kind" :tone="i"><span class="badge-in"><Icon :name="KIND_ICON[r.kind]" />{{ KINDS[r.kind]() }}</span></LibraryCover><span class="what"><b>{{ titleOf(r) }}</b><small v-if="r.series_title">{{ r.series_title }}</small><small>{{ date(r.date) }}</small></span></button><slot name="menu" :item="r" /><div class="under"><slot name="under" :item="r" /></div></li></ul></section></div>
+        <section v-if="items.length" class="singles"><h3 v-if="now">{{ t('Other teachings', 'Mafundisho mengine') }}</h3><ul :style="{ '--n': Math.max(3, columns(items.length, [4, 3])) }"><li v-for="(r, i) in items" :id="`item-${r.id}`" :key="r.id" :class="{ marked: marked === r.id }"><button type="button" class="single" @click="$emit('open', r)"><LibraryCover :src="pic(r)" :kind="r.kind" :tone="i"><span class="badge-in"><Icon :name="KIND_ICON[r.kind]" />{{ KINDS[r.kind]() }}</span></LibraryCover><span class="what"><b>{{ titleOf(r) }}</b><small v-if="r.series_title">{{ r.series_title }}</small><small>{{ date(r.date) }}</small></span></button><slot name="menu" :item="r" /><div class="under"><ShareLink look="btn-sm btn-outline-primary mt-1" :to="`/maktaba/somo/${r.id}`" :title="titleOf(r)" :text="words(r)" /><slot name="under" :item="r" /></div></li></ul></section></div>
 </template>
 
 <style scoped>
+.row-in :deep(.send) { flex: none; min-width: 44px; min-height: 44px; padding: 0; color: var(--k-cream); } .row-in :deep(.send:hover), .row-in :deep(.send:focus-visible) { color: var(--k-gold); }
+.marked { border-radius: .6rem; box-shadow: inset 0 0 0 3px var(--k-gold); } .singles .marked { padding: .5rem; }
 .library { display: grid; gap: 2rem; } h3 { margin: 0; } ol, ul { list-style: none; margin: 0; padding: 0; } button:not(.btn) { color: inherit; font: inherit; text-align: left; } small { display: block; }
 .stage { display: grid; gap: 1.4rem; } .screen { background: var(--k-teal); color: var(--k-cream); border-radius: 1rem; padding: 1rem; scroll-margin-top: 150px; min-width: 0; }
 .about { display: grid; gap: 1rem; } .words-in { min-width: 0; } .words-in h3 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); line-height: 1.08; overflow-wrap: anywhere; } .meta { display: flex; align-items: center; gap: .55rem; margin: .35rem 0 .6rem; color: var(--k-gold); font-weight: 700; } .words { margin: 0 0 .8rem; line-height: 1.45; color: #dfe9e3; } .do { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
