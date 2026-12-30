@@ -40,6 +40,10 @@ class AbsenceTest extends TestCase
         $class->students()->attach($m);
         $this->assertContains("class-{$week->id}", $keys());
 
+        // offered: the next special event and the next lesson, not everything that is planned
+        $next = collect($this->getJson('/api/absences')->json('sessions'))->where('next', true)->map(fn ($s) => $s['type'].'-'.$s['id'])->values()->all();
+        $this->assertSame(["class-{$week->id}", "event-{$special->id}"], $next);
+
         $send = fn (array $items, string $reason = 'travel', ?string $note = null) => $this->postJson('/api/absences', ['items' => $items, 'reason' => $reason, 'note' => $note]);
         $send([])->assertJsonValidationErrors('items');
         $send(["event-{$past->id}"])->assertJsonValidationErrors('items');

@@ -19,9 +19,7 @@ use Illuminate\Validation\Rule;
 /** Members say beforehand which events of the calendar and lessons of their classes they will miss, and why. The leaders are told at once and see it on the attendance list. */
 class AbsenceController extends Controller
 {
-    /** How far ahead the weekly events are offered, and how many lessons of each class. */
-    private const DAYS = 60;
-
+    /** How many lessons of each class can be told about. */
     private const LESSONS = 4;
 
     /** For the member: what can still be missed, with what was already said. */
@@ -35,18 +33,22 @@ class AbsenceController extends Controller
         $today = now()->toDateString();
         $said = Absence::where('user_id', $me->id)->get();
         $about = fn (?Absence $a) => ['absence' => $a ? $a->only(['id', 'reason', 'note']) + ['seen' => $a->seen_at !== null] : null];
-        // Every event of the coming year; those that come every week only for the next two months.
-        $events = Activity::upcoming()->where('starts_on', '<=', now()->addYear()->toDateString())->where(fn ($q) => $q->whereNull('weekly_session_id')->orWhere('starts_on', '<=', now()->addDays(self::DAYS)->toDateString()))->get()
-            ->map(fn ($a) => ['type' => 'event', 'kind' => $a->weekly_session_id ? 'weekly' : 'event', 'id' => $a->id, 'on' => $a->starts_on, 'until' => $a->ends_on, 'month_only' => $a->month_only, 'time' => $a->start_time, 'title_sw' => $a->title_sw, 'title_en' => $a->title_en] + $about($said->firstWhere('activity_id', $a->id)));
+        // Every event of the coming year.
+        $events = Activity::upcoming()->where('starts_on', '<=', now()->addYear()->toDateString())->get()
+            ->map(fn ($a) => ['type' => 'event', 'series' => $a->weekly_session_id ? "weekly-$a->weekly_session_id" : 'special', 'id' => $a->id, 'on' => $a->starts_on, 'until' => $a->ends_on, 'month_only' => $a->month_only, 'time' => $a->start_time, 'title_sw' => $a->title_sw, 'title_en' => $a->title_en] + $about($said->firstWhere('activity_id', $a->id)));
         $weeks = ClassWeek::with('studyClass')->whereBetween('held_on', [$today, now()->addYear()->toDateString()])->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->whereHas('students', fn ($q) => $q->whereKey($me->id)))->orderBy('held_on')->get();
         $lessons = Lesson::get()->keyBy('week');
         $lessonRows = $weeks->groupBy('study_class_id')->flatMap(function ($some) use ($me, $said, $about, $lessons) {
             $taken = ClassProgress::taken($some[0]->studyClass, [$me->id])[$me->id] ?? [];
 
-            return $some->reject(fn ($w) => in_array($w->week, $taken))->take(self::LESSONS)->map(fn ($w) => ['type' => 'class', 'kind' => 'class', 'id' => $w->id, 'class' => $w->study_class_id, 'on' => $w->held_on, 'time' => $w->start_time ?? $w->studyClass->start_time] + $this->words($w, $lessons) + $about($said->firstWhere('class_week_id', $w->id)));
+            return $some->reject(fn ($w) => in_array($w->week, $taken))->take(self::LESSONS)->map(fn ($w) => ['type' => 'class', 'series' => "class-$w->study_class_id", 'id' => $w->id, 'class' => $w->study_class_id, 'on' => $w->held_on, 'time' => $w->start_time ?? $w->studyClass->start_time] + $this->words($w, $lessons) + $about($said->firstWhere('class_week_id', $w->id)));
         });
 
-        return $events->concat($lessonRows)->sortBy([['on', 'asc'], ['time', 'asc']])->values();
+        $all = $events->concat($lessonRows)->sortBy([['on', 'asc'], ['time', 'asc']])->values();
+        // The page offers only what comes next: of each weekly session, of each class, and of the special events. A later event can be chosen from the calendar.
+        $next = $all->unique('series')->map(fn ($s) => $s['type'].'-'.$s['id'])->all();
+
+        return $all->map(fn ($s) => $s + ['next' => in_array($s['type'].'-'.$s['id'], $next, true)]);
     }
 
     /** "Class: Week 3" */
