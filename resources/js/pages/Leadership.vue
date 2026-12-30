@@ -20,6 +20,9 @@ const ideas = [['Operator wa ofisi', 'Office operator', ['attendance']], ['Katib
 const left = computed(() => ideas.filter(([sw]) => !cats.value.some((c) => c.name_sw === sw)));
 const idea = ([sw, en, may]) => { Object.assign(form.data, { name_sw: sw, name_en: en, permissions: [...may] }); };
 const both = computed(() => form.data.permissions.includes('finance_handle') && form.data.permissions.includes('expenses_approve'));
+const calling = ref(null); const names = useForm({ name_sw: '', name_en: '' });
+const rename = (c) => { names.reset({ name_sw: c.name_sw, name_en: c.name_en }); calling.value = c; };
+const saveName = async () => { if (await names.send('PUT', `leadership/${calling.value.id}/name`)) { calling.value = null; page.reload(); } };
 // ---- people
 const titling = ref(null); const naming = ref(false); const who = useForm({ member: null, leadership_id: null, department_id: null, position: 'leader', team: 'leadership' });
 const members = computed(() => store.state.members.filter((u) => u.status === 'active'));
@@ -39,7 +42,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
         <div class="row g-4"><div v-for="c in cats" :key="c.id" class="col-xl-6"><div class="card h-100"><div class="card-body">
-            <div class="d-flex justify-content-between gap-2"><h2 class="card-title mb-0">{{ tr(c) }}</h2><button v-if="c.key !== 'admin'" class="btn btn-sm btn-outline-primary" @click="edit(c)">{{ t('Permissions', 'Ruhusa') }}</button></div>
+            <div class="d-flex justify-content-between gap-2"><h2 class="card-title mb-0">{{ tr(c) }}</h2></div><div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm btn-outline-primary" :aria-label="t('Change the name: ', 'Badili jina: ') + tr(c)" @click="rename(c)">{{ t('Change name', 'Badili jina') }}</button><button v-if="c.key !== 'admin'" class="btn btn-sm btn-outline-primary" @click="edit(c)">{{ t('Permissions', 'Ruhusa') }}</button></div>
             <p v-if="c.key === 'admin'" class="mb-2 mt-2">{{ t('May do everything in the system. Choose very few people.', 'Anaweza kufanya kila kitu kwenye mfumo. Chagua watu wachache sana.') }}</p>
             <template v-else><ul v-if="allowed(c).length" class="mb-1 mt-2"><li v-for="x in more === c.id ? allowed(c) : allowed(c).slice(0, 3)" :key="x">{{ x }}</li></ul><p v-else class="text-secondary mb-1 mt-2">{{ t('No permission chosen yet.', 'Bado hakuna ruhusa iliyochaguliwa.') }}</p><button v-if="allowed(c).length > 3" class="btn btn-link p-0" @click="more = more === c.id ? null : c.id">{{ more === c.id ? t('Show less', 'Onyesha chache') : t(`Show all ${allowed(c).length}`, `Onyesha zote ${allowed(c).length}`) }}</button></template>
             <h3 class="h6 mt-3 mb-1">{{ t('People', 'Watu') }} ({{ c.people.length }})</h3>
@@ -57,6 +60,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
             <p v-if="form.data.permissions.includes('finance_handle')" class="note mb-0">{{ t('While someone holds this, administrators see the money but no longer confirm contributions or pay.', 'Mtu akiwa na nafasi hii, msimamizi mkuu anaona fedha lakini hathibitishi michango wala kulipa tena.') }}</p>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
 
+        <AppModal v-if="calling" :title="t('Change name', 'Badili jina')" @close="calling = null"><form class="d-grid gap-3" @submit.prevent="saveName"><p class="mb-0">{{ t('Only the name changes. The people and their permissions stay the same.', 'Jina pekee linabadilika. Watu na ruhusa zao vinabaki vilevile.') }}</p><FormField name="name_sw" :form="names" :label="t('Name in Swahili', 'Jina kwa Kiswahili')" maxlength="80" required /><FormField name="name_en" :form="names" :label="t('Name in English', 'Jina kwa Kiingereza')" maxlength="80" /><p v-if="names.problem" class="text-danger mb-0">{{ names.problem }}</p><button class="btn btn-primary" :disabled="names.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
         <OfficeTitle v-if="titling" :person="titling" @close="titling = null" @saved="page.reload()" />
         <AppModal v-if="naming" :title="t('Appoint a leader', 'Teua kiongozi')" @close="naming = false"><form class="d-grid gap-3" @submit.prevent="send">
             <FormField name="member" :form="who" :label="t('Member', 'Mwanachama')" :options="members.filter((u) => u.id !== me.id).map((u) => ({ value: u.id, label: u.name }))" required @change="pick(who.data.member)" />

@@ -41,6 +41,23 @@ class LeadershipController extends Controller
         return $this->done(__('Saved'));
     }
 
+    /** Any category, also Administrator, may be called what KDTC calls it. The key and the permissions stay. */
+    public function rename(Request $request, Leadership $leadership)
+    {
+        $data = $request->validate(['name_sw' => 'required|string|max:80', 'name_en' => 'nullable|string|max:80']);
+        $data = ['name_sw' => trim($data['name_sw']), 'name_en' => trim($data['name_en'] ?? '') ?: trim($data['name_sw'])];
+        foreach ($data as $field => $name) {
+            if (Leadership::list()->contains(fn ($l) => $l->id !== $leadership->id && mb_strtolower($l->$field) === mb_strtolower($name))) {
+                $this->refuse($field, __('This name is already in the list.'));
+            }
+        }
+        $before = $leadership->name_sw;
+        $leadership->update($data);
+        AuditEntry::record('Renamed a leadership category', $before.' → '.$data['name_sw']);
+
+        return $this->done(__('Saved'));
+    }
+
     public function destroy(Leadership $leadership)
     {
         abort_if($leadership->key !== null, 403);

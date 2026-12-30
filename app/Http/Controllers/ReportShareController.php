@@ -26,8 +26,8 @@ class ReportShareController extends OrganisationReportController
 
         return [
             'parts' => ReportParts::listed(), 'signed' => (bool) $row?->isSigned(), 'mail_ready' => $mailer->ready(), 'link' => $row ? url("/app/shared-reports/{$row->id}") : null,
-            'people' => User::active()->whereKeyNot($request->user()->id)->orderBy('name')->get(['id', 'name', 'phone', 'email', 'wants_email', 'email_rule', 'role', 'department_id'])
-                ->map(fn (User $u) => $u->only(['id', 'name', 'phone', 'role', 'department_id']) + ['email' => $this->mailable($u)]),
+            'people' => User::active()->whereKeyNot($request->user()->id)->orderBy('name')->get(['id', 'name', 'phone', 'email', 'wants_email', 'email_rule', 'role', 'leadership_id', 'office_key', 'department_id'])
+                ->map(fn (User $u) => $u->only(['id', 'name', 'phone', 'role', 'department_id']) + ['title_sw' => $u->title()[0], 'title_en' => $u->title()[1]] + ['email' => $this->mailable($u)]),
             'shares' => $row ? ReportShare::with('user:id,name,phone,email,wants_email,email_rule,status')->where('period_report_id', $row->id)->get()->sortBy('user.name')->values()
                 ->map(fn (ReportShare $s) => $s->only(['id', 'user_id', 'parts']) + ['name' => $s->user->name, 'phone' => $s->user->phone, 'email' => $this->mailable($s->user), 'active' => $s->user->status === 'active',
                     'opened' => $s->opened_at?->toDateString(), 'emailed' => $s->emailed_at?->toDateString(), 'whatsapp' => $s->whatsapp_at?->toDateString()]) : [],

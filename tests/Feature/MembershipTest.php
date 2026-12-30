@@ -206,6 +206,11 @@ class MembershipTest extends TestCase
         $list = $this->getJson('/api/leadership')->assertJsonCount(5, 'categories')->json('categories');
         $id = $list[4]['id'];
         $this->putJson("/api/leadership/{$list[0]['id']}", ['name_sw' => 'X', 'permissions' => []])->assertForbidden();   // administrator
+        // every category can be renamed, also this one; it keeps its rights, and two cannot share a name
+        $this->putJson("/api/leadership/{$list[0]['id']}/name", ['name_sw' => 'Msimamizi wa mfumo', 'name_en' => 'System manager'])->assertOk();
+        $me = $this->getJson('/api/state')->json('state.me');
+        $this->assertSame(['System manager', true], [$me['role_name_en'], $me['can']['admin']]);
+        $this->putJson("/api/leadership/{$list[0]['id']}/name", ['name_sw' => 'mhazini'])->assertJsonValidationErrors('name_sw');
         $this->deleteJson("/api/leadership/{$list[1]['id']}")->assertForbidden();                                          // built in
 
         $form = ['leadership_id' => $id, 'department_id' => null, 'position' => 'member'];

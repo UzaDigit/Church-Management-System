@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { act, ask, say, store, usePage } from '../store';
-import { ROLES } from '../labels';
 import { date, t, tr } from '../i18n';
 import Icon from './Icon.vue';
 import ReportParts from './ReportParts.vue';
@@ -34,7 +33,7 @@ const label = (s) => (s.parts.length === page.data.parts.length ? t('The whole r
         <section><h3 class="h5">{{ t('1. Parts they may see', '1. Sehemu watakazoona') }}</h3><ReportParts v-model="parts" :all="page.data.parts" /></section>
         <section><h3 class="h5">{{ t('2. Who may see it', '2. Nani aione') }}</h3><div class="row g-2 mb-2"><div class="col-sm-6"><input v-model="q" type="search" class="form-control" :placeholder="t('Search a name or phone', 'Tafuta jina au simu')" :aria-label="t('Search a name or phone', 'Tafuta jina au simu')"></div><div class="col-sm-6"><select v-model="group" class="form-select" :aria-label="t('Group', 'Kundi')"><option v-for="g in GROUPS" :key="g.value" :value="g.value">{{ g.label }}</option></select></div></div>
             <button v-if="shown.length" type="button" class="btn btn-sm btn-outline-primary mb-2" @click="pickAll">{{ allShown ? t('Remove these ', 'Ondoa hawa ') + shown.length : t('Choose all these ', 'Chagua hawa wote ') + shown.length }}</button>
-            <div class="people"><label v-for="p in shown" :key="p.id"><input v-model="picked" type="checkbox" class="form-check-input" :value="p.id"><span><b>{{ p.name }}</b><small>{{ [p.role !== 'member' && ROLES[p.role]?.(), p.phone, p.email ? null : t('no email', 'hana barua pepe')].filter(Boolean).join(' · ') }}</small></span><em v-if="has(p.id)">{{ t('Already sees it', 'Tayari anaiona') }}</em></label><p v-if="page.ready && !shown.length" class="text-secondary p-3 mb-0">{{ t('Nobody found.', 'Hakuna aliyepatikana.') }}</p></div></section>
+            <div class="people"><label v-for="p in shown" :key="p.id"><input v-model="picked" type="checkbox" class="form-check-input" :value="p.id"><span><b>{{ p.name }}</b><small>{{ [tr(p, 'title'), p.phone, p.email ? null : t('no email', 'hana barua pepe')].filter(Boolean).join(' · ') }}</small></span><em v-if="has(p.id)">{{ t('Already sees it', 'Tayari anaiona') }}</em></label><p v-if="page.ready && !shown.length" class="text-secondary p-3 mb-0">{{ t('Nobody found.', 'Hakuna aliyepatikana.') }}</p></div></section>
         <section><h3 class="h5">{{ t('3. How they are told', '3. Watajulishwaje') }}</h3><p class="mb-2">{{ t('Everyone gets a notice inside the app.', 'Kila mmoja atapata taarifa ndani ya mfumo.') }}</p>
             <div v-if="page.data.mail_ready" class="form-check"><input id="rs-mail" v-model="email" type="checkbox" class="form-check-input"><label for="rs-mail" class="form-check-label">{{ t('Send an email too', 'Tuma na barua pepe') }}<template v-if="picked.length"> ({{ withMail }}/{{ picked.length }} {{ t('have one', 'wanayo') }})</template></label></div><p v-else-if="page.ready" class="mb-2">{{ t('Email is not connected yet.', 'Barua pepe bado haijaunganishwa.') }} <RouterLink to="/app/emails">{{ t('Connect it', 'Iunganishe') }}</RouterLink></p>
             <p class="small text-secondary mb-0">{{ t('WhatsApp: after sharing, press the WhatsApp button beside each name.', 'WhatsApp: ukishashirikisha, bonyeza kitufe cha WhatsApp kando ya kila jina.') }}</p></section>

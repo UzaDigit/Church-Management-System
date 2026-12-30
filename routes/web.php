@@ -441,6 +441,7 @@ Route::prefix('api')->group(function () {
             Route::get('leadership', [LeadershipController::class, 'index']);
             Route::post('leadership', [LeadershipController::class, 'save']);
             Route::put('leadership/{leadership}', [LeadershipController::class, 'save']);
+            Route::put('leadership/{leadership}/name', [LeadershipController::class, 'rename']);
             Route::delete('leadership/{leadership}', [LeadershipController::class, 'destroy']);
             Route::put('members/{member}/leadership', [LeadershipController::class, 'appoint']);
             Route::put('members/{member}/office', [LeadershipController::class, 'office']);
