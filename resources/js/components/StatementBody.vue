@@ -11,7 +11,8 @@ import { src } from '../source';
 const props = defineProps({ s: Object });
 // The records behind each figure, for those who see the money.
 const S = (kind, by) => src(kind, by, props.s.from, props.s.to); const B = (kind, by) => src(kind, by, props.s.before?.[0], props.s.before?.[1]); const at = (day, by) => src('balance', by, '2000-01-01', day); const eve = computed(() => { const x = new Date(`${props.s.from}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); });
-const span = (m) => [`${m}-01`, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10)];
+// A month that is only partly inside the chosen dates counts only those days.
+const span = (m) => { const a = `${m}-01`; const b = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10); return [a < props.s.from ? props.s.from : a, b > props.s.to ? props.s.to : b]; };
 const flows = computed(() => MONEY().map((x, k) => ({ ...x, src: (i) => src(k ? 'spent' : 'income', {}, ...span(props.s.months[i].month)) })));
 const words = computed(() => { const d = props.s.income - props.s.spent; const big = [...props.s.projects].sort((a, b) => b.out - a.out)[0]; const m = (n) => `TZS ${Math.abs(n).toLocaleString('en-US')}`; if (!props.s.income && !props.s.spent) return t('No money was recorded in this period.', 'Hakuna fedha zilizorekodiwa kipindi hiki.');
     return locale.lang === 'sw' ? `KDTC ilipokea ${m(props.s.income)} na kutumia ${m(props.s.spent)}, hivyo kuna ${d >= 0 ? 'ziada' : 'upungufu'} wa ${m(d)}.${big?.out ? ` Matumizi makubwa yalikuwa ${tr(big)} (${m(big.out)}).` : ''}`.replace('ziada wa', 'ziada ya') : `KDTC received ${m(props.s.income)} and spent ${m(props.s.spent)}, ${d >= 0 ? 'a surplus' : 'a shortfall'} of ${m(d)}.${big?.out ? ` The largest spending was ${tr(big)} (${m(big.out)}).` : ''}`; });

@@ -68,7 +68,7 @@ class ReportDocument
 
     public function statement(array $s, string $path): void
     {
-        $title = $this->t('Financial report', 'Ripoti ya fedha').': '.$this->periodName($s['type'], $s['year'], $s['number']);
+        $title = $this->t('Financial report', 'Ripoti ya fedha').': '.($s['type'] === 'dates' ? $this->date($s['from']).' – '.$this->date($s['to']) : $this->periodName($s['type'], $s['year'], $s['number']));
         $this->d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
         $this->d->letterhead('Kingdom Discipleship Training Centre', $title, $this->date($s['from']).' – '.$this->date($s['to']));
         $this->unfinished($s);

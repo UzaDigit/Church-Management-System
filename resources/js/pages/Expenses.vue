@@ -1,16 +1,21 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { act, ask, can, department, fund, me, project, store, useForm } from '../store';
+import { act, ask, can, department, fund, me, project, store, useForm, usePage } from '../store';
 import { word } from '../labels';
+import { asQuery, useDates } from '../dates';
 import { date, money, t, tr } from '../i18n';
 const filter = ref(null);
 const list = computed(() => store.state.expenses.filter((e) => !filter.value || e.project_id === filter.value));
+// The dates are for what is finished; what still waits is never hidden by them.
+const dates = useDates(); const old = usePage(() => dates.value.from && `expenses?${asQuery(dates.value)}`, []); watch(dates, old.reload); watch(() => store.state.expenses, old.reload);
+const done = computed(() => (dates.value.from ? old.data.filter((e) => !filter.value || e.project_id === filter.value) : list.value).filter((e) => ['paid', 'rejected'].includes(e.status)));
+const paid = computed(() => done.value.filter((e) => e.status === 'paid').reduce((s, e) => s + e.amount, 0));
 const groups = computed(() => [
     { key: 'approve', title: t('Waiting for your approval', 'Yanasubiri idhini yako'), rows: list.value.filter((e) => e.can_approve) },
     { key: 'pay', title: t('Approved, waiting for you to pay', 'Yameidhinishwa, yanasubiri ulipe'), rows: list.value.filter((e) => e.can_pay) },
     { key: 'open', title: t('In progress', 'Yanayoendelea'), rows: list.value.filter((e) => ['requested', 'approved'].includes(e.status) && !e.can_approve && !e.can_pay) },
-    { key: 'closed', title: t('Closed', 'Yaliyokamilika'), rows: list.value.filter((e) => ['paid', 'rejected'].includes(e.status)) }].filter((g) => g.rows.length || g.key === 'closed'));
+    { key: 'closed', title: t('Closed', 'Yaliyokamilika'), rows: done.value }].filter((g) => g.rows.length || g.key === 'closed'));
 const depts = computed(() => (can.value.admin ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const projects = computed(() => store.state.projects.filter((p) => p.is_open));
 const asking = ref(!!useRoute().query.new && depts.value.length > 0 && projects.value.length > 0); const declining = ref(null); const paying = ref(null);
@@ -30,9 +35,10 @@ const waits = (e) => (e.status === 'approved' ? t('Waiting for the treasurer to 
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Expenses', 'Matumizi') }}</h1><div class="d-flex flex-wrap gap-2"><button v-if="depts.length && projects.length" class="btn btn-primary" @click="form.reset(); asking = true">{{ t('Request money', 'Omba fedha') }}</button><a v-if="can.seeFinance" class="btn btn-outline-primary" href="/export/expenses.csv">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Expenses', 'Matumizi') }}</h1><div class="d-flex flex-wrap gap-2"><button v-if="depts.length && projects.length" class="btn btn-primary" @click="form.reset(); asking = true">{{ t('Request money', 'Omba fedha') }}</button><a v-if="can.seeFinance" class="btn btn-outline-primary" :href="`/export/expenses.csv?${asQuery(dates)}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div></div>
         <div><label class="form-label" for="pf">{{ t('Project', 'Mradi') }}</label><select id="pf" v-model="filter" class="form-select"><option :value="null">{{ t('All projects', 'Miradi yote') }}</option><option v-for="p in store.state.projects" :key="p.id" :value="p.id">{{ tr(p) }}</option></select></div>
         <div v-for="g in groups" :key="g.key" class="card" :class="{ 'border-2 border-warning': g.key === 'approve' || g.key === 'pay' }"><div class="card-body"><h2 class="card-title mb-3">{{ g.title }}<span v-if="g.key === 'approve' || g.key === 'pay'"> ({{ g.rows.length }})</span></h2>
+            <template v-if="g.key === 'closed'"><DateRange v-model="dates" /><p v-if="old.problem" class="text-danger mt-2 mb-0">{{ old.problem }}</p><p class="my-3">{{ t('Paid: ', 'Yaliyolipwa: ') }}<b class="num">{{ money(paid) }}</b></p></template>
             <div v-for="e in g.rows" :key="e.id" class="list-row"><div><b>{{ e.description }}</b> <span class="badge b-plain">{{ tr(project(e.project_id)) }}</span><div class="small text-secondary">{{ date(e.paid_on ?? e.requested_on) }} · {{ tr(department(e.department_id)) }} · {{ e.by }} · {{ t('from', 'kutoka') }} {{ tr(fund(e.fund_id)) }}</div><div v-if="g.key === 'open'" class="small fw-bold">{{ waits(e) }}</div><div v-if="e.can_approve && e.mine" class="small text-secondary">{{ t('This is your own request. You can approve it because no one else can yet; it is recorded that way.', 'Hili ni ombi lako mwenyewe. Unaweza kuliidhinisha kwa kuwa hakuna mwingine kwa sasa; litarekodiwa hivyo.') }}</div><div v-if="e.can_approve && left(e.department_id) !== null" class="small" :class="over(e.department_id, e.amount) ? 'over' : 'text-secondary'">{{ over(e.department_id, e.amount) ? t('Over the department’s budget by ', 'Inazidi bajeti ya idara kwa ') + money(e.amount - left(e.department_id)) : t('Left in the department’s budget: ', 'Imebaki kwenye bajeti ya idara: ') + money(left(e.department_id)) }}</div><div v-if="e.reason" class="small text-danger">{{ e.reason }}</div></div><b class="num">{{ money(e.amount) }}</b>
                 <div class="d-flex flex-wrap gap-2 align-items-center"><template v-if="e.can_approve"><button class="btn btn-primary" :disabled="store.busy" @click="act('POST', `expenses/${e.id}/approve`)">{{ t('Approve', 'Idhinisha') }}</button><button class="btn btn-outline-danger" @click="no.reset(); declining = e">{{ t('Decline', 'Kataa') }}</button></template><button v-else-if="e.can_pay" class="btn btn-primary" @click="startPay(e)">{{ t('Pay', 'Lipa') }}</button><StatusBadge v-else :status="e.status" /><button v-if="e.mine && e.status === 'requested'" class="btn btn-outline-danger" :disabled="store.busy" @click="withdraw(e)">{{ t('Take back', 'Ondoa ombi') }}</button></div></div>
             <p v-if="!g.rows.length" class="text-secondary mb-0">{{ t('None.', 'Hakuna.') }}</p></div></div>

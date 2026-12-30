@@ -9,6 +9,7 @@ use App\Models\Fund;
 use App\Models\Notice;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\StateBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,9 @@ use Illuminate\Validation\Rule;
 /** A department requests money for an open project, an administrator approves, the treasurer pays. See User::mayApprove. */
 class ExpenseController extends Controller
 {
+    /** The requests of the chosen dates, also those too old for the first screen. */
+    public function index(Request $request, StateBuilder $state) { return $state->expenses($request->user(), $this->dates($request)); }
+
     public function store(Request $request)
     {
         $data = $request->validate(['description' => 'required|string|max:190', 'amount' => 'required|integer|min:100|max:10000000000', 'project_id' => ['required', Rule::exists('projects', 'id')->where('is_open', true)], 'department_id' => 'required|integer|exists:departments,id']);

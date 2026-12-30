@@ -1,10 +1,12 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { act, useForm, usePage } from '../store';
+import { asQuery, useDates } from '../dates';
 import { t, tr } from '../i18n';
 import MailSettings from '../components/MailSettings.vue';
 /** The administrator chooses which notices also go by email, to which groups and people, and how many in a day. */
 const page = usePage('emails', { mail: {}, groups: {}, sections: {}, events: [], setting: { on: true, limit: 0, events: {} }, today: 0, month: 0, by_event: {}, waiting: 0, people: [], log: [] });
+const dates = useDates(); const sent = usePage(() => dates.value.from && `emails/log?${asQuery(dates.value)}`, []); watch(dates, sent.reload); const log = computed(() => (dates.value.from ? sent.data : page.data.log));
 const connect = ref(false); const busy = ref(false);
 const form = useForm({ on: true, limit: 250, events: {} });
 const fresh = () => { form.reset({ on: page.data.setting.on, limit: page.data.setting.limit, events: Object.fromEntries(Object.entries(page.data.setting.events).map(([k, v]) => [k, [...v]])) }); };
@@ -54,9 +56,9 @@ const share = computed(() => Math.min(100, Math.round((page.data.today / Math.ma
                     <select class="form-select form-select-sm" style="width: auto" :aria-label="p.name" :value="p.email_rule ?? ''" :disabled="busy" @change="run('PUT', `emails/${p.id}`, { email_rule: $event.target.value || null })"><option v-for="r in RULES" :key="r.v ?? ''" :value="r.v ?? ''">{{ r.l() }}</option></select></div>
                 <p v-if="!people.length" class="mb-0">{{ t('Nobody found.', 'Hakuna aliyepatikana.') }}</p><p v-if="noEmail" class="small mt-2 mb-0">{{ t(`${noEmail} active people have no email address, so they see notices in the app only.`, `Watu ${noEmail} hawana barua pepe, hivyo wanaona taarifa ndani ya app tu.`) }}</p></div></div>
 
-            <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Latest emails', 'Barua pepe za karibuni') }}</h2>
-                <div v-for="e in page.data.log" :key="e.id" class="list-row"><div style="min-width: 0"><b>{{ e.name }}</b><div class="small" style="overflow-wrap: anywhere">{{ e.text_sw ? tr(e, 'text') : t('Certificate', 'Cheti') }}</div><div class="small text-secondary">{{ e.at }} · {{ e.to }}</div><div v-if="e.problem" class="small text-danger">{{ e.problem }}</div></div><span class="badge" :class="STATUS[e.status][0]">{{ STATUS[e.status][1]() }}</span></div>
-                <p v-if="!page.data.log.length" class="mb-0">{{ t('No email has been sent yet.', 'Bado hakuna barua pepe iliyotumwa.') }}</p></div></div>
+            <div class="card"><div class="card-body"><h2 class="card-title">{{ t('Latest emails', 'Barua pepe za karibuni') }}</h2><DateRange v-model="dates" class="mb-2" /><p v-if="sent.problem" class="text-danger">{{ sent.problem }}</p>
+                <div v-for="e in log" :key="e.id" class="list-row"><div style="min-width: 0"><b>{{ e.name }}</b><div class="small" style="overflow-wrap: anywhere">{{ e.text_sw ? tr(e, 'text') : t('Certificate', 'Cheti') }}</div><div class="small text-secondary">{{ e.at }} · {{ e.to }}</div><div v-if="e.problem" class="small text-danger">{{ e.problem }}</div></div><span class="badge" :class="STATUS[e.status][0]">{{ STATUS[e.status][1]() }}</span></div>
+                <p v-if="!log.length" class="mb-0">{{ dates.from ? t('Nothing in this period.', 'Hakuna kitu kipindi hiki.') : t('No email has been sent yet.', 'Bado hakuna barua pepe iliyotumwa.') }}</p></div></div>
         </template>
         <MailSettings v-if="connect" :mail="page.data.mail" @close="connect = false" @saved="connect = false; page.reload()" />
     </div>

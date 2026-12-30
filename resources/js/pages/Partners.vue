@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue';
 import { act, ask, useForm, usePage } from '../store';
 import { word } from '../labels';
+import { inside, useDates } from '../dates';
 import { date, t } from '../i18n';
 import PartnerProfiles from '../components/PartnerProfiles.vue';
 /** Applications from churches: read, contact, then approve or decline. */
 const page = usePage('partners', { rows: [] });
-const show = ref('pending'); const rows = computed(() => page.data.rows.filter((r) => r.status === show.value));
+const dates = useDates(); const show = ref('pending'); const rows = computed(() => page.data.rows.filter((r) => r.status === show.value && inside(dates.value, r.date)));
 const TABS = { pending: () => t('Waiting', 'Yanasubiri'), approved: () => t('Approved', 'Yaliyokubaliwa'), declined: () => t('Declined', 'Yaliyokataliwa') };
-const n = (k) => page.data.rows.filter((r) => r.status === k).length;
+const n = (k) => page.data.rows.filter((r) => r.status === k && inside(dates.value, r.date)).length;
 const open = ref(null); const saying = ref(null);
 const yes = useForm({ centre: '', is_open: true, show: false, note: '' }); const no = useForm({ note: '' });
 const start = (kind, r) => { yes.reset({ centre: r.church, is_open: true, show: !!r.may_show, note: '' }); no.reset({ note: '' }); saying.value = { kind, r }; };
@@ -21,6 +22,7 @@ const facts = (r) => [[t('Asks for', r.kind === 'organisation' ? 'Inaomba' : 'Li
 
 <template>
     <div class="d-grid gap-3"><h1>{{ t('Churches and organisations', 'Makanisa na taasisi') }}</h1><p class="mb-0">{{ t('They ask for partnership or a training on the public page. Approving a partnership adds the centre by itself.', 'Yanaomba ushirika au mafunzo kupitia ukurasa wa umma. Ukikubali ushirika, kituo kinaongezwa chenyewe.') }} <RouterLink to="/partner">{{ t('See the form', 'Ona fomu') }}</RouterLink></p>
+        <DateRange v-if="page.data.rows.length" v-model="dates" :label="t('Date of asking', 'Tarehe ya ombi')" />
         <div class="d-flex flex-wrap gap-2"><button v-for="(l, k) in TABS" :key="k" class="btn btn-sm" :class="show === k ? 'btn-dark' : 'btn-outline-primary'" @click="show = k">{{ l() }} ({{ n(k) }})</button></div><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <PartnerProfiles v-if="show === 'approved'" :key="n('approved')" />
         <div v-for="r in rows" :key="r.id" class="card"><div class="card-body"><div class="d-flex justify-content-between gap-2"><div><h2 class="card-title mb-1">{{ r.church }} <span class="badge" :class="r.purpose === 'training' ? 'b-wait' : 'b-ok'">{{ r.purpose === 'training' ? t('Training', 'Mafunzo') : t('Partnership', 'Ushirika') }}</span></h2><div v-if="r.topic" class="fw-bold">{{ r.topic }}</div><div class="small text-secondary">{{ r.number }} · {{ [r.district, r.region].join(', ') }} · {{ date(r.date) }}</div></div><button class="btn btn-sm btn-outline-primary align-self-start" :aria-expanded="open === r.id" @click="open = open === r.id ? null : r.id">{{ open === r.id ? t('Hide', 'Ficha') : t('Read', 'Soma') }}</button></div>

@@ -51,14 +51,22 @@ class ReportController extends Controller
     }
 
     /** Monthly, quarterly, half-year and yearly financial report. */
+    /** The figures of the administrator's first page for the chosen dates: the same as in the window that opens behind each. */
+    public function overview(Request $request, Sources $sources)
+    {
+        [$from, $to] = $this->period($request);
+
+        return collect(['income', 'spent', 'joined', 'visits'])->mapWithKeys(fn ($k) => [$k => $sources->build($k, [], $from, $to, $request->user())['figure']]);
+    }
+
     public function statement(Request $request, FinancialStatement $statement)
     {
-        return $statement->build(...$this->chosen($request));
+        return $this->chosen($request, $statement);
     }
 
     public function statementCsv(Request $request, FinancialStatement $statement)
     {
-        $data = $statement->build(...$this->chosen($request));
+        $data = $this->chosen($request, $statement);
         AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
 
         return $this->download($statement->rows($data), "kdtc-fedha-{$data['from']}-{$data['to']}");
@@ -66,7 +74,7 @@ class ReportController extends Controller
 
     public function statementWord(Request $request, FinancialStatement $statement, ReportDocument $document)
     {
-        $data = json_decode(json_encode($statement->build(...$this->chosen($request))), true);
+        $data = json_decode(json_encode($this->chosen($request, $statement)), true);
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
         $document->statement($data, $path);
         AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
@@ -74,12 +82,15 @@ class ReportController extends Controller
         return response()->download($path, "KDTC-ripoti-ya-fedha-{$data['from']}-{$data['to']}.docx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
-    private function chosen(Request $request): array
+    private function chosen(Request $request, FinancialStatement $statement): array
     {
+        if ($request->filled('from')) {
+            return $statement->between(...$this->period($request));
+        }
         $data = $request->validate(['type' => 'required|in:month,quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:12']);
         abort_if($data['number'] > 12 / FinancialStatement::MONTHS[$data['type']], 422);
 
-        return [$data['type'], (int) $data['year'], (int) $data['number']];
+        return $statement->build($data['type'], (int) $data['year'], (int) $data['number']);
     }
 
     private function download(array $rows, string $name)

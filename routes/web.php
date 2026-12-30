@@ -321,6 +321,7 @@ Route::prefix('api')->group(function () {
             Route::post('budgets/approve', [BudgetController::class, 'approve']);
             Route::post('announcements', [AnnouncementController::class, 'store']);
             Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy']);
+            Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::post('expenses/{expense}/approve', [ExpenseController::class, 'approve']);
             Route::post('expenses/{expense}/reject', [ExpenseController::class, 'reject']);
@@ -394,6 +395,7 @@ Route::prefix('api')->group(function () {
 
         Route::middleware('can:admin')->group(function () {
             Route::get('audit', [AuditController::class, 'index']);
+            Route::get('overview', [ReportController::class, 'overview']);
             Route::get('records', [RecordController::class, 'index']);
             Route::get('records-bin', [RecordController::class, 'bin']);
             Route::get('records-history', [RecordController::class, 'history']);
@@ -416,6 +418,7 @@ Route::prefix('api')->group(function () {
             Route::post('automation/sms/test', [AutomationController::class, 'testSms'])->middleware('throttle:5,60,sms-test');
             Route::post('automation/backup', [AutomationController::class, 'backup'])->middleware('throttle:5,60,backup');
             Route::get('emails', [EmailController::class, 'index']);
+            Route::get('emails/log', [EmailController::class, 'sent']);
             Route::put('emails', [EmailController::class, 'save']);
             Route::put('emails/{member}', [EmailController::class, 'person']);
             Route::post('emails/retry', [EmailController::class, 'retry'])->middleware('throttle:10,10');

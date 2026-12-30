@@ -1,16 +1,16 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { api, can, usePage } from '../store';
+import { custom } from '../dates';
 import { date, locale, t, today } from '../i18n';
 import { printAs } from '../period';
 import AnalyticsSection from './AnalyticsSection.vue';
 /** Advanced analytics: a page of its own (Reports.vue), and inside the admin's overview, where one's own figures are left out. App\Services\Analytics gives one section at a time, always with the same length of time before it. */
 const props = defineProps({ inside: Boolean });
 const keys = computed(() => can.value.analytics.filter((k) => !props.inside || k !== 'mine'));
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const now = new Date(); const back = (n) => iso(new Date(now.getFullYear(), now.getMonth() - n, 1));
-const presets = computed(() => [[t('3 months', 'Miezi 3'), back(2)], [t('6 months', 'Miezi 6'), back(5)], [t('12 months', 'Miezi 12'), back(11)], [t('This year', 'Mwaka huu'), `${now.getFullYear()}-01-01`]]);
-const from = ref(back(5)); const to = ref(today()); const tab = ref(props.inside && keys.value.includes('overview') ? 'overview' : keys.value[0]);
+// To begin with, the last six months.
+const sixth = () => { const [y, m] = today().split('-').map(Number); return new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10); };
+const dates = ref(custom(sixth(), today())); const from = computed(() => dates.value.from); const to = computed(() => dates.value.to); const tab = ref(props.inside && keys.value.includes('overview') ? 'overview' : keys.value[0]);
 const page = usePage(() => `analytics/${tab.value}?from=${from.value}&to=${to.value}`, null);
 let wait; watch([tab, from, to], ([k], [was]) => { if (k !== was) page.data = null; clearTimeout(wait); wait = setTimeout(page.reload, k !== was ? 0 : 300); });
 const TABS = computed(() => [['mine', can.value.analytics.length > 1 ? t('My own', 'Zangu binafsi') : t('My analytics', 'Takwimu zangu')], ['team', t('My team', 'Timu yangu')], ['overview', t('Overview', 'Picha kamili')], ['members', t('Members', 'Wanachama')], ['engagement', t('Engagement', 'Ushiriki')], ['discipleship', t('Discipleship', 'Uanafunzi')], ['finance', t('Finance', 'Fedha')], ['departments', t('Departments', 'Idara')], ['partners', t('Partners', 'Washirika')], ['community', t('Care and testimonies', 'Huduma na shuhuda')], ['salvation', t('Salvation', 'Wokovu')], ['together', t('Mentors, groups, serving', 'Ulezi, vikundi, zamu')]].filter(([k]) => keys.value.includes(k)).sort((a, b) => keys.value.indexOf(a[0]) - keys.value.indexOf(b[0])));
@@ -36,7 +36,7 @@ watch([tab, from, to], () => { every.value = null; });
 <template>
     <div class="d-grid gap-4" :class="{ all: every }">
         <div class="d-flex flex-wrap justify-content-between gap-2"><div><component :is="inside ? 'h2' : 'h1'" class="mb-1">{{ TABS.length > 1 ? t('Advanced analytics', 'Uchambuzi wa kina') : t('My analytics', 'Takwimu zangu') }}</component><p v-if="d" class="mb-0 text-secondary">{{ date(d.from) }} – {{ date(d.to) }}. {{ t('Compared with ', 'Inalinganishwa na ') }}{{ date(d.before[0]) }} – {{ date(d.before[1]) }}.</p></div><div class="d-print-none align-self-start"><button class="btn btn-primary" @click="start">{{ t('Download', 'Pakua') }}</button></div></div>
-        <div class="d-print-none d-grid gap-3"><div class="d-flex flex-wrap gap-2 align-items-center"><button v-for="[name, start] in presets" :key="name" class="btn btn-sm" :class="from === start && to === today() ? 'btn-dark' : 'btn-outline-primary'" @click="from = start; to = today()">{{ name }}</button><input v-model="from" type="date" class="form-control form-control-sm w-auto" :max="to" :aria-label="t('From', 'Kuanzia')"><input v-model="to" type="date" class="form-control form-control-sm w-auto" :min="from" :aria-label="t('To', 'Hadi')"></div>
+        <div class="d-print-none d-grid gap-3"><DateRange v-model="dates" bare past />
             <div v-if="TABS.length > 1" class="tabs" role="tablist"><button v-for="[k, name] in TABS" :key="k" role="tab" :aria-selected="tab === k" :class="{ on: tab === k }" @click="tab = k">{{ name }}</button></div></div>
         <h2 class="d-none d-print-block mb-0">{{ TABS.find((x) => x[0] === tab)[1] }}</h2>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p><p v-else-if="!d" class="text-secondary mb-0">{{ t('Working out the figures…', 'Inahesabu takwimu…') }}</p>

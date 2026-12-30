@@ -120,7 +120,8 @@ class AbsenceController extends Controller
         $me = $request->user();
         abort_unless(Absence::mayRead($me), 403);
         $lessons = Lesson::get()->keyBy('week');
-        $rows = Absence::readBy($me)->between(now()->subDays(31)->toDateString(), now()->addYear()->toDateString())->with(['user:id,name,phone', 'activity', 'week.studyClass'])->get();
+        [$from, $to] = $this->dates($request);
+        $rows = Absence::readBy($me)->between($from ?? now()->subDays(31)->toDateString(), $to ?? now()->addYear()->toDateString())->with(['user:id,name,phone', 'activity', 'week.studyClass'])->get();
         $list = $rows->groupBy(fn ($a) => $a->activity_id ? "event-$a->activity_id" : "class-$a->class_week_id")->map(fn ($some, $key) => ['key' => $key, 'on' => $some[0]->day(), 'last' => $some[0]->last(), 'month_only' => (bool) $some[0]->activity?->month_only] + ($some[0]->activity ? $some[0]->activity->only(['title_sw', 'title_en']) : $this->words($some[0]->week, $lessons))
             + ['people' => $some->sortBy('user.name')->values()->map(fn ($a) => ['id' => $a->id, 'user_id' => $a->user_id, 'name' => $a->user->name, 'phone' => $a->user->phone, 'reason' => $a->reason, 'note' => $a->note, 'said_on' => $a->created_at->toDateString(), 'new' => $a->seen_at === null])])->sortBy('on')->values();
         Absence::whereIn('id', $rows->whereNull('seen_at')->pluck('id'))->where('user_id', '!=', $me->id)->update(['seen_at' => now()]);

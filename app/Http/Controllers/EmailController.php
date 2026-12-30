@@ -30,9 +30,14 @@ class EmailController extends Controller
             'today' => Email::usedToday(), 'month' => (clone $month)->count(), 'by_event' => (clone $month)->selectRaw('event, count(*) as n')->groupBy('event')->pluck('n', 'event'),
             'waiting' => Email::whereIn('status', ['failed', 'held'])->whereNotIn('event', ['certificate', 'code'])->where('created_at', '>', now()->subDays(3))->count(),
             'people' => $people->map(fn (User $u) => $u->only(['id', 'name', 'role', 'email_rule', 'wants_email']) + ['has_email' => filled($u->email)]),
-            'log' => Email::latest('id')->limit(40)->get()->map(fn (Email $e) => $e->only(['id', 'to', 'name', 'event', 'status', 'problem']) + ['text_sw' => $e->items[0]['sw'] ?? null, 'text_en' => $e->items[0]['en'] ?? null, 'at' => $e->created_at->format('Y-m-d H:i')]),
+            'log' => $this->log(Email::latest('id')->limit(40)),
         ];
     }
+
+    /** What was sent on the chosen dates. */
+    public function sent(Request $request) { return $this->log($this->within(Email::latest('id'), $request, 'created_at', true)->limit(500)); }
+
+    private function log($query) { return $query->get()->map(fn (Email $e) => $e->only(['id', 'to', 'name', 'event', 'status', 'problem']) + ['text_sw' => $e->items[0]['sw'] ?? null, 'text_en' => $e->items[0]['en'] ?? null, 'at' => $e->created_at->format('Y-m-d H:i')]); }
 
     public function save(Request $request)
     {

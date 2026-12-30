@@ -21,14 +21,14 @@ class AccountController extends Controller
 {
     public function __construct(private Accounts $accounts) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $balances = $this->accounts->balances();
 
         return [
             'accounts' => Account::orderByDesc('is_open')->orderBy('id')->get()->map(fn (Account $a) => $a->only(['id', 'name', 'method', 'holder', 'number', 'note', 'opening_balance', 'opening_on', 'for_giving', 'is_open']) + ['balance' => $balances[$a->id]]),
             'total' => array_sum($balances), 'funds' => (int) Fund::all()->sum(fn ($f) => $f->balance()), 'loose' => $this->accounts->loose(),
-            'moves' => AccountMove::with(['from:id,name', 'to:id,name', 'user:id,name'])->latest('moved_on')->latest('id')->limit(40)->get()->map(fn ($m) => $m->only(['id', 'amount', 'moved_on', 'reference', 'note', 'cancelled']) + ['from' => $m->from->name, 'to' => $m->to->name, 'by' => $m->user?->name]),
+            'moves' => $this->within(AccountMove::with(['from:id,name', 'to:id,name', 'user:id,name']), $request, 'moved_on')->latest('moved_on')->latest('id')->limit($request->from ? 500 : 40)->get()->map(fn ($m) => $m->only(['id', 'amount', 'moved_on', 'reference', 'note', 'cancelled']) + ['from' => $m->from->name, 'to' => $m->to->name, 'by' => $m->user?->name]),
         ];
     }
 

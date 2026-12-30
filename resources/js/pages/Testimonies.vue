@@ -6,6 +6,7 @@ import ShortText from '../components/ShortText.vue';
 import PhotoPicker from '../components/PhotoPicker.vue';
 import { act, ask, can, me, store, useForm } from '../store';
 import { NAME_DISPLAY, options, word, choices } from '../labels';
+import { inside, useDates } from '../dates';
 import { date, t } from '../i18n';
 const route = useRoute();
 const open = ref(false); const declining = ref(null);
@@ -16,17 +17,18 @@ const limit = computed(() => store.state.public.testimony_words); const words = 
 const fits = computed(() => words.value >= limit.value.min && words.value <= limit.value.max);
 const send = async () => { if (await (form.data.id ? form.send('PUT', `testimonies/${form.data.id}`) : form.send('POST', 'testimonies'))) open.value = false; };
 const remove = async (x) => { if (await ask(t('Delete this testimony?', 'Ufute ushuhuda huu?'))) act('DELETE', `testimonies/${x.id}`); };
+const dates = useDates(); const inTime = (x) => inside(dates.value, x.date);
 const groups = computed(() => [
     { key: 'wait', title: t('Waiting for your approval', 'Zinasubiri idhini yako'), rows: can.value.testimonies ? store.state.testimonies.filter((x) => x.status === 'pending') : [] },
-    { key: 'mine', title: t('Yours', 'Zako'), rows: store.state.testimonies.filter((x) => x.mine) },
-    { key: 'all', title: t('From the community', 'Kutoka kwa wanachama'), rows: store.state.testimonies.filter((x) => x.status === 'approved') }].filter((g) => g.rows.length));
+    { key: 'mine', title: t('Yours', 'Zako'), rows: store.state.testimonies.filter((x) => x.mine && inTime(x)) },
+    { key: 'all', title: t('From the community', 'Kutoka kwa wanachama'), rows: store.state.testimonies.filter((x) => x.status === 'approved' && inTime(x)) }].filter((g) => g.rows.length));
 onMounted(() => { if (route.query.new) edit(); });
 </script>
 
 <template>
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Testimonies', 'Shuhuda') }}</h1><div class="d-flex flex-wrap gap-2"><RouterLink v-if="can.testimonies" class="btn btn-outline-primary" to="/?mfano=1#testimonies">{{ t('See an example', 'Ona mfano') }}</RouterLink><button class="btn btn-primary" @click="edit()">{{ t('Share a testimony', 'Toa ushuhuda') }}</button></div></div>
-        <p v-if="!groups.length" class="text-secondary">{{ t('No testimonies yet. Be the first to share.', 'Bado hakuna shuhuda. Uwe wa kwanza kushuhudia.') }}</p>
+        <DateRange v-if="store.state.testimonies.length" v-model="dates" /><p v-if="!groups.length" class="text-secondary">{{ dates.from ? t('Nothing in this period.', 'Hakuna kitu kipindi hiki.') : t('No testimonies yet. Be the first to share.', 'Bado hakuna shuhuda. Uwe wa kwanza kushuhudia.') }}</p>
         <div v-for="g in groups" :key="g.key" class="card"><div class="card-body"><h2 class="card-title mb-3">{{ g.title }}</h2>
             <div v-for="x in g.rows" :key="x.id" class="list-row">
                 <Avatar v-if="x.photo" :src="x.photo" :name="x.name" :size="64" class="flex-grow-0" style="flex-basis: 64px" />

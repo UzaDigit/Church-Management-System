@@ -22,15 +22,17 @@ class ContributionController extends Controller
     public function index(Request $request, StateBuilder $state)
     {
         $request->validate(['fund' => 'nullable|integer', 'q' => 'nullable|string|max:80']);
-        $page = Contribution::with('user')->where('status', '!=', 'pending')
+        $rows = $this->within(Contribution::with('user'), $request, 'paid_on')->where('status', '!=', 'pending')
             ->when($request->fund, fn ($q, $id) => $q->where('fund_id', $id))
             ->when($request->q, function ($q, $text) {
                 $like = '%'.mb_strtolower($text).'%';
                 $q->where(fn ($q) => $q->whereRaw('lower(payer_name) like ?', [$like])->orWhereRaw('lower(reference) like ?', [$like])
                     ->orWhereRaw('lower(receipt_no) like ?', [$like])->orWhereHas('user', fn ($u) => $u->whereRaw('lower(name) like ?', [$like])));
-            })->orderByDesc('paid_on')->orderByDesc('id')->paginate(20);
+            });
+        $sum = (int) (clone $rows)->where('status', 'confirmed')->sum('amount');
+        $page = $rows->orderByDesc('paid_on')->orderByDesc('id')->paginate(20);
 
-        return ['rows' => $page->getCollection()->map(fn ($c) => $state->contribution($c, $request->user())), 'more' => $page->hasMorePages(), 'total' => $page->total()];
+        return ['rows' => $page->getCollection()->map(fn ($c) => $state->contribution($c, $request->user())), 'more' => $page->hasMorePages(), 'total' => $page->total(), 'sum' => $sum];
     }
 
     /** A member records money already sent; the treasurer confirms it. */

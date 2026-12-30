@@ -2,14 +2,15 @@
 import { computed, ref } from 'vue';
 import { api, me, say, useForm, usePage } from '../store';
 import { copy, sharePdf } from '../share';
+import { inside, useDates } from '../dates';
 import { date, t } from '../i18n';
 import CertificateCard from '../components/CertificateCard.vue';
 import MailSettings from '../components/MailSettings.vue';
 import Certificate from '../components/Certificate.vue';
 const kind = ref('journey'); const sample = computed(() => page.data.samples.find((x) => x.design === kind.value));
 const page = usePage('certificates', { rows: [], year: 0, last: 0, mail: {}, samples: [], signed: true });
-const q = ref(''); const unsent = ref(false); const viewing = ref(null); const example = ref(false); const sending = ref(null); const progress = ref(null); const failures = ref([]);
-const rows = computed(() => page.data.rows.filter((r) => (!unsent.value || (!r.emailed && !r.whatsapp)) && `${r.name} ${r.number} ${r.course_sw} ${r.course_en}`.toLowerCase().includes(q.value.toLowerCase())));
+const dates = useDates(); const q = ref(''); const unsent = ref(false); const viewing = ref(null); const example = ref(false); const sending = ref(null); const progress = ref(null); const failures = ref([]);
+const rows = computed(() => page.data.rows.filter((r) => inside(dates.value, r.awarded_on) && (!unsent.value || (!r.emailed && !r.whatsapp)) && `${r.name} ${r.number} ${r.course_sw} ${r.course_en}`.toLowerCase().includes(q.value.toLowerCase())));
 const queue = computed(() => page.data.rows.filter((r) => r.email && !r.emailed)); const noEmail = computed(() => page.data.rows.filter((r) => !r.email));
 const words = (r) => `Shalom ${r.name}, hongera kwa kuhitimu ${r.course_sw} ya KDTC. Cheti chako namba ${r.number} kiko hapa: ${r.link}`;
 const whatsapp = (r) => `https://wa.me/${r.phone.replace(/\D/g, '')}?text=${encodeURIComponent(words(r))}`;
@@ -56,7 +57,7 @@ const nextNumber = computed(() => (kind.value === 'journey' ? `KDTC/${page.data.
                 <p v-if="noEmail.length" class="small mb-0 mt-2"><b>{{ t('Without an email:', 'Hawana barua pepe:') }}</b> {{ noEmail.map((r) => r.name).join(', ') }}</p>
                 <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-sm btn-outline-primary" @click="openSetting('mail')">{{ page.data.mail.ready ? t('Email settings', 'Mipangilio ya barua pepe') : t('Connect email', 'Unganisha barua pepe') }}</button><button class="btn btn-sm btn-outline-primary" @click="openSetting('number')">{{ t('Certificate numbers', 'Namba za vyeti') }}</button></div></div></div>
 
-            <div v-if="page.data.rows.length" class="card"><div class="card-body"><input v-model="q" type="search" class="form-control mb-2" :aria-label="t('Search', 'Tafuta')" :placeholder="t('Name or number', 'Jina au namba')"><div class="form-check mb-2"><input id="unsent" v-model="unsent" type="checkbox" class="form-check-input"><label for="unsent" class="form-check-label">{{ t('Only those not sent yet', 'Ambavyo havijatumwa tu') }}</label></div>
+            <div v-if="page.data.rows.length" class="card"><div class="card-body"><input v-model="q" type="search" class="form-control mb-2" :aria-label="t('Search', 'Tafuta')" :placeholder="t('Name or number', 'Jina au namba')"><DateRange v-model="dates" class="mb-2" :label="t('Date of graduating', 'Tarehe ya kuhitimu')" /><div class="form-check mb-2"><input id="unsent" v-model="unsent" type="checkbox" class="form-check-input"><label for="unsent" class="form-check-label">{{ t('Only those not sent yet', 'Ambavyo havijatumwa tu') }}</label></div>
                 <div v-for="r in rows" :key="r.id" class="list-row"><div><b>{{ r.name }}</b><div class="small text-secondary">{{ t(r.course_en, r.course_sw) }}</div><div class="small text-secondary">{{ r.number }} · {{ date(r.awarded_on) }}</div><div class="small">{{ r.email ?? t('no email', 'hana barua pepe') }} · {{ r.phone }}</div><span v-if="r.emailed" class="badge b-ok me-1">{{ t('Emailed ', 'Barua pepe ') + date(r.emailed) }}</span><span v-if="r.whatsapp" class="badge b-ok">{{ t('WhatsApp ', 'WhatsApp ') + date(r.whatsapp) }}</span></div>
                     <div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-primary" @click="viewing = r">{{ t('View', 'Tazama') }}</button><template v-if="r.email"><button v-if="page.data.mail.ready" class="btn btn-sm btn-primary" :disabled="sending === r.id || !!progress" @click="email(r)">{{ sending === r.id ? t('Sending…', 'Inatuma…') : t('Email', 'Barua pepe') }}</button><a v-else class="btn btn-sm btn-primary" :href="mailto(r)">{{ t('Email', 'Barua pepe') }}</a></template><a class="btn btn-sm btn-primary" :href="whatsapp(r)" target="_blank" rel="noopener" @click="used(r)">WhatsApp</a><button class="btn btn-sm btn-primary" :disabled="sharing === r.id" @click="pdf(r)">{{ sharing === r.id ? t('Preparing…', 'Inaandaa…') : t('PDF on WhatsApp', 'PDF kwa WhatsApp') }}</button><button class="btn btn-sm btn-outline-primary" @click="copy(r.link)">{{ t('Copy link', 'Nakili link') }}</button><button class="btn btn-sm btn-outline-primary" @click="rename(r)">{{ t('Correct the name', 'Sahihisha jina') }}</button></div></div>
                 <p v-if="!rows.length" class="mb-0">{{ t('Nothing matches.', 'Hakuna kinacholingana.') }}</p></div></div>

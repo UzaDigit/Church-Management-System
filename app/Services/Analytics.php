@@ -75,10 +75,12 @@ class Analytics
             $this->steps[] = [max($d, $from)->toDateString(), min($end, $to)->toDateString()];
             $count++;
         }
-        $this->first = $weekly ? $from->subDays(7 * $count) : $from->startOfMonth()->subMonthsNoOverflow($count);
+        // By weeks, the time before has exactly as many days: one day is compared with the day before it, never with a whole week.
+        $days = (int) $from->diffInDays($to) + 1;
+        $this->first = $weekly ? $from->subDays($days) : $from->startOfMonth()->subMonthsNoOverflow($count);
         for ($i = 0; $i < $count; $i++) {
-            $d = $weekly ? $this->first->addDays(7 * $i) : $this->first->addMonthsNoOverflow($i);
-            $this->stepsBefore[] = [$d->toDateString(), ($weekly ? $d->addDays(6) : $d->endOfMonth())->toDateString()];
+            $d = $this->first->addMonthsNoOverflow($i);
+            $this->stepsBefore[] = $weekly ? array_map(fn ($x) => CarbonImmutable::parse($x)->subDays($days)->toDateString(), $this->steps[$i]) : [$d->toDateString(), $d->endOfMonth()->toDateString()];
         }
 
         return ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'before' => [$this->first->toDateString(), $from->subDay()->toDateString()], 'unit' => $weekly ? 'week' : 'month', 'steps' => $this->steps, 'steps_before' => $this->stepsBefore] + $this->$section($me);

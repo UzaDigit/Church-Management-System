@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { me, store } from '../store';
+import { computed, ref, watch } from 'vue';
+import { me, store, usePage } from '../store';
+import { asQuery, useDates } from '../dates';
 import { hello } from '../hello';
 import LeadTiles from '../components/LeadTiles.vue';
 import NextEvent from '../components/NextEvent.vue';
@@ -16,7 +17,7 @@ import { MONEY, moneyRows } from '../charts';
 const r = computed(() => store.state.reports);
 const span = (m) => [`${m}-01`, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10)];
 const flows = computed(() => MONEY().map((x, k) => ({ ...x, src: (i) => src(k ? 'spent' : 'income', {}, ...span(r.value.months[i].month)) })));
-const month = computed(() => r.value.months.at(-1));
+const dates = useDates('month'); const sums = usePage(() => `overview?${asQuery(dates.value)}`, {}); watch(dates, sums.reload); const n = (k, f = String) => (sums.data[k] === undefined ? '…' : f(sums.data[k])); const S = (k) => src(k, {}, dates.value.from, dates.value.to);
 const deep = ref(false); const news = ref(null);
 </script>
 
@@ -24,8 +25,11 @@ const deep = ref(false); const news = ref(null);
     <div class="overview d-grid"><h1 class="mb-0">{{ hello() }}, {{ me.name.split(' ')[0] }}</h1>
         <div class="first"><ToDo lead /><NextEvent lead /></div>
         <LeadTiles @announce="news.start()" />
-        <h2 class="h5 mb-0 mt-2">{{ t('KDTC now', 'KDTC kwa sasa') }}</h2>
-        <div class="kpis"><KpiBox :value="r.members.active" :label="t('Active members', 'Wanachama hai')" :src="src('group', {}, today(), today())" /><KpiBox :value="money(month.in)" :label="t('Received this month', 'Mapato mwezi huu')" :src="src('income', {}, ...span(month.month))" /><KpiBox :value="money(month.out)" :label="t('Spent this month', 'Matumizi mwezi huu')" :src="src('spent', {}, ...span(month.month))" /><KpiBox :value="money(r.received - r.spent)" :label="t('Balance, all funds', 'Salio, mifuko yote')" :src="src('balance', {}, '2000-01-01', today())" /></div>
+        <h2 class="h5 mb-0 mt-2">{{ t('What happened', 'Yaliyofanyika') }}</h2>
+        <DateRange v-model="dates" bare /><p v-if="sums.problem" class="text-danger mb-0">{{ sums.problem }}</p>
+        <div class="kpis"><KpiBox :value="n('income', money)" :label="t('Received', 'Mapato')" :src="S('income')" /><KpiBox :value="n('spent', money)" :label="t('Spent', 'Matumizi')" :src="S('spent')" /><KpiBox :value="n('joined')" :label="t('New members', 'Wanachama wapya')" :src="S('joined')" /><KpiBox :value="n('visits')" :label="t('Attendances', 'Mahudhurio')" :src="S('visits')" /></div>
+        <h2 class="h5 mb-0 mt-2">{{ t('Today, all together', 'Hadi leo, kwa jumla') }}</h2>
+        <div class="kpis"><KpiBox :value="r.members.active" :label="t('Active members', 'Wanachama hai')" :src="src('group', {}, today(), today())" /><KpiBox :value="money(r.received - r.spent)" :label="t('Balance, all funds', 'Salio, mifuko yote')" :src="src('balance', {}, '2000-01-01', today())" /></div>
         <div class="pair"><div class="card"><div class="card-body"><h2 class="card-title mb-2">{{ t('Money in and out, six months', 'Mapato na matumizi, miezi sita') }}</h2><ColumnChart :rows="moneyRows(r.months)" :series="flows" /></div></div>
             <RecentActions /></div>
         <Announcements ref="news" can-post />

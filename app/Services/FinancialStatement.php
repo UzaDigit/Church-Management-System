@@ -21,10 +21,28 @@ class FinancialStatement
         return [$from, $from->addMonths($length)->subDay()];
     }
 
+    /** Any two dates. When they are a whole month, quarter, half year or year, it is the report of that period. */
+    public function between(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        foreach (self::MONTHS as $type => $length) {
+            if ($from->day === 1 && ($from->month - 1) % $length === 0 && $from->addMonths($length)->subDay()->isSameDay($to)) {
+                return $this->build($type, $from->year, intdiv($from->month - 1, $length) + 1);
+            }
+        }
+
+        return $this->make(['type' => 'dates', 'year' => $from->year, 'number' => 0], $from, $to, [$from->subDays((int) $from->diffInDays($to) + 1), $from->subDay()]);
+    }
+
     public function build(string $type, int $year, int $number): array
     {
         [$from, $to] = $this->period($type, $year, $number);
-        $before = [$from->subMonths(self::MONTHS[$type]), $from->subDay()];
+
+        return $this->make(['type' => $type, 'year' => $year, 'number' => $number], $from, $to, [$from->subMonths(self::MONTHS[$type]), $from->subDay()]);
+    }
+
+    /** @param array $before the same length of time before it */
+    private function make(array $name, CarbonImmutable $from, CarbonImmutable $to, array $before): array
+    {
         $in = fn ($a, $b, $by) => $this->sums(Contribution::where('status', 'confirmed'), $a, $b, $by);
         $out = fn ($a, $b, $by) => $this->sums(Expense::where('status', 'paid'), $a, $b, $by);
         $start = CarbonImmutable::create(1970, 1, 1);
@@ -44,13 +62,13 @@ class FinancialStatement
             ->filter(fn ($p) => $p['out'] || $p['out_before'])->values();
 
         $months = collect();
-        for ($m = $from; $m <= $to; $m = $m->addMonth()) {
-            $end = $m->endOfMonth();
+        for ($first = $from->startOfMonth(); $first <= $to; $first = $first->addMonth()) {
+            [$m, $end] = [$first->max($from), $first->endOfMonth()->min($to)];
             $months->push(['month' => $m->format('Y-m'), 'in' => array_sum($in($m, $end, 'fund_id')), 'out' => array_sum($out($m, $end, 'fund_id'))]);
         }
 
-        return [
-            'type' => $type, 'year' => $year, 'number' => $number, 'from' => $from->toDateString(), 'to' => $to->toDateString(), 'before' => [$before[0]->toDateString(), $before[1]->toDateString()],
+        return $name + [
+            'from' => $from->toDateString(), 'to' => $to->toDateString(), 'before' => [$before[0]->toDateString(), $before[1]->toDateString()],
             'finished' => $to->toDateString() < now()->toDateString(), 'made_on' => now()->toDateString(),
             'opening' => $funds->sum('opening'), 'income' => $funds->sum('in'), 'income_before' => $funds->sum('in_before'),
             'spent' => $funds->sum('out'), 'spent_before' => array_sum($spentBefore), 'closing' => $funds->sum('closing'),

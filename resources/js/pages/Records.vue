@@ -2,17 +2,19 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api, ask, store, usePage } from '../store';
+import { asQuery, useDates } from '../dates';
 import { date, t, tr } from '../i18n';
 import { STATUS } from '../labels';
 import SearchPick from '../components/SearchPick.vue';
 /** Every kind of record in one place: correct it, suspend it, delete it, or put back what was deleted. */
 const route = useRoute();
 const tab = ref('rows'); const type = ref(route.query.type ?? 'users'); const q = ref(route.query.q ?? ''); const sheet = ref(1);
-const all = usePage('records', { types: [], bin: 0 });
+const dates = useDates(); const all = usePage('records', { types: [], bin: 0 });
 const kind = computed(() => all.data.types.find((x) => x.key === type.value));
-const page = usePage(() => `records/${type.value}?q=${encodeURIComponent(q.value)}&page=${sheet.value}`, { rows: [], total: 0, pages: 1, choices: {} });
+const page = usePage(() => `records/${type.value}?q=${encodeURIComponent(q.value)}&page=${sheet.value}&${asQuery(dates.value)}`, { rows: [], total: 0, pages: 1, choices: {} });
 const bin = usePage(() => (tab.value === 'bin' ? 'records-bin' : null), { rows: [] });
-const past = ref(''); const history = usePage(() => (tab.value === 'history' ? `records-history?q=${encodeURIComponent(past.value)}` : null), { rows: [] });
+const past = ref(''); const history = usePage(() => (tab.value === 'history' ? `records-history?q=${encodeURIComponent(past.value)}&${asQuery(dates.value)}` : null), { rows: [] });
+watch(dates, () => { sheet.value = 1; page.reload(); history.reload(); });
 let wait; const soon = (f) => { clearTimeout(wait); wait = setTimeout(f, 300); };
 watch(type, () => { q.value = ''; sheet.value = 1; page.data.rows = []; page.reload(); }); watch(q, () => { sheet.value = 1; soon(page.reload); }); watch(sheet, () => { page.reload(); scrollTo(0, 0); }); watch(past, () => soon(history.reload)); watch(tab, () => { bin.reload(); history.reload(); });
 const show = (v) => (v === null || v === '' ? null : STATUS[v] ? STATUS[v][1]() : /^\d{4}-\d{2}-\d{2}/.test(v) ? date(String(v).slice(0, 10)) : /^\d{4,}$/.test(v) && Number(v) > 2100 ? Number(v).toLocaleString('en-US') : v);
@@ -43,6 +45,7 @@ const TABS = computed(() => [['rows', t('Records', 'Rekodi')], ['bin', t('Bin', 
     <div class="d-grid gap-4"><div><h1 class="mb-1">{{ t('All records', 'Rekodi zote') }}</h1><p class="mb-0">{{ t('Correct, suspend or delete any record. What you delete can be put back within 30 days.', 'Hariri, simamisha au futa rekodi yoyote. Utakachofuta unaweza kukirudisha ndani ya siku 30.') }}</p></div>
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, l] in TABS" :key="k" class="btn" :class="tab === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="tab === k" @click="tab = k">{{ l }}</button></div>
 
+        <DateRange v-if="tab !== 'bin'" v-model="dates" :label="tab === 'rows' ? t('Date it was recorded', 'Tarehe iliyorekodiwa') : t('Dates', 'Tarehe')" />
         <template v-if="tab === 'rows'"><div class="kind-of"><label class="form-label" for="rc-t">{{ t('Kind of record', 'Aina ya rekodi') }}</label><SearchPick id="rc-t" v-model="type" :options="all.data.types.map((x) => ({ value: x.key, label: t(x.en, x.sw), note: x.count }))" :find="t('Search for a kind of record', 'Tafuta aina ya rekodi')" /></div>
             <p v-if="page.problem || all.problem" class="text-danger mb-0">{{ page.problem || all.problem }}</p>
             <div v-if="kind" class="card"><div class="card-body"><div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><span class="text-secondary">{{ t(`${page.data.total} records`, `Rekodi ${page.data.total}`) }}</span><input v-if="q || page.data.total > 5" id="rc-q" v-model="q" type="search" class="form-control inside" maxlength="100" :aria-label="t(`Search in ${kind.en}`, `Tafuta kwenye ${kind.sw}`)" :placeholder="t(`Search in ${kind.en}`, `Tafuta kwenye ${kind.sw}`)"></div>

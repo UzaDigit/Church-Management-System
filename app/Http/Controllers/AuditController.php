@@ -15,7 +15,7 @@ class AuditController extends Controller
         $request->validate(['kind' => 'nullable|string|max:20', 'q' => 'nullable|string|max:80', 'before' => 'nullable|integer']);
         // The kind and the translated words are worked out here, so they are looked for among the different actions there are.
         $actions = fn (callable $fits) => AuditEntry::distinct()->pluck('action')->filter($fits)->values();
-        $rows = AuditEntry::with('user:id,name')->latest('id')
+        $rows = $this->within(AuditEntry::with('user:id,name'), $request, 'created_at', true)->latest('id')
             ->when($request->before, fn ($w, $id) => $w->where('id', '<', $id))
             ->when($request->kind, fn ($w, $kind) => $w->whereIn('action', $actions(fn ($a) => AuditEntry::kind($a) === $kind)))
             ->when($request->q, function ($w, $q) use ($actions) {

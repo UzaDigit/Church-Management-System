@@ -252,14 +252,15 @@ class StateBuilder
             ]);
     }
 
-    private function expenses(User $user)
+    /** @param array{0: ?string, 1: ?string} $dates */
+    public function expenses(User $user, array $dates = [null, null])
     {
         $usual = User::approvers()->orderBy('name')->get(['id', 'name']);
         $forAdmins = User::otherApprovers(null)->orderBy('name')->get(['id', 'name']);
         $names = fn ($list, $e) => $list->where('id', '!=', $e->user_id)->pluck('name')->values();
 
         return Expense::with('user')->when(! $user->seesFinance() && ! $user->approvesExpenses(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
-            ->latest('id')->limit(200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason', 'account_id']) + [
+            ->when($dates[0], fn ($q) => $q->happened(...$dates))->latest('id')->limit($dates[0] ? 1000 : 200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason', 'account_id']) + [
                 'by' => $e->user?->name, 'mine' => $e->user_id === $user->id, 'can_approve' => $user->mayApprove($e),
                 // Who the request is waiting for, so nobody has to guess.
                 'waits_for' => $e->status === 'requested' ? $names($e->user?->role === 'admin' ? $forAdmins : $usual, $e) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),

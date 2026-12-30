@@ -14,6 +14,9 @@ class Expense extends Model
         return ['amount' => 'integer'];
     }
 
+    /** On the day it was paid; before that, on the day it was asked for. */
+    public function scopeHappened($q, string $from, string $to) { return $q->whereRaw('coalesce(paid_on, requested_on) between ? and ?', [$from, $to]); }
+
     public function user() { return $this->belongsTo(User::class); }
 
     public function project() { return $this->belongsTo(Project::class); }

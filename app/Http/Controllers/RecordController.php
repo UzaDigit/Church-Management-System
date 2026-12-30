@@ -28,7 +28,7 @@ class RecordController extends Controller
         $data = $request->validate(['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1', 'off' => 'nullable|boolean']);
         $words = mb_strtolower(trim($data['q'] ?? ''));
         $relations = collect([$c['title'], ...$c['sub']])->filter(fn ($x) => str_contains($x, ':'))->map(fn ($x) => explode(':', $x)[0])->unique()->all();
-        $query = $this->records->query($type)->with($relations)->when($words !== '', fn ($q) => $q->where(function ($q) use ($c, $words) {
+        $query = $this->within($this->records->query($type)->with($relations), $request, 'created_at', true)->when($words !== '', fn ($q) => $q->where(function ($q) use ($c, $words) {
             $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $words).'%';
             foreach ($c['search'] as $column) {
                 $q->orWhereRaw("lower($column) like ? escape '!'", [$like]);
@@ -108,7 +108,7 @@ class RecordController extends Controller
     {
         $words = mb_strtolower(trim((string) ($request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '')));
 
-        return ['rows' => AuditEntry::with('user:id,name')->when($words !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(action) like ?', ["%$words%"])->orWhereRaw('lower(subject) like ?', ["%$words%"])))->latest('id')->limit(150)->get()
+        return ['rows' => $this->within(AuditEntry::with('user:id,name'), $request, 'created_at', true)->when($words !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(action) like ?', ["%$words%"])->orWhereRaw('lower(subject) like ?', ["%$words%"])))->latest('id')->limit($request->from ? 500 : 150)->get()
             ->map(fn ($a) => ['id' => $a->id, 'action' => $a->action, 'subject' => $a->subject, 'details' => $a->details, 'by' => $a->user?->name, 'at' => $a->created_at->format('Y-m-d H:i')])];
     }
 
