@@ -77,4 +77,4 @@ const reopen = async () => { if (await ask(t('Reopen this report? Its figures wi
     </div>
 </template>
 
-<style scoped>.waiting { opacity: .6; } .blurred { filter: blur(5px); opacity: .55; pointer-events: none; user-select: none; max-height: 340px; overflow: hidden; }</style>
+<style scoped>.waiting { border-style: dashed; } .blurred { filter: blur(5px); opacity: .55; pointer-events: none; user-select: none; max-height: 340px; overflow: hidden; }</style>

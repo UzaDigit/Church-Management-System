@@ -30,6 +30,7 @@ const retry = () => load().catch(() => {});
         <div v-if="store.state.demo" class="demo-bar text-center small py-1 px-3 d-print-none" style="background: var(--k-gold); color: var(--k-ink)">
             {{ t('Demo with sample people and amounts. Do not enter real details.', 'Mfumo wa majaribio wenye watu na kiasi cha mfano. Usiweke taarifa halisi.') }}
         </div>
+        <div v-if="store.reading" class="reading" role="status"><span class="visually-hidden">{{ t('Loading', 'Inapakia') }}</span></div>
         <RouterView />
     </template>
 

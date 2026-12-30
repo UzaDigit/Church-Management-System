@@ -41,15 +41,19 @@ const view = window.visualViewport; const size = () => { if (!full.value) return
 const { pages, unread } = useMenu();
 const find = (k) => pages.value.find((i) => i.to === k);
 const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'], treasurer: ['home', 'chat', 'finance', 'expenses'], leader: ['home', 'chat', can.value.attendance && 'attendance', 'activities', 'departments'] }[me.value.role] ?? ['home', 'classes', 'bible-read', 'chat']).map(find).filter(Boolean).slice(0, 4));
+const page = ref(null);
+// The name of the page on the tab of the browser, in the language of the reader.
+watch(() => find(route.name)?.label, (label) => { document.title = label ? `${label} | KDTC` : 'KDTC'; }, { immediate: true });
 </script>
 
 <template>
     <div v-if="me" class="shell" :class="{ full, away, talk: full && route.params.id }">
+        <a class="skip" href="#content" @click.prevent="page?.focus()">{{ t('Skip to the page', 'Ruka hadi kwenye ukurasa') }}</a>
         <div v-if="menu" class="shade d-lg-none" @click="menu = false"></div>
         <aside class="side" :class="{ open: menu }" @keydown.esc="menu = false"><SideMenu :ready="ready" @close="menu = false" /></aside>
         <div class="work">
             <header class="bar sticky-top"><button type="button" class="top-btn" :aria-label="t('Menu', 'Menyu')" :title="t('Show or hide the menu', 'Onyesha au ficha menyu')" @click="lines"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><button v-if="ready" type="button" class="top-btn" :class="{ on: route.name === 'notices' }" :aria-expanded="route.name === 'notices'" :aria-label="route.name === 'notices' ? t('Close the notices', 'Funga taarifa') : t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')" @click="bell"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></button><ThemeSwitch /><LangSwitch /></header>
-            <main :class="full ? '' : 'p-3 p-lg-4'">
+            <main id="content" ref="page" tabindex="-1" :class="full ? '' : 'p-3 p-lg-4'">
                 <template v-if="me.status === 'pending'"><div class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><PhoneCheck class="mt-3" /><SalvationCard v-if="me.about?.saved === 'no'" class="mt-3" /></template>
                 <AskAgain v-else-if="me.status === 'declined'" />
                 <div v-else-if="me.must_change_password" class="card" style="max-width: 560px"><div class="card-body"><h1 class="h2">{{ t('Choose your own password', 'Chagua nenosiri lako') }}</h1><PasswordForm /></div></div>
@@ -71,6 +75,6 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
 @media (min-width: 992px) { .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); } .side, .side.open { position: sticky; inset: 0 auto auto auto; z-index: 1; width: auto; height: 100vh; transform: none; visibility: visible; transition: none; box-shadow: none; } .away { grid-template-columns: minmax(0, 1fr); } .away .side { display: none; } }
 .shell.full { min-height: 0; } .full .work { display: flex; flex-direction: column; height: calc(var(--view, 100dvh) - 61px); min-height: 0; } .full main { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: column; padding: 0 !important; } .full.talk .work { height: var(--view, 100dvh); } .full.talk .tabs { display: none; } .full .bar { position: static; }
 @media (max-width: 991px) { .full.talk .bar { display: none; } } @media (min-width: 992px) { .full .work, .full.talk .work { height: var(--view, 100vh); } }
-.to-chat { position: fixed; right: 26px; bottom: 28px; z-index: 1030; }
+.to-chat { position: fixed; right: 12px; bottom: 14px; scale: .74; transform-origin: bottom right; z-index: 1030; }
 @media print { .side, .bar, .tabs, .to-chat { display: none !important; } .shell { display: block; min-height: 0; } main { padding: 0 !important; } }
 </style>

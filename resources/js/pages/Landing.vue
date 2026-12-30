@@ -34,7 +34,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
         <ThemeSwitch /><LangSwitch /><RouterLink class="btn btn-sm btn-gold rounded-pill px-3" :to="me ? '/app' : '/login'">{{ me ? t('My account', 'Akaunti') : t('Log in', 'Ingia') }}</RouterLink>
     </div><SiteNav /></header>
 
-    <section class="hero"><div class="container-xl hero-in"><div class="hero-text">
+    <main><section class="hero"><div class="container-xl hero-in"><div class="hero-text">
         <h1><template v-for="(w, i) in t(page.front.title.en, page.front.title.sw).split(' ')" :key="i"><span :style="{ '--w': i }">{{ w }}</span>{{ ' ' }}</template></h1>
         <p class="after">{{ t(page.front.intro.en, page.front.intro.sw) }}</p>
         <div class="after d-flex flex-wrap gap-2">
@@ -66,7 +66,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     </div></section>
 
     <section id="serve" class="band"><div class="container-xl split"><h2>{{ t('Departments you can serve in', 'Idara unazoweza kuhudumu') }}</h2><div class="depts"><div v-for="d in page.departments" :key="d.id" class="dept">{{ cap(tr(d)) }}</div></div></div></section>
-    <PublicPartners />
+    <PublicPartners /></main>
     <SiteFooter />
 </template>
 

@@ -2,7 +2,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { locale, t } from './i18n';
 
 /** Everything the server allows this person to see (see app/Services/StateBuilder.php). */
-export const store = reactive({ state: null, busy: false, toast: '', question: null, crop: null });
+export const store = reactive({ state: null, busy: false, reading: 0, toast: '', question: null, crop: null });
 export const me = computed(() => store.state?.me);
 export const can = computed(() => me.value?.can ?? {});
 
@@ -78,10 +78,11 @@ export function usePage(url, first) {
     page.reload = async () => {
         const turn = ++last; const from = typeof url === 'function' ? url() : url;
         if (!from) return;   // nothing chosen yet
+        store.reading++;
         try {
             const data = await request('GET', from);
             if (turn === last) { page.data = data; page.problem = ''; page.ready = true; }
-        } catch (e) { if (turn === last) page.problem = e.message; }
+        } catch (e) { if (turn === last) page.problem = e.message; } finally { store.reading--; }
     };
     page.reload();
     return page;
