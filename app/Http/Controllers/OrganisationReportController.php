@@ -35,7 +35,7 @@ class OrganisationReportController extends Controller
         app(ReportDocument::class)->organisation($report, $path);
         AuditEntry::record('Downloaded KDTC report', $this->label($key));
 
-        return response()->download($path, 'KDTC-'.($key['type'] === 'year' ? 'ripoti-ya-mwaka-' : 'ripoti-').str_replace(' ', '-', $this->label($key)).'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
+        return response()->download($path, 'KDTC-'.($key['type'] === 'year' ? 'ripoti-ya-mwaka-' : 'ripoti-').trim(preg_replace('/[^A-Za-z0-9]+/', '-', $this->label($key)), '-').'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();
     }
 
     /** Through JSON, so new figures and stored ones have the same shape. */
@@ -96,14 +96,14 @@ class OrganisationReportController extends Controller
 
     protected function key(Request $request): array
     {
-        $data = $request->validate(['type' => 'required|in:quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:4']);
-        abort_if($data['number'] > 12 / FinancialStatement::MONTHS[$data['type']], 422);
+        $data = $request->validate(['type' => 'required|in:week,month,quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:53']);
+        abort_if($data['number'] > FinancialStatement::last($data['type'], (int) $data['year']), 422);
 
         return ['type' => $data['type'], 'year' => (int) $data['year'], 'number' => (int) $data['number']];
     }
 
     protected function label(array $key): string
     {
-        return $key['type'] === 'year' ? (string) $key['year'] : ($key['type'] === 'half' ? 'H' : 'Q').$key['number'].' '.$key['year'];
+        return PeriodReport::named($key['type'], $key['year'], $key['number']);
     }
 }

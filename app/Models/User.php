@@ -106,6 +106,9 @@ class User extends Authenticatable
 
     public function seesFinance(): bool { return $this->may('finance_see'); }
 
+    /** The accounting statements and the debts: the treasurer and administrators only, not everyone who may see the finances. */
+    public function keepsBooks(): bool { return $this->isAdmin() || $this->may('finance_handle'); }
+
     public function approvesExpenses(): bool { return $this->may('expenses_approve'); }
 
     /** Works with departments, projects or money, so sees those pages. */

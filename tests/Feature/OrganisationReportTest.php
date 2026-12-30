@@ -252,4 +252,32 @@ class OrganisationReportTest extends TestCase
         $this->actingAs($leader)->putJson('/api/department-report', $key + ['send' => true, 'texts' => ['work' => 'Nimechelewa']])->assertStatus(409);
         $this->assertSame('Mara ya pili', $seen()[0]['work']);
     }
+
+    public function test_weekly_and_monthly_reports_of_kdtc_and_of_a_department(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $this->travelTo('2027-01-06');
+        $department = Department::first();
+        $admin = $this->person('admin');
+        $leader = $this->person('leader', ['department_id' => $department->id]);
+        foreach ([['2026-12-27', 100], ['2026-12-28', 200], ['2027-01-03', 400], ['2027-01-04', 800]] as [$day, $n]) {
+            Contribution::create(['payer_name' => 'G', 'fund_id' => \App\Models\Fund::value('id'), 'amount' => $n, 'method' => 'Cash', 'paid_on' => $day, 'status' => 'confirmed']);
+        }
+        // the week that goes over the new year is week 53 of 2026
+        $week = ['type' => 'week', 'year' => 2026, 'number' => 53];
+        $f = $this->actingAs($admin)->getJson('/api/kdtc-report?'.http_build_query($week))->assertOk()->json('figures');
+        $this->assertSame(['2026-12-28', '2027-01-03', 600, 100, true], [$f['from'], $f['to'], $f['finance']['income'], $f['finance']['income_before'], $f['finished']]);
+        $this->getJson('/api/kdtc-report?type=week&year=2027&number=53')->assertStatus(422);
+        $this->getJson('/api/kdtc-report?type=month&year=2027&number=13')->assertStatus(422);
+        $this->assertSame(300, $this->getJson('/api/kdtc-report?type=month&year=2026&number=12')->assertOk()->json('figures.finance.income'));
+        $this->postJson('/api/kdtc-report/complete', ['type' => 'week', 'year' => 2027, 'number' => 1])->assertStatus(409);   // not over yet
+
+        $this->actingAs($leader)->putJson('/api/department-report', $week + ['send' => true, 'texts' => ['work' => 'We served']])->assertOk();
+        $this->assertStringContainsString('28/12/2026 - 03/01/2027', \App\Models\Notice::where('user_id', $admin->id)->where('page', 'kdtc-report')->value('text_sw'));
+        $this->actingAs($admin)->getJson('/api/kdtc-report?'.http_build_query($week))->assertJsonPath('figures.department_reports.0.work', 'We served');
+        $this->postJson('/api/kdtc-report/complete', $week)->assertOk();
+        foreach ([$week, ['type' => 'month', 'year' => 2026, 'number' => 12]] as $key) {
+            $this->get('/export/kdtc-report.docx?'.http_build_query($key))->assertOk();
+        }
+    }
 }

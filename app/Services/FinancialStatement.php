@@ -13,8 +13,16 @@ class FinancialStatement
 {
     public const MONTHS = ['month' => 1, 'quarter' => 3, 'half' => 6, 'year' => 12];
 
+    /** How many weeks, months, quarters or halves a year has. Weeks begin on Monday and are numbered as on a calendar (ISO), so some years have 53. */
+    public static function last(string $type, int $year): int { return $type === 'week' ? CarbonImmutable::create($year, 6, 1)->isoWeeksInYear() : intdiv(12, self::MONTHS[$type]); }
+
     public function period(string $type, int $year, int $number): array
     {
+        if ($type === 'week') {
+            $from = CarbonImmutable::create($year, 1, 4)->startOfWeek(CarbonImmutable::MONDAY)->addWeeks($number - 1);
+
+            return [$from, $from->addDays(6)];
+        }
         $length = self::MONTHS[$type];
         $from = CarbonImmutable::create($year, 1, 1)->addMonths(($number - 1) * $length);
 
@@ -22,15 +30,18 @@ class FinancialStatement
     }
 
     /** Any two dates. When they are a whole month, quarter, half year or year, it is the report of that period. */
-    public function between(CarbonImmutable $from, CarbonImmutable $to): array
+    public function between(CarbonImmutable $from, CarbonImmutable $to): array { [$name, $before] = $this->frame($from, $to); return $this->make($name, $from, $to, $before); }
+
+    /** The name of the period, and the same length of time before it. @return array{0: array, 1: array} */
+    public function frame(CarbonImmutable $from, CarbonImmutable $to): array
     {
         foreach (self::MONTHS as $type => $length) {
             if ($from->day === 1 && ($from->month - 1) % $length === 0 && $from->addMonths($length)->subDay()->isSameDay($to)) {
-                return $this->build($type, $from->year, intdiv($from->month - 1, $length) + 1);
+                return [['type' => $type, 'year' => $from->year, 'number' => intdiv($from->month - 1, $length) + 1], [$from->subMonths($length), $from->subDay()]];
             }
         }
 
-        return $this->make(['type' => 'dates', 'year' => $from->year, 'number' => 0], $from, $to, [$from->subDays((int) $from->diffInDays($to) + 1), $from->subDay()]);
+        return [['type' => 'dates', 'year' => $from->year, 'number' => 0], [$from->subDays((int) $from->diffInDays($to) + 1), $from->subDay()]];
     }
 
     /** From the first money ever recorded until today. */
@@ -45,7 +56,7 @@ class FinancialStatement
     {
         [$from, $to] = $this->period($type, $year, $number);
 
-        return $this->make(['type' => $type, 'year' => $year, 'number' => $number], $from, $to, [$from->subMonths(self::MONTHS[$type]), $from->subDay()]);
+        return $this->make(['type' => $type, 'year' => $year, 'number' => $number], $from, $to, [$type === 'week' ? $from->subWeek() : $from->subMonths(self::MONTHS[$type]), $from->subDay()]);
     }
 
     /** @param array $before the same length of time before it */

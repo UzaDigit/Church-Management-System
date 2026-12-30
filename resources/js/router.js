@@ -91,6 +91,7 @@ const router = createRouter({
                 page('emails', 'emails', () => import('./pages/Emails.vue'), 'admin'),
                 page('leadership', 'leadership', () => import('./pages/Leadership.vue'), 'admin'),
                 page('departments', 'departments', () => import('./pages/Departments.vue'), 'staff'),
+                page('accounting', 'accounting', () => import('./pages/Accounting.vue'), 'accounting'),
                 page('accounts', 'accounts', () => import('./pages/Accounts.vue'), 'seeFinance'),
                 page('finance', 'finance', () => import('./pages/Finance.vue'), 'seeFinance'),
                 page('expenses', 'expenses', () => import('./pages/Expenses.vue'), 'staff'),

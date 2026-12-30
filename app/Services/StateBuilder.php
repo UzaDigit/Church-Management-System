@@ -52,7 +52,7 @@ class StateBuilder
 
         $user = $user->fresh('department');
         $state['me'] = $this->profile($user) + ['can' => [
-            'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(),
+            'admin' => $user->isAdmin(), 'finance' => $user->handlesFinance(), 'seeFinance' => $user->seesFinance(), 'accounting' => $user->keepsBooks(),
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'property' => $user->isStaff() || $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'absences' => \App\Models\Absence::mayRead($user), 'groups' => $user->managesGroups(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
@@ -260,7 +260,7 @@ class StateBuilder
         $names = fn ($list, $e) => $list->where('id', '!=', $e->user_id)->pluck('name')->values();
 
         return Expense::with('user')->when(! $user->seesFinance() && ! $user->approvesExpenses(), fn ($q) => $q->where('department_id', $user->department_id ?? 0))
-            ->when($dates[0], fn ($q) => $q->happened(...$dates))->latest('id')->limit($dates[0] ? 1000 : 200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason', 'account_id']) + [
+            ->when($dates[0], fn ($q) => $q->happened(...$dates))->latest('id')->limit($dates[0] ? 1000 : 200)->get()->map(fn (Expense $e) => $e->only(['id', 'project_id', 'department_id', 'fund_id', 'description', 'amount', 'requested_on', 'paid_on', 'status', 'reason', 'account_id', 'category']) + [
                 'by' => $e->user?->name, 'mine' => $e->user_id === $user->id, 'can_approve' => $user->mayApprove($e),
                 // Who the request is waiting for, so nobody has to guess.
                 'waits_for' => $e->status === 'requested' ? $names($e->user?->role === 'admin' ? $forAdmins : $usual, $e) : [], 'can_pay' => $e->status === 'approved' && $user->handlesFinance(),

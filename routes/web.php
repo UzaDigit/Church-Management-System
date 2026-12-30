@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AbsenceController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AnnouncementController;
@@ -330,6 +331,7 @@ Route::prefix('api')->group(function () {
 
         // Checked in the controller: administrators, and the building leader and assistants.
         Route::get('assets', [AssetController::class, 'index']);
+        Route::get('assets/bills', [AssetController::class, 'bills']);
         Route::post('assets', [AssetController::class, 'save']);
         Route::put('assets/{asset}', [AssetController::class, 'save']);
         Route::delete('assets/{asset}', [AssetController::class, 'destroy']);
@@ -342,6 +344,7 @@ Route::prefix('api')->group(function () {
             Route::get('accounts', [AccountController::class, 'index']);
             Route::get('accounts/{account}/ledger', [AccountController::class, 'ledger'])->whereNumber('account');
             Route::get('statement', [ReportController::class, 'statement']);
+            Route::get('accounting', [AccountingController::class, 'show'])->middleware('can:accounting');
         });
 
         Route::middleware('can:finance')->group(function () {
@@ -351,6 +354,11 @@ Route::prefix('api')->group(function () {
             Route::put('accounts/assign', [AccountController::class, 'assign']);
             Route::post('contributions/{contribution}/void', [ContributionController::class, 'void']);
             Route::post('expenses/{expense}/pay', [ExpenseController::class, 'pay']);
+            Route::put('expenses/{expense}/kind', [AccountingController::class, 'sort']);
+            Route::post('debts', [AccountingController::class, 'debt']);
+            Route::post('debts/{debt}/payments', [AccountingController::class, 'pay']);
+            Route::delete('debts/{debt}', [AccountingController::class, 'drop']);
+            Route::delete('debt-payments/{payment}', [AccountingController::class, 'unpay']);
         });
 
         Route::middleware('can:members')->group(function () {
@@ -500,6 +508,8 @@ Route::middleware(['auth', 'active'])->prefix('export')->group(function () {
     Route::get('analytics.{format}', [ReportController::class, 'analyticsFile'])->whereIn('format', ['docx', 'xlsx'])->middleware('throttle:30,10');
     Route::get('kdtc-report.docx', [OrganisationReportController::class, 'word'])->middleware('can:see-report');
     Route::get('statement.docx', [ReportController::class, 'statementWord'])->middleware('can:see-finance');
+    Route::get('accounting.docx', [AccountingController::class, 'word'])->middleware('can:accounting');
+    Route::get('accounting.xlsx', [AccountingController::class, 'excel'])->middleware('can:accounting');
     Route::get('statement.csv', [ReportController::class, 'statementCsv'])->middleware('can:see-finance');
     Route::get('accounts/{account}.csv', [AccountController::class, 'csv'])->whereNumber('account')->middleware('can:see-finance');
     Route::get('expenses.csv', [ExportController::class, 'expenses'])->middleware('can:see-finance');

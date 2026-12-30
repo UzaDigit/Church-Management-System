@@ -388,5 +388,19 @@
     "One of these has passed. Choose again.": "Moja kati ya haya limepita. Chagua tena.",
     "Write the reason in a few words.": "Andika sababu kwa maneno machache.",
     "The leaders have been told. Thank you.": "Viongozi wamejulishwa. Asante.",
-    "Good. The leaders know that you will come.": "Vizuri. Viongozi wanajua kuwa utakuja."
+    "Good. The leaders know that you will come.": "Vizuri. Viongozi wanajua kuwa utakuja.",
+    "Loan or debt": "Mkopo au deni",
+    "Downloaded the accounting statements": "Alipakua taarifa za uhasibu",
+    "Chose the kind of an expense": "Aliweka aina ya matumizi",
+    "Recorded a debt": "Aliandika deni",
+    "Recorded a payment of a debt": "Aliandika malipo ya deni",
+    "Removed a payment of a debt": "Aliondoa malipo ya deni",
+    "Removed a debt": "Aliondoa deni",
+    "Property in the list was bought with this expense.": "Kuna mali kwenye orodha iliyonunuliwa kwa matumizi haya.",
+    "Choose the account the money went into or came from.": "Chagua akaunti ambayo fedha ziliingia au kutoka.",
+    "This is more than what is left: TZS :n.": "Hiki ni zaidi ya kilichobaki: TZS :n.",
+    "Payments were recorded on this debt. Remove them first.": "Kuna malipo yaliyoandikwa kwenye deni hili. Yaondoe kwanza.",
+    "Write the day it was given.": "Andika siku ilipotolewa.",
+    "Choose the expense it was bought with.": "Chagua matumizi yaliyoinunua.",
+    "The value is more than what is left of that expense: TZS :n.": "Thamani ni zaidi ya kilichobaki kwenye matumizi hayo: TZS :n."
 }

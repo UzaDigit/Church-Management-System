@@ -25,7 +25,7 @@ const seeing = ref(null); const dates = useDates();
 const book = usePage(() => (seeing.value ? `accounts/${seeing.value.id}/ledger?${asQuery(dates.value)}` : ''), null);
 watch(dates, () => book.reload());
 const see = (a) => { seeing.value = a; book.data = null; book.reload(); };
-const KIND = { in: () => t('Contribution', 'Mchango'), out: () => t('Expense', 'Matumizi'), move: () => t('Transfer', 'Uhamisho') };
+const KIND = { in: () => t('Contribution', 'Mchango'), out: () => t('Expense', 'Matumizi'), move: () => t('Transfer', 'Uhamisho'), debt: () => t('Loan or debt', 'Mkopo au deni') };
 const total = (sign) => book.data.rows.filter((r) => r.amount * sign > 0).reduce((s, r) => s + Math.abs(r.amount), 0);
 // Without an account
 const place = async (x, e) => { const id = Number(e.target.value); if (id && await act('PUT', 'accounts/assign', { type: x.type, id: x.id, account_id: id })) page.reload(); };
@@ -39,7 +39,7 @@ const gap = computed(() => d.value.total - d.value.funds);
         <div v-if="page.ready && !d.accounts.length" class="card"><div class="card-body"><h2 class="h4">{{ t('No accounts yet', 'Bado hakuna akaunti') }}</h2><p class="mb-0">{{ can.admin ? t('Add KDTC’s bank accounts, mobile money numbers and the cash box. Members will then choose where they paid, and you will see what each account holds.', 'Ongeza akaunti za benki, namba za simu na sanduku la taslimu za KDTC. Wanachama watachagua walikolipia, na utaona kila akaunti ina kiasi gani.') : t('An administrator adds them.', 'Msimamizi ndiye anayeziongeza.') }}</p></div></div>
         <template v-if="d.accounts.length">
             <div class="kpis"><div><b class="num">{{ money(d.total) }}</b><span>{{ t('In all accounts', 'Kwenye akaunti zote') }}</span></div><div><b class="num">{{ money(d.funds) }}</b><span>{{ t('In all funds', 'Kwenye mifuko yote') }}</span></div><div><b class="num">{{ gap ? money(Math.abs(gap)) : '0' }}</b><span>{{ gap ? (gap > 0 ? t('More in accounts than in funds', 'Akaunti zimezidi mifuko') : t('Less in accounts than in funds', 'Akaunti zina pungufu ya mifuko')) : t('Accounts and funds agree', 'Akaunti na mifuko zinalingana') }}</span></div></div>
-            <p v-if="gap" class="small text-secondary mb-0">{{ t('Usual reasons: an opening balance not in any fund, or money below that has no account yet.', 'Sababu za kawaida: salio la kuanzia lisilo kwenye mfuko wowote, au fedha zilizo hapa chini ambazo hazijawekwa akaunti.') }}</p>
+            <p v-if="gap" class="small text-secondary mb-0">{{ t('Usual reasons: an opening balance or a loan, which are not in any fund, or money below that has no account yet.', 'Sababu za kawaida: salio la kuanzia au mkopo, ambavyo haviko kwenye mfuko wowote, au fedha zilizo hapa chini ambazo hazijawekwa akaunti.') }}</p>
             <div class="cards"><article v-for="a in d.accounts" :key="a.id" class="card" :class="{ shut: !a.is_open }"><div class="card-body"><header><span class="sign"><Icon :svg="ACCOUNT_ICON(a.method)" :size="22" /></span><div><h2>{{ a.name }}</h2><small>{{ [a.name.includes(a.method) ? null : kind(a.method), a.number].filter(Boolean).join(' · ') }}</small></div></header>
                 <b class="num big" :class="{ 'text-danger': a.balance < 0 }">{{ money(a.balance) }}</b>
                 <small>{{ !a.is_open ? t('Closed', 'Imefungwa') : a.for_giving ? t('Members see it when they pay', 'Wanachama wanaiona wanapolipa') : t('Not shown to members', 'Haionekani kwa wanachama') }}</small>

@@ -10,6 +10,7 @@ use App\Models\Notice;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\StateBuilder;
+use App\Support\Choices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ class ExpenseController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['description' => 'required|string|max:190', 'amount' => 'required|integer|min:100|max:10000000000', 'project_id' => ['required', Rule::exists('projects', 'id')->where('is_open', true)], 'department_id' => 'required|integer|exists:departments,id']);
+        $data = $request->validate(['description' => 'required|string|max:190', 'amount' => 'required|integer|min:100|max:10000000000', 'project_id' => ['required', Rule::exists('projects', 'id')->where('is_open', true)], 'department_id' => 'required|integer|exists:departments,id', 'category' => ['nullable', Rule::in(Choices::open('expense_kinds'))]]);
         abort_unless($request->user()->actsForDepartment((int) $data['department_id']), 403);
         $data['fund_id'] = Project::find($data['project_id'])->fund_id;
         $expense = Expense::create($data + ['user_id' => $request->user()->id, 'requested_on' => now()->toDateString(), 'status' => 'requested']);
@@ -67,7 +68,7 @@ class ExpenseController extends Controller
     public function pay(Request $request, Expense $expense)
     {
         // Normally the project's fund; the treasurer may pay from another one.
-        $data = $request->validate(['fund_id' => 'nullable|exists:funds,id', 'account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('is_open', true)]]);
+        $data = $request->validate(['fund_id' => 'nullable|exists:funds,id', 'account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('is_open', true)], 'category' => ['nullable', Rule::in(Choices::open('expense_kinds', $expense->category))]]);
         $fundId = $data['fund_id'] ?? $expense->fund_id;
         if (! isset($data['account_id']) && Account::open()->exists()) {
             $this->refuse('account_id', __('Choose the account the money was paid from.'));
@@ -81,7 +82,7 @@ class ExpenseController extends Controller
             if ($account && $account->balance() < $row->amount) {
                 $this->refuse('account_id', __('This account does not have enough money.'));
             }
-            $row->update(['fund_id' => $fundId, 'account_id' => $account?->id, 'status' => 'paid', 'paid_on' => now()->toDateString(), 'paid_by' => $request->user()->id]);
+            $row->update(['fund_id' => $fundId, 'account_id' => $account?->id, 'status' => 'paid', 'paid_on' => now()->toDateString(), 'paid_by' => $request->user()->id, 'category' => $data['category'] ?? $row->category]);
         });
         // Money that leaves KDTC is told to administrators too.
         Notice::send([$expense->user_id, ...User::office(null)], 'Expense paid: '.$this->label($expense), 'Matumizi yamelipwa: '.$this->label($expense), 'expenses', 'expense_answer');

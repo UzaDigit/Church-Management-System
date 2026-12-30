@@ -67,7 +67,7 @@ class OrganisationReport
             'projects' => $this->projects($a, $b, $finance),
             'assets' => ['kinds' => Asset::count(), 'value' => (int) Asset::sum('value'), 'repair' => Asset::whereIn('condition', ['repair', 'broken'])->count()],
             'coming' => Activity::whereNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>', $b)
-                ->where('starts_on', '<=', $to->addMonths(FinancialStatement::MONTHS[$type])->endOfMonth()->toDateString())->orderBy('starts_on')->limit(20)->get()
+                ->where('starts_on', '<=', ($type === 'week' ? $to->addWeek() : $to->addDay()->addMonths(FinancialStatement::MONTHS[$type])->subDay())->toDateString())->orderBy('starts_on')->limit(20)->get()
                 ->map(fn ($x) => $x->only(['title_sw', 'title_en', 'details_sw', 'details_en', 'starts_on', 'month_only'])),
         ];
     }

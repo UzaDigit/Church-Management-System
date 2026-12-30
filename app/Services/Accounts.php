@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What each account holds. The opening balance is what it held on its opening day; from that day on, confirmed contributions and
- * transfers come in, paid expenses and transfers go out. Anything dated before the opening day is already inside the opening balance.
+ * transfers come in, paid expenses and transfers go out. Loans and their payments (debts) are counted with the transfers. Anything dated before the opening day is already inside the opening balance.
  */
 class Accounts
 {
@@ -21,9 +21,19 @@ class Accounts
             ->when($from, fn ($q) => $q->where("$table.$day", '>=', $from))->when($to, fn ($q) => $q->where("$table.$day", '<=', $to))
             ->groupBy("$table.$column")->selectRaw("$table.$column as id, sum($table.amount) as total")->pluck('total', 'id')->map(fn ($v) => (int) $v)->all();
 
+        // Money borrowed and lent money returned come in; money lent and loans paid back go out.
+        $debt = function (string $kind, bool $payment) use ($from, $to) {
+            [$table, $day] = $payment ? ['debt_payments', 'paid_on'] : ['debts', 'began_on'];
+
+            return DB::table($table)->join('accounts', 'accounts.id', '=', "$table.account_id")->when($payment, fn ($q) => $q->join('debts', 'debts.id', '=', 'debt_payments.debt_id'))->where('debts.kind', $kind)->whereColumn("$table.$day", '>=', 'accounts.opening_on')
+                ->when($from, fn ($q) => $q->where("$table.$day", '>=', $from))->when($to, fn ($q) => $q->where("$table.$day", '<=', $to))->groupBy("$table.account_id")->selectRaw("$table.account_id as id, sum($table.amount) as total")->pluck('total', 'id')->map(fn ($v) => (int) $v)->all();
+        };
+        $add = function (array ...$lists) { $all = []; foreach ($lists as $l) { foreach ($l as $id => $v) { $all[$id] = ($all[$id] ?? 0) + $v; } } return $all; };
+
         return [
             'in' => $of('contributions', 'account_id', 'paid_on', ['contributions.status' => 'confirmed']), 'out' => $of('expenses', 'account_id', 'paid_on', ['expenses.status' => 'paid']),
-            'moved_in' => $of('account_moves', 'to_id', 'moved_on', ['account_moves.cancelled' => false]), 'moved_out' => $of('account_moves', 'from_id', 'moved_on', ['account_moves.cancelled' => false]),
+            'moved_in' => $add($of('account_moves', 'to_id', 'moved_on', ['account_moves.cancelled' => false]), $debt('owe', false), $debt('due', true)),
+            'moved_out' => $add($of('account_moves', 'from_id', 'moved_on', ['account_moves.cancelled' => false]), $debt('due', false), $debt('owe', true)),
         ];
     }
 
@@ -62,6 +72,10 @@ class Accounts
                 ->map(fn ($e) => ['kind' => 'out', 'day' => $e->paid_on, 'who' => null, 'what_sw' => $e->description, 'what_en' => $e->description, 'reference' => '', 'amount' => -$e->amount, 'at' => $e->id]))
             ->concat(\App\Models\AccountMove::with(['from:id,name', 'to:id,name'])->where('cancelled', false)->where(fn ($q) => $q->where('from_id', $a->id)->orWhere('to_id', $a->id))->whereBetween('moved_on', [$first, $to])->get()->toBase()
                 ->map(fn ($m) => ['kind' => 'move', 'day' => $m->moved_on, 'who' => null, 'what_sw' => $m->to_id === $a->id ? 'Kutoka '.$m->from->name : 'Kwenda '.$m->to->name, 'what_en' => $m->to_id === $a->id ? 'From '.$m->from->name : 'To '.$m->to->name, 'reference' => (string) $m->reference, 'amount' => $m->to_id === $a->id ? $m->amount : -$m->amount, 'at' => $m->id]))
+            ->concat(\App\Models\Debt::where('account_id', $a->id)->whereBetween('began_on', [$first, $to])->get()->toBase()
+                ->map(fn ($d) => ['kind' => 'debt', 'day' => $d->began_on, 'who' => $d->name, 'what_sw' => $d->kind === 'owe' ? 'Mkopo uliopokelewa' : 'Fedha zilizokopeshwa', 'what_en' => $d->kind === 'owe' ? 'Loan received' : 'Money lent', 'reference' => '', 'amount' => $d->kind === 'owe' ? $d->amount : -$d->amount, 'at' => $d->id]))
+            ->concat(\App\Models\DebtPayment::with('debt')->where('account_id', $a->id)->whereBetween('paid_on', [$first, $to])->get()->toBase()
+                ->map(fn ($p) => ['kind' => 'debt', 'day' => $p->paid_on, 'who' => $p->debt->name, 'what_sw' => $p->debt->kind === 'owe' ? 'Kulipa deni' : 'Deni lililorudishwa', 'what_en' => $p->debt->kind === 'owe' ? 'Debt paid' : 'Debt returned', 'reference' => '', 'amount' => $p->debt->kind === 'owe' ? -$p->amount : $p->amount, 'at' => $p->id]))
             ->sortBy([['day', 'asc'], ['at', 'asc']])->values();
         $left = $opening;
 

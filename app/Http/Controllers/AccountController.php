@@ -115,7 +115,7 @@ class AccountController extends Controller
     {
         $x = $this->accounts->ledger($account, ...$this->days($request));
         AuditEntry::record('Downloaded an account statement', $account->name);
-        $kinds = ['in' => __('Contribution'), 'out' => __('Expense'), 'move' => __('Transfer')];
+        $kinds = ['in' => __('Contribution'), 'out' => __('Expense'), 'move' => __('Transfer'), 'debt' => __('Loan or debt')];
         $l = app()->getLocale();
 
         return ExportController::csv('kdtc-'.\Illuminate\Support\Str::slug($account->name), [__('Day'), __('Kind'), __('Details'), __('Reference'), __('In'), __('Out'), __('Balance')], [

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 const props = defineProps({ period: Object, kinds: Array });
 const { type, year, number, choose, move, choices, years } = props.period;
-const NAMES = { month: () => t('Monthly', 'Mwezi'), quarter: () => t('Quarterly', 'Robo mwaka'), half: () => t('Six months', 'Miezi sita'), year: () => t('Yearly', 'Mwaka') };
+const NAMES = { week: () => t('Weekly', 'Wiki'), month: () => t('Monthly', 'Mwezi'), quarter: () => t('Quarterly', 'Robo mwaka'), half: () => t('Six months', 'Miezi sita'), year: () => t('Yearly', 'Mwaka') };
 const list = computed(() => props.kinds.map((k) => [k, NAMES[k]()]));
 </script>
 

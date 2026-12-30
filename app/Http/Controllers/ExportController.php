@@ -33,8 +33,8 @@ class ExportController extends Controller
     {
         AuditEntry::record('Downloaded expenses');
 
-        return self::csv('kdtc-expenses', ['Requested', 'Paid', 'Project', 'Department', 'Description', 'Fund', 'Paid from', 'Amount TZS', 'Status', 'Requested by'],
-            Expense::with(['user', 'fund', 'department', 'project', 'account'])->when($this->dates($request)[0], fn ($q) => $q->happened(...$this->dates($request)))->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->account?->name, $e->amount, $e->status, $e->user?->name]));
+        return self::csv('kdtc-expenses', ['Requested', 'Paid', 'Kind', 'Project', 'Department', 'Description', 'Fund', 'Paid from', 'Amount TZS', 'Status', 'Requested by'],
+            Expense::with(['user', 'fund', 'department', 'project', 'account'])->when($this->dates($request)[0], fn ($q) => $q->happened(...$this->dates($request)))->orderBy('id')->lazy()->map(fn ($e) => [$e->requested_on, $e->paid_on, $e->category ? \App\Support\Choices::word('expense_kinds', $e->category) : '', $e->project?->name_sw, $e->department->name_sw, $e->description, $e->fund->name_sw, $e->account?->name, $e->amount, $e->status, $e->user?->name]));
     }
 
     public static function csv(string $name, array $header, iterable $rows): StreamedResponse

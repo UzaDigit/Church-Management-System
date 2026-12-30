@@ -18,6 +18,6 @@ class Account extends Model
 
     public function used(): bool
     {
-        return Contribution::where('account_id', $this->id)->exists() || Expense::where('account_id', $this->id)->exists() || AccountMove::where('from_id', $this->id)->orWhere('to_id', $this->id)->exists();
+        return Contribution::where('account_id', $this->id)->exists() || Expense::where('account_id', $this->id)->exists() || AccountMove::where('from_id', $this->id)->orWhere('to_id', $this->id)->exists() || Debt::where('account_id', $this->id)->exists() || DebtPayment::where('account_id', $this->id)->exists();
     }
 }

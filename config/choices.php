@@ -9,6 +9,11 @@ return [
     'natures' => ['in' => 'money', 'sw' => 'Aina za miradi', 'en' => 'Kinds of projects', 'used' => ['projects.nature'], 'fixed' => ['other'], 'items' => [
         'operations' => ['Uendeshaji', 'Operations'], 'building' => ['Ujenzi', 'Building'], 'event' => ['Tukio', 'Event'], 'training' => ['Mafunzo', 'Training'],
         'outreach' => ['Huduma na vituo', 'Outreach'], 'welfare' => ['Ustawi', 'Welfare'], 'other' => ['Nyingine', 'Other']]],
+    // Buying property is not a cost of that day: App\Services\Accounting puts it on the balance sheet.
+    'expense_kinds' => ['in' => 'money', 'sw' => 'Aina za matumizi', 'en' => 'Kinds of expenses', 'used' => ['expenses.category'], 'fixed' => ['property', 'other'], 'items' => [
+        'rent' => ['Kodi ya ukumbi au ofisi', 'Rent'], 'utilities' => ['Umeme, maji na usafi', 'Electricity, water and cleaning'], 'internet' => ['Intaneti na simu', 'Internet and phone'], 'transport' => ['Usafiri na malazi', 'Transport and lodging'],
+        'food' => ['Chakula na vinywaji', 'Food and drinks'], 'materials' => ['Vifaa vidogo na uchapishaji', 'Small supplies and printing'], 'pay' => ['Posho na malipo ya watu', 'Allowances and pay'], 'welfare' => ['Msaada kwa wahitaji', 'Help to people in need'],
+        'repairs' => ['Matengenezo', 'Repairs'], 'publicity' => ['Matangazo na media', 'Publicity and media'], 'charges' => ['Makato ya benki na simu', 'Bank and mobile charges'], 'property' => ['Kununua mali (viti, vyombo, kiwanja)', 'Buying property (chairs, equipment, land)'], 'other' => ['Mengine', 'Other']]],
     // Here the key is also what is written on receipts and in the Excel files.
     'methods' => ['in' => 'money', 'sw' => 'Njia za malipo', 'en' => 'Ways of paying', 'used' => ['contributions.method', 'accounts.method'], 'fixed' => ['Cash', 'Bank'], 'named' => true, 'items' => [
         'M-Pesa' => ['M-Pesa', 'M-Pesa'], 'Airtel Money' => ['Airtel Money', 'Airtel Money'], 'Mixx by Yas' => ['Mixx by Yas', 'Mixx by Yas'], 'HaloPesa' => ['HaloPesa', 'HaloPesa'], 'Bank' => ['Benki', 'Bank'], 'Cash' => ['Taslimu', 'Cash']]],

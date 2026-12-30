@@ -33,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('admin', fn ($user) => $user->isAdmin());
         Gate::define('finance', fn ($user) => $user->handlesFinance());
         Gate::define('see-finance', fn ($user) => $user->seesFinance());
+        Gate::define('accounting', fn ($user) => $user->keepsBooks());
         Gate::define('staff', fn ($user) => $user->isStaff());
         Gate::define('see-report', fn ($user) => $user->seesReport());
         foreach (['members', 'testimonies', 'projects', 'report'] as $permission) {

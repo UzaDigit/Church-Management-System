@@ -10,7 +10,7 @@ import KpiBox from '../components/KpiBox.vue';
 import PeriodPicker from '../components/PeriodPicker.vue';
 /** A leader writes the part of their department. The system has already filled in the figures. */
 const route = useRoute(); const q = route.query;
-const period = usePeriod(['quarter', 'half', 'year'].includes(q.type) ? q.type : 'quarter'); if (q.year) { period.year.value = Number(q.year); period.number.value = Number(q.number); }
+const period = usePeriod(['week', 'month', 'quarter', 'half', 'year'].includes(q.type) ? q.type : 'quarter'); if (q.year) { period.year.value = Number(q.year); period.number.value = Number(q.number); }
 const dept = ref(Number(q.department) || me.value.department_id || store.state.departments[0]?.id);
 const page = usePage(() => `department-report?${period.query.value}&department_id=${dept.value}`, null);
 watch([period.query, dept], () => page.reload());
@@ -24,7 +24,7 @@ const send = async (now) => { sending.value = true; errors.value = {}; problem.v
 
 <template>
     <div class="d-grid gap-4"><div><h1 class="mb-1">{{ can.admin ? t('Department reports', 'Ripoti za idara') : t('My department’s report', 'Ripoti ya idara yangu') }}</h1><p class="mb-0">{{ t('You write the words. The system adds the figures and joins everything in the KDTC report.', 'Wewe unaandika maelezo. Mfumo unaongeza takwimu na kuunganisha yote kwenye Ripoti ya KDTC.') }}</p></div>
-        <div class="d-grid gap-3"><div v-if="can.admin" style="max-width: 420px"><label class="form-label" for="dr-d">{{ t('Department', 'Idara') }}</label><select id="dr-d" v-model="dept" class="form-select"><option v-for="x in store.state.departments" :key="x.id" :value="x.id">{{ tr(x) }}</option></select></div><PeriodPicker :period="period" :kinds="['quarter', 'half', 'year']" /></div>
+        <div class="d-grid gap-3"><div v-if="can.admin" style="max-width: 420px"><label class="form-label" for="dr-d">{{ t('Department', 'Idara') }}</label><select id="dr-d" v-model="dept" class="form-select"><option v-for="x in store.state.departments" :key="x.id" :value="x.id">{{ tr(x) }}</option></select></div><PeriodPicker :period="period" :kinds="['week', 'month', 'quarter', 'half', 'year']" /></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="d">
             <div v-if="d.closed" class="card"><div class="card-body">{{ t('The KDTC report of this period is completed, so this can no longer be changed.', 'Ripoti ya KDTC ya kipindi hiki imekamilishwa, hivyo haiwezi kubadilishwa tena.') }}</div></div>

@@ -284,7 +284,8 @@ class Sources
     private function bills(string $status = 'paid')
     {
         return Expense::with('project:id,name_sw,name_en', 'department:id,name_sw,name_en')->where('status', $status)->when($status === 'paid', fn ($q) => $q->whereBetween('paid_on', [$this->a, $this->b]))
-            ->when($this->by['project'] ?? null, fn ($q, $id) => $id === 'none' ? $q->whereNull('project_id') : $q->where('project_id', $id))->when($this->by['fund'] ?? null, fn ($q, $id) => $q->where('fund_id', $id))->when($this->by['department'] ?? null, fn ($q, $id) => $q->where('department_id', $id))->orderByDesc('paid_on')->orderByDesc('id');
+            ->when($this->by['project'] ?? null, fn ($q, $id) => $id === 'none' ? $q->whereNull('project_id') : $q->where('project_id', $id))->when($this->by['fund'] ?? null, fn ($q, $id) => $q->where('fund_id', $id))->when($this->by['department'] ?? null, fn ($q, $id) => $q->where('department_id', $id))
+            ->when($this->by['kind'] ?? null, fn ($q, $k) => $k === 'none' ? $q->whereNull('category') : $q->where('category', $k))->orderByDesc('paid_on')->orderByDesc('id');
     }
 
     private function bill(Expense $e, int $sign = 1): array { return $this->row($e->description, [$e->project ? $this->w($e->project) : null, $e->department ? $this->w($e->department) : null], $e->paid_on ?? $e->created_at, $sign * $e->amount); }

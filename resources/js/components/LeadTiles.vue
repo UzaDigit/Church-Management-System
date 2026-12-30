@@ -22,6 +22,7 @@ const tiles = computed(() => { const c = can.value; const own = c.department && 
     [c.care, 'care', t('Follow up', 'Ufuatiliaji')],
     [own, 'tasks', t('Give a task', 'Toa kazi'), { new: 1 }],
     [own && !c.finance, 'expenses', t('Request money', 'Omba fedha'), { new: 1 }],
+    [c.accounting, 'accounting', t('Accounting', 'Uhasibu')],
     [c.seeFinance, 'accounts', t('Accounts', 'Akaunti')],
     [c.seeFinance, 'statement', t('Money reports', 'Ripoti za fedha')],
     [c.absences, 'absence-list', t('Not attending', 'Watakaokosa')],
