@@ -8,7 +8,7 @@ import { t, tr } from '../i18n';
 import { useMenu } from '../menu';
 import { MENU_ICONS as M } from '../menuIcons';
 /** The menu: two parts for those who lead, groups that open and close, a search, and the account at the foot. */
-defineProps({ ready: Boolean }); defineEmits(['close']);
+defineProps({ ready: Boolean }); const emit = defineEmits(['close']);
 const route = useRoute(); const router = useRouter();
 const { groups, pages } = useMenu();
 const leads = computed(() => groups.value.some((g) => g.lead));
@@ -24,7 +24,8 @@ watch(() => route.name, (name) => {
     open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['main', 'work', 'faith', 'family', 'serve'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
     nextTick(() => list.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }));
 }, { immediate: true });
-const go = (z) => { zone.value = z; if (z === 'lead' && !part.value.some((g) => open.value[g.key])) open.value = { ...open.value, [part.value[0].key]: true }; nextTick(() => { if (list.value) list.value.scrollTop = 0; }); };
+// Changing the part also opens its first page: Home, or Overview (for a leader who is not an administrator, the first page they may open).
+const go = (z) => { zone.value = z; const g = part.value[0]; open.value = { ...open.value, [g.key]: true }; nextTick(() => { if (list.value) list.value.scrollTop = 0; }); router.push({ name: g.items[0].to }); emit('close'); };
 const q = ref(''); const found = computed(() => { const w = q.value.trim().toLowerCase(); return w ? pages.value.filter((p) => p.label.toLowerCase().includes(w)) : null; });
 const first = () => { if (found.value?.[0]) router.push({ name: found.value[0].to }); };
 watch(() => route.fullPath, () => { q.value = ''; account.value = false; });
