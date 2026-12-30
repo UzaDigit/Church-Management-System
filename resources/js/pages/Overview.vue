@@ -17,7 +17,7 @@ import { MONEY, moneyRows } from '../charts';
 const r = computed(() => store.state.reports);
 const span = (m) => [`${m}-01`, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10)];
 const flows = computed(() => MONEY().map((x, k) => ({ ...x, src: (i) => src(k ? 'spent' : 'income', {}, ...span(r.value.months[i].month)) })));
-const dates = useDates('month'); const sums = usePage(() => `overview?${asQuery(dates.value)}`, {}); watch(dates, sums.reload); const n = (k, f = String) => (sums.data[k] === undefined ? '…' : f(sums.data[k])); const S = (k) => src(k, {}, dates.value.from, dates.value.to);
+const dates = useDates('day'); const sums = usePage(() => `overview?${asQuery(dates.value)}`, {}); watch(dates, sums.reload); const n = (k, f = String) => (sums.data[k] === undefined ? '…' : f(sums.data[k])); const S = (k) => src(k, {}, dates.value.from, dates.value.to);
 const deep = ref(false); const news = ref(null);
 </script>
 

@@ -6,7 +6,7 @@ import { word } from '../labels';
 import { asQuery, useDates } from '../dates';
 import { date, t, tr, weekday } from '../i18n';
 /** For the leaders: who said they will not come, event by event. */
-const past = ref(false); const dates = useDates('month'); const page = usePage(() => `absences/all?${past.value ? asQuery(dates.value) : ''}`, { today: '', list: [] }); watch([past, dates], page.reload);
+const past = ref(false); const dates = useDates('week', -1); const page = usePage(() => `absences/all?${past.value ? asQuery(dates.value) : ''}`, { today: '', list: [] }); watch([past, dates], page.reload);
 const rows = computed(() => { const list = page.data.list.filter((x) => (x.last < page.data.today) === past.value); return past.value ? [...list].reverse() : list; });
 </script>
 

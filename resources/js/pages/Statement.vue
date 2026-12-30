@@ -1,11 +1,11 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { me, usePage } from '../store';
-import { date, locale, t, today } from '../i18n';
+import { date, locale, t } from '../i18n';
 import { periodName, printAs } from '../period';
 import { asQuery, inWords, useDates } from '../dates';
 import StatementBody from '../components/StatementBody.vue';
-const dates = useDates('month', Number(today().slice(8)) <= 7 ? -1 : 0);   // in the first week, the month that has just ended
+const dates = useDates('day');
 const query = computed(() => asQuery(dates.value));
 const page = usePage(() => `statement?${query.value}`, null);
 watch(query, () => page.reload());

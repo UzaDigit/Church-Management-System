@@ -21,7 +21,7 @@ const move = useForm({ from_id: null, to_id: null, amount: '', moved_on: today()
 const sendMove = async () => { if (await move.send('POST', 'account-moves')) { moving.value = false; page.reload(); } };
 const undo = async (m) => { if (await ask(t(`Cancel this transfer of ${money(m.amount)}? The balances go back.`, `Ufute uhamisho huu wa ${money(m.amount)}? Salio zitarudi zilivyokuwa.`)) && await act('DELETE', `account-moves/${m.id}`)) page.reload(); };
 // Statement of one account
-const seeing = ref(null); const dates = useDates('month');
+const seeing = ref(null); const dates = useDates('day');
 const book = usePage(() => (seeing.value ? `accounts/${seeing.value.id}/ledger?${asQuery(dates.value)}` : ''), null);
 watch(dates, () => book.reload());
 const see = (a) => { seeing.value = a; book.data = null; book.reload(); };
