@@ -23,6 +23,10 @@ import ChatToast from '../components/chat/ChatToast.vue';
 import { chat, start, stop } from '../chat';
 const route = useRoute();
 const menu = ref(false);
+// On a wide screen the menu stands beside the page. The three lines hide it and bring it back, and this device remembers.
+const saved = () => { try { return localStorage.getItem('kdtc-menu') === 'hidden'; } catch { return false; } };
+const away = ref(saved()); const wide = window.matchMedia('(min-width: 992px)');
+const lines = () => { if (!wide.matches) { menu.value = true; return; } away.value = !away.value; try { localStorage.setItem('kdtc-menu', away.value ? 'hidden' : 'shown'); } catch { /* not remembered */ } };
 watch(() => route.fullPath, () => { menu.value = false; });
 watch(menu, (on) => { document.body.style.overflow = on ? 'hidden' : ''; });
 // Logging out takes the open menu away with the whole page: let the next page scroll again.
@@ -40,11 +44,11 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
 </script>
 
 <template>
-    <div v-if="me" class="shell" :class="{ full, talk: full && route.params.id }">
+    <div v-if="me" class="shell" :class="{ full, away, talk: full && route.params.id }">
         <div v-if="menu" class="shade d-lg-none" @click="menu = false"></div>
         <aside class="side" :class="{ open: menu }" @keydown.esc="menu = false"><SideMenu :ready="ready" @close="menu = false" /></aside>
         <div class="work">
-            <header class="bar sticky-top"><button type="button" class="top-btn d-lg-none" :aria-label="t('Menu', 'Menyu')" @click="menu = true"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><button v-if="ready" type="button" class="top-btn" :class="{ on: route.name === 'notices' }" :aria-expanded="route.name === 'notices'" :aria-label="route.name === 'notices' ? t('Close the notices', 'Funga taarifa') : t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')" @click="bell"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></button><ThemeSwitch /><LangSwitch /></header>
+            <header class="bar sticky-top"><button type="button" class="top-btn" :aria-label="t('Menu', 'Menyu')" :title="t('Show or hide the menu', 'Onyesha au ficha menyu')" @click="lines"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><button v-if="ready" type="button" class="top-btn" :class="{ on: route.name === 'notices' }" :aria-expanded="route.name === 'notices'" :aria-label="route.name === 'notices' ? t('Close the notices', 'Funga taarifa') : t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')" @click="bell"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></button><ThemeSwitch /><LangSwitch /></header>
             <main :class="full ? '' : 'p-3 p-lg-4'">
                 <template v-if="me.status === 'pending'"><div class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><PhoneCheck class="mt-3" /><SalvationCard v-if="me.about?.saved === 'no'" class="mt-3" /></template>
                 <AskAgain v-else-if="me.status === 'declined'" />
@@ -64,7 +68,7 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
 .tabs { position: fixed; inset: auto 0 0; z-index: 1030; display: flex; background: var(--c-card); border-top: 1px solid var(--bs-border-color); } .tabs a { flex: 1; min-width: 0; min-height: 60px; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; border-top: 3px solid transparent; color: var(--t-dim); font-size: .84rem; line-height: 1; font-weight: 700; text-decoration: none; text-align: center; } .tabs .on { color: var(--t-deep); border-color: var(--k-gold); }
 .sign { position: relative; display: block; line-height: 1; } .sign i { position: absolute; left: 60%; top: -7px; font-style: normal; background: var(--k-gold); color: var(--k-ink); border-radius: 10px; min-width: 18px; padding: 2px 5px; font-size: .72rem; line-height: 14px; }
 @media (max-width: 479px) { .bar { gap: .45rem; padding: .5rem .75rem; font-size: 1.05rem; } }
-@media (min-width: 992px) { .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); } .side, .side.open { position: sticky; inset: 0 auto auto auto; z-index: 1; width: auto; height: 100vh; transform: none; visibility: visible; transition: none; box-shadow: none; } }
+@media (min-width: 992px) { .shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); } .side, .side.open { position: sticky; inset: 0 auto auto auto; z-index: 1; width: auto; height: 100vh; transform: none; visibility: visible; transition: none; box-shadow: none; } .away { grid-template-columns: minmax(0, 1fr); } .away .side { display: none; } .away:not(.full) main { margin-inline: auto; } }
 .shell.full { min-height: 0; } .full .work { display: flex; flex-direction: column; height: calc(var(--view, 100dvh) - 61px); min-height: 0; } .full main { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: column; padding: 0 !important; } .full.talk .work { height: var(--view, 100dvh); } .full.talk .tabs { display: none; } .full .bar { position: static; }
 @media (max-width: 991px) { .full.talk .bar { display: none; } } @media (min-width: 992px) { .full .work, .full.talk .work { height: var(--view, 100vh); } }
 .to-chat { position: fixed; right: 26px; bottom: 28px; z-index: 1030; }
