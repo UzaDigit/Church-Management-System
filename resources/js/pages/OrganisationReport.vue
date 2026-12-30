@@ -60,7 +60,7 @@ const reopen = async () => { if (await ask(t('Reopen this report? Its figures wi
 
         <div v-if="d && !editing && panel === 'parts'" class="card d-print-none"><div class="card-body d-grid gap-3"><div><h2 class="h5 mb-1">{{ t('Which parts should appear?', 'Sehemu zipi zionekane?') }}</h2><p class="text-secondary mb-0">{{ t('Your choice applies to the page below, the PDF and the Word document.', 'Chaguo lako linahusu ukurasa ulio hapa chini, PDF na hati ya Word.') }}</p></div><ReportParts v-model="parts" :all="d.all_parts" /></div></div>
         <DepartmentBoard v-if="d && !editing && panel === 'departments'" :key="title" class="d-print-none" :period="key()" :closed="!!d.completed_on" @changed="page.reload()" />
-        <ReportSigners v-if="d && !editing && (panel === 'sign' || (panel === 'share' && !ready))" :key="title + panel" class="d-print-none" :d="d" :period="key()" :title="title" :sharing="panel === 'share'" @changed="page.reload()" @complete="complete" />
+        <ReportSigners v-if="d && !editing && (panel === 'sign' || (panel === 'share' && !ready))" :key="title + panel" class="d-print-none" :d="d" :period="key()" :title="title" :sharing="panel === 'share'" @changed="page.reload()" @complete="complete" @exit="panel = null" />
         <div v-if="d && !editing && panel === 'share' && !ready" class="blurred d-print-none" inert aria-hidden="true"><ReportShare :key="title" :period="key()" :title="title" :start="parts" /></div>
         <ReportShare v-if="d && !editing && panel === 'share' && ready" :key="title + 'open'" class="d-print-none" :period="key()" :title="title" :start="parts" />
 

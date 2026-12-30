@@ -5,7 +5,7 @@ import { date, t, tr } from '../i18n';
 import Icon from './Icon.vue';
 /** Who must sign the KDTC report, who has, and a notification for those who have not. Until all have, sharing stays closed. */
 const props = defineProps({ d: Object, period: Object, title: String, sharing: Boolean });
-const emit = defineEmits(['changed', 'complete']);
+const emit = defineEmits(['changed', 'complete', 'exit']);
 const people = computed(() => store.state.members.filter((u) => u.status === 'active').sort((a, b) => a.name.localeCompare(b.name)));
 const phone = (id) => store.state.members.find((u) => u.id === id)?.phone;
 const ROLES = () => [t('Prepared by', 'Imeandaliwa na'), t('Approved by', 'Imeidhinishwa na')];
@@ -30,7 +30,7 @@ const wa = (s) => `https://wa.me/${phone(s.user_id).replace(/\D/g, '')}?text=${e
 
         <div v-else><div v-for="s in d.signatures" :key="s.id" class="list-row"><div class="d-flex align-items-center gap-3"><div class="ink"><img v-if="s.image" :src="s.image" :alt="t('Signature of ', 'Saini ya ') + s.name"></div><div><b>{{ s.name }}</b><div class="small text-secondary">{{ tr(s, 'role') }}</div><span class="badge" :class="s.signed ? 'b-ok' : 'b-wait'">{{ s.signed ? t('Signed ', 'Amesaini ') + date(s.signed) : t('Has not signed', 'Bado hajasaini') }}</span><span v-if="!s.signed && s.asked" class="small text-secondary"> {{ t('told ', 'ametaarifiwa ') + date(s.asked) }}</span></div></div>
                 <div v-if="!s.signed && d.completed_on" class="d-flex flex-wrap gap-2"><RouterLink v-if="s.user_id === me.id" class="btn btn-sm btn-gold" to="/app/sign-reports">{{ t('Sign now', 'Saini sasa') }}</RouterLink><template v-else><button class="btn btn-sm btn-primary" :disabled="store.busy" @click="remind(s)">{{ t('Send notification', 'Mtumie taarifa') }}</button><a v-if="phone(s.user_id)" class="btn btn-sm btn-primary wa" :href="wa(s)" target="_blank" rel="noopener"><Icon name="whatsapp" :size="17" /> WhatsApp</a></template></div></div>
-            <button type="button" class="btn btn-sm btn-outline-primary mt-3" @click="choosing = true">{{ t('Change who signs', 'Badili wanaosaini') }}</button></div>
+            <div class="d-flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-sm btn-primary" @click="emit('exit')">{{ t('Exit', 'Funga') }}</button><button type="button" class="btn btn-sm btn-outline-primary" @click="choosing = true">{{ t('Change who signs', 'Badili wanaosaini') }}</button></div></div>
     </div></div>
 </template>
 
