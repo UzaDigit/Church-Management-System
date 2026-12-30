@@ -1,5 +1,6 @@
 <script setup>
 import { computed, getCurrentInstance, ref } from 'vue';
+import AbsenceBox from './AbsenceBox.vue';
 import MeetingLink from './MeetingLink.vue';
 import { act, ask, department, load, store } from '../store';
 import { clock, date, t, today, tr, weekday } from '../i18n';
@@ -7,7 +8,7 @@ const props = defineProps({ activity: Object });
 const emit = defineEmits(['edit']);
 const editable = !!getCurrentInstance().vnode.props?.onEdit;   // only where the page can open the form
 const a = computed(() => props.activity);
-const open = ref(false);
+const open = ref(false); const away = ref(false);
 const ids = ref([]);
 const everyone = ref(false);
 const listed = computed(() => store.state.people.filter((p) => everyone.value || a.value.going_ids.includes(p.id) || a.value.attended_ids.includes(p.id)));
@@ -27,7 +28,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button v-if="a.upcoming" class="btn btn-sm" :class="a.going ? 'btn-primary' : 'btn-outline-primary'" :disabled="store.busy" @click="act('POST', `activities/${a.id}/going`, { going: !a.going })">{{ a.going ? '✓ ' : '' }}{{ t('I will attend', 'Nitahudhuria') }}</button>
-            <RouterLink v-if="a.upcoming && !a.going" class="btn btn-sm" :class="a.away ? 'btn-gold' : 'btn-outline-primary'" :to="{ name: 'absences', query: { event: a.id } }">{{ a.away ? '✓ ' : '' }}{{ t('I will not attend', 'Sitahudhuria') }}</RouterLink>
+            <button v-if="a.upcoming && !a.going" type="button" class="btn btn-sm" :class="a.away ? 'btn-gold' : 'btn-outline-primary'" @click="away = true">{{ a.away ? '✓ ' : '' }}{{ t('I will not attend', 'Sitahudhuria') }}</button>
             <span v-if="!a.upcoming && a.attended" class="badge b-ok align-self-center">{{ t('You attended', 'Ulihudhuria') }}</span>
             <RouterLink v-if="a.album" class="btn btn-sm btn-outline-primary" :to="{ name: 'gallery', params: { id: a.album } }">{{ t('See the pictures', 'Ona picha') }}</RouterLink><RouterLink v-else-if="a.can_manage && !a.month_only && a.starts_on <= today()" class="btn btn-sm btn-outline-primary" :to="{ name: 'gallery', query: { event: a.id } }">{{ t('Add pictures', 'Weka picha') }}</RouterLink>
             <template v-if="a.can_manage">
@@ -36,6 +37,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
                 <button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Remove', 'Ondoa') }}</button>
             </template>
         </div>
+        <AbsenceBox v-if="away" :activity="a" @close="away = false" />
         <AppModal v-if="open" :title="t('Attendance', 'Mahudhurio') + ': ' + tr(a, 'title')" @close="open = false">
             <form @submit.prevent="saveAttendance">
                 <p class="text-secondary">{{ date(a.starts_on) }} · {{ ids.length }} {{ t('marked', 'wamewekwa alama') }}</p>

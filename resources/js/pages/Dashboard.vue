@@ -5,6 +5,7 @@ import { money, named, t, today, tr } from '../i18n';
 import { src } from '../source';
 import { rule } from '../labels';
 import ClassSteps from '../components/ClassSteps.vue';
+import AbsenceBox from '../components/AbsenceBox.vue';
 import FirstSteps from '../components/FirstSteps.vue';
 import KpiBox from '../components/KpiBox.vue';
 import { answer } from '../about';
@@ -15,7 +16,7 @@ import ContributionForm from '../components/ContributionForm.vue';
 // Nothing yet, or a year since the member last looked at them (age group, work and family change).
 const missing = computed(() => Object.entries(store.state.public.about).some(([k, q]) => (q.place ? k !== 'street' : q.need && !q.off && !q.apart) && !answer(k, me.value.about)));
 const ask = computed(() => missing.value || Date.now() - new Date(me.value.about.on) > 365 * 864e5);
-const giving = ref(false);
+const giving = ref(false); const away = ref(false);
 const cert = ref(null);
 const total = computed(() => store.state.my_contributions.filter((c) => c.status === 'confirmed').reduce((s, c) => s + c.amount, 0));
 const next = computed(() => store.state.activities.filter((a) => a.upcoming).slice(0, 3));
@@ -23,7 +24,7 @@ const next = computed(() => store.state.activities.filter((a) => a.upcoming).sli
 
 <template>
     <div class="d-grid gap-4">
-        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Welcome', 'Karibu') }}, {{ me.name }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="giving = true">{{ t('Contribute', 'Changia') }}</button><RouterLink class="btn btn-outline-primary" :to="{ name: 'absences' }">{{ t('I will not attend', 'Sitahudhuria') }}</RouterLink><RouterLink class="btn btn-outline-primary" :to="{ name: 'testimonies', query: { new: 1 } }">{{ t('Share a testimony', 'Toa ushuhuda') }}</RouterLink></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Welcome', 'Karibu') }}, {{ me.name }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="giving = true">{{ t('Contribute', 'Changia') }}</button><button type="button" class="btn btn-outline-primary" @click="away = true">{{ t('I will not attend', 'Sitahudhuria') }}</button><AbsenceBox v-if="away" @close="away = false" /><RouterLink class="btn btn-outline-primary" :to="{ name: 'testimonies', query: { new: 1 } }">{{ t('Share a testimony', 'Toa ushuhuda') }}</RouterLink></div></div>
         <FirstSteps :details="!missing" />
         <div v-if="ask && !missing" class="card tell"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2"><div><b>{{ t('Are your details still right?', 'Je, taarifa zako bado ni sahihi?') }}</b><div>{{ t('Two minutes, and KDTC can serve you better.', 'Dakika mbili tu, ili KDTC ikuhudumie vizuri zaidi.') }}</div></div><RouterLink class="btn btn-dark" :to="{ name: 'profile', hash: '#about' }">{{ t('Fill in', 'Jaza sasa') }}</RouterLink></div></div>
         <RouterLink class="journey" :to="{ name: 'journey' }"><span aria-hidden="true">🧭</span><div><b>{{ t('Short journey of salvation', 'Safari Fupi ya Wokovu') }}</b><small>{{ me.about?.saved === 'yes' ? t('Go back to the foundation: four short stops, five minutes', 'Rudi kwenye msingi: vituo vinne vifupi, dakika tano') : t('Four short stops, five minutes. Everyone is welcome', 'Vituo vinne vifupi, dakika tano. Kila mtu anakaribishwa') }}</small></div></RouterLink>
