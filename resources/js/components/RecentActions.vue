@@ -3,9 +3,11 @@ import { reactive, ref, watch } from 'vue';
 import ActionList from './ActionList.vue';
 import { api, usePage } from '../store';
 import { make, useDates } from '../dates';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 /** The latest actions, and the whole history in a window: by kind, by words, forty at a time. */
 const page = usePage('audit', { rows: [], more: false });
+// The server writes these words, so another language is a new question.
+watch(() => locale.lang, page.reload);
 const open = ref(false); const all = reactive({ rows: [], more: false, kind: '', q: '', busy: false, problem: '' });
 const KINDS = () => [['', t('All', 'Zote')], ['people', t('People', 'Watu')], ['money', t('Money', 'Fedha')], ['teaching', t('Teaching', 'Mafundisho')], ['site', t('Website', 'Tovuti')], ['reports', t('Reports', 'Ripoti')], ['settings', t('Settings', 'Mipangilio')]];
 const dates = useDates(); let turn = 0;

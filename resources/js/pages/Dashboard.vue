@@ -28,7 +28,7 @@ const giving = ref(false); const away = ref(false);
 const cert = ref(null);
 const total = computed(() => store.state.my_contributions.filter((c) => c.status === 'confirmed').reduce((s, c) => s + c.amount, 0));
 const walk = computed(() => store.state.walk);
-const TILES = [['activities', t('Calendar', 'Kalenda')], ['prayer', t('Ask for prayer', 'Omba maombi')], ['testimonies', t('Share a testimony', 'Toa ushuhuda'), { new: 1 }], ['home-groups', t('My group', 'Kikundi changu')]];
+const TILES = computed(() => [['activities', t('Calendar', 'Kalenda')], ['prayer', t('Ask for prayer', 'Omba maombi')], ['testimonies', t('Share a testimony', 'Toa ushuhuda'), { new: 1 }], ['home-groups', t('My group', 'Kikundi changu')]]);
 // The ten weeks of the journey are counted on the member; the other classes each by themselves. What is finished comes last.
 const row = (id, name, n, total, needed, graduated, passed) => ({ id, name, n, total, graduated, words: graduated ? t('You have graduated ✓', 'Umehitimu ✓') : n < needed ? t(`${n} of ${total} lessons. ${needed - n} more to graduate`, `Masomo ${n} kati ya ${total}. Bado ${needed - n} ili uhitimu`) : passed ? t('Lessons and test done', 'Masomo na jaribio yamekamilika') : t(`${n} of ${total} lessons. The test is left`, `Masomo ${n} kati ya ${total}. Limebaki jaribio`) });
 const classes = computed(() => [...store.state.my_classes.map((c) => row(c.id, named(c), c.weeks.length, c.lessons, c.needed, !!c.graduated_on, c.passed)), row(null, t('Purpose Discovery Journey', 'Safari ya Kugundua Kusudi'), Math.min(10, me.value.weeks_completed), 10, rule('graduate_weeks'), !!me.value.completed_on, false)].sort((a, b) => a.graduated - b.graduated));

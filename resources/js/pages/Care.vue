@@ -14,7 +14,7 @@ const send = async () => { if (await form.send('POST', 'care')) { open.value = f
 const giving = ref(null); const give = useForm({ assigned_to: null }); const assign = async () => { if (await give.send('PUT', `care/${giving.value.id}`)) { giving.value = null; page.reload(); } };
 const finish = async () => { if (await end.send('POST', `care/${closing.value.id}/finish`)) { closing.value = null; page.reload(); } };
 const finishing = (f) => { end.reset({ outcome: f.outcome ?? '', result: f.result ?? null }); closing.value = f; };
-const results = options(RESULTS).filter((o) => o.value !== 'none');
+const results = computed(() => options(RESULTS).filter((o) => o.value !== 'none'));
 const people = computed(() => page.data.people.map((p) => ({ value: p.id, label: p.name })));
 // Nobody follows up themselves.
 const others = (id) => people.value.filter((p) => p.value !== id);
