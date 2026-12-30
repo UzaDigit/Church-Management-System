@@ -4,6 +4,8 @@ import { api, can, usePage } from '../store';
 import { custom } from '../dates';
 import { date, locale, t, today } from '../i18n';
 import { printAs } from '../period';
+import SignBox from './SignBox.vue';
+import Signatures from './Signatures.vue';
 import AnalyticsSection from './AnalyticsSection.vue';
 /** Advanced analytics: a page of its own (Reports.vue), and inside the admin's overview, where one's own figures are left out. App\Services\Analytics gives one section at a time, always with the same length of time before it. */
 const props = defineProps({ inside: Boolean });
@@ -17,7 +19,8 @@ const TABS = computed(() => [['mine', can.value.analytics.length > 1 ? t('My own
 const d = computed(() => page.data);
 // Downloading: all sections or some, as PDF (the browser's own print window), Word or Excel.
 const saving = ref(false); const chosen = ref([]); const busy = ref(false); const problem = ref(''); const every = ref(null);
-const start = () => { chosen.value = TABS.value.map((x) => x[0]); problem.value = ''; saving.value = true; };
+const people = ref([]);
+const start = () => { people.value = []; const shared = TABS.value.map((x) => x[0]).filter((k) => k !== 'mine'); chosen.value = shared.length ? shared : ['mine']; problem.value = ''; saving.value = true; };
 const file = (kind) => `/export/analytics.${kind}?from=${from.value}&to=${to.value}&sections=${chosen.value.join(',')}&lang=${locale.lang}`;
 const pdf = async () => {
     busy.value = true; problem.value = '';
@@ -43,10 +46,12 @@ watch([tab, from, to], () => { every.value = null; });
 
         <AnalyticsSection v-if="d" class="d-one" :data="d" />
         <!-- For "all in one PDF": measured at the width of the paper, seen only on it. -->
-        <div v-if="every" class="paper" aria-hidden="true"><h1>{{ t('Analytical report', 'Ripoti ya uchambuzi') }}</h1><p>{{ date(every[0].data.from) }} – {{ date(every[0].data.to) }}</p><section v-for="x in every" :key="x.key"><h2>{{ x.title }}</h2><AnalyticsSection :data="x.data" /></section></div>
+        <div v-if="every" class="paper" aria-hidden="true"><h1>{{ t('Analytical report', 'Ripoti ya uchambuzi') }}</h1><p>{{ date(every[0].data.from) }} – {{ date(every[0].data.to) }}</p><section v-for="x in every" :key="x.key"><h2>{{ x.title }}</h2><AnalyticsSection :data="x.data" /></section><Signatures v-if="people.length" :people="people" /></div>
 
         <AppModal v-if="saving" :title="t('Download the analytics', 'Pakua uchambuzi')" @close="saving = false"><div class="d-grid gap-4"><fieldset v-if="TABS.length > 1"><legend class="form-label fs-6">{{ t('What to include', 'Nini kiwepo') }}</legend><div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm" :class="chosen.length === TABS.length ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = TABS.map((x) => x[0])">{{ t('All sections', 'Sehemu zote') }}</button><button type="button" class="btn btn-sm" :class="chosen.length === 1 && chosen[0] === tab ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = [tab]">{{ t('Only this one', 'Hii tu') }}</button></div><div v-for="[k, name] in TABS" :key="k" class="form-check"><input :id="'an-' + k" v-model="chosen" type="checkbox" class="form-check-input" :value="k"><label class="form-check-label" :for="'an-' + k">{{ name }}</label></div></fieldset>
             <p class="mb-0 text-secondary">{{ date(from) }} – {{ date(to) }}. {{ t('PDF has the charts. Excel is for working with the figures.', 'PDF ina chati. Excel ni ya kufanyia kazi takwimu.') }}</p><p v-if="problem" class="text-danger mb-0">{{ problem }}</p>
+            <p v-if="chosen.length > 1 && chosen.includes('mine')" class="mb-0">{{ t('To sign, untick “My own”. A signed report has only the figures of KDTC.', 'Ili kusaini, ondoa tiki kwenye “Zangu binafsi”. Ripoti yenye saini ina takwimu za KDTC tu.') }}</p>
+            <SignBox v-if="chosen.length && !chosen.includes('mine')" v-model="people" kind="analytics" :query="`from=${from}&to=${to}&sections=${[...chosen].sort().join(',')}`" />
             <div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length || busy" @click="pdf">{{ busy ? t('Preparing…', 'Inaandaa…') : t('PDF, with charts', 'PDF, yenye chati') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
     </div>
 </template>

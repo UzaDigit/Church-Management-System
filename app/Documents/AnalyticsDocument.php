@@ -237,7 +237,7 @@ class AnalyticsDocument
 
     private function before(array $parts): string { $d = reset($parts); return $this->t('Compared with ', 'Inalinganishwa na ').$this->date($d['before'][0]).' – '.$this->date($d['before'][1]); }
 
-    public function docx(array $parts, string $path): void
+    public function docx(array $parts, string $path, array $signed = []): void
     {
         $title = $this->t('Analytical report', 'Ripoti ya uchambuzi');
         $d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
@@ -259,10 +259,11 @@ class AnalyticsDocument
                 $d->table($x['head'], array_map(fn ($r) => array_map($show, $r), $x['rows']), ['widths' => [$first, ...array_fill(0, $many - 1, (100 - $first) / max(1, $many - 1))], 'left' => $x['left'] ?? 1]);
             }
         }
+        $signed && $d->signed(array_map(fn ($s) => ['image' => base64_decode(substr($s['image'], 22)), 'name' => $s['name'], 'role' => $this->t($s['role_en'], $s['role_sw']), 'day' => $this->date($s['signed'])], $signed));
         $d->save($path);
     }
 
-    public function excel(array $parts, string $path): void
+    public function excel(array $parts, string $path, array $signed = []): void
     {
         $book = new XlsxWriter;
         foreach ($this->sections($parts) as $s) {
@@ -273,6 +274,7 @@ class AnalyticsDocument
             }
             $book->sheet($s['title'], $rows);
         }
+        $signed && $book->sheet($this->t('Signatures', 'Saini'), array_map(fn ($s) => [null, [$this->t($s['role_en'], $s['role_sw']), $s['name'], $this->date($s['signed'])]], $signed));
         $book->save($path);
     }
 

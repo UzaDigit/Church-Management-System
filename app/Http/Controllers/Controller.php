@@ -32,6 +32,16 @@ abstract class Controller
         return $query->when($from, fn ($q) => $q->whereBetween($column, $time ? ["$from 00:00:00", "$to 23:59:59"] : [$from, $to]));
     }
 
+    /** A signature from SignPad.vue, as PNG bytes. */
+    protected function drawing(string $image): string
+    {
+        $bytes = str_starts_with($image, 'data:image/png;base64,') ? base64_decode(substr($image, 22), true) : false;
+        $size = $bytes ? @getimagesizefromstring($bytes) : false;
+        $size && $size[2] === IMAGETYPE_PNG && $size[0] >= 40 && $size[0] <= 2400 && $size[1] <= 1600 || $this->refuse('image', __('Sign in the box again.'));
+
+        return $bytes;
+    }
+
     protected function refuse(string $field, string $message): never
     {
         throw ValidationException::withMessages([$field => $message]);

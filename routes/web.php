@@ -33,6 +33,7 @@ use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\NumberController;
 use App\Http\Controllers\OrganisationReportController;
+use App\Http\Controllers\PaperController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PartnerPageController;
 use App\Http\Controllers\InfoController;
@@ -393,6 +394,12 @@ Route::prefix('api')->group(function () {
         });
         Route::get('source/{kind}', [ReportController::class, 'source'])->middleware('throttle:240,1');
         Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS);
+        Route::prefix('papers/{kind}')->whereIn('kind', ['statement', 'accounting', 'analytics', 'comparison'])->group(function () {
+            Route::get('/', [PaperController::class, 'show']);
+            Route::post('/', [PaperController::class, 'sign'])->middleware('throttle:30,10');
+            Route::delete('/', [PaperController::class, 'unsign']);
+            Route::post('ask', [PaperController::class, 'ask'])->middleware('throttle:20,10');
+        });
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
         Route::get('sign-reports', [ReportSignatureController::class, 'mine']);
         Route::get('sign-reports/{report}', [ReportSignatureController::class, 'open'])->whereNumber('report');

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { act, ask, store, usePage } from '../store';
+import ClassDownload from '../components/ClassDownload.vue';
 import FigureBlocks from '../components/FigureBlocks.vue';
 import { date, named, t } from '../i18n';
 /** For administrators: opens and closes the two tests of every class, and shows what the students knew before it and after it. */
@@ -28,7 +29,7 @@ const flip = async (c, x) => {
         <section v-for="c in rows" :key="c.id" class="card"><div class="card-body"><h2 class="card-title mb-0">{{ named(c) }}</h2><p class="small mb-3">{{ t(`Students: ${c.students}`, `Wanafunzi: ${c.students}`) }}</p>
             <div class="tests"><div v-for="x in TESTS" :key="x.key" class="test" :class="{ on: c[x.key] }"><div><b>{{ x.name() }}</b><span class="badge" :class="c[x.key] ? 'b-ok' : 'b-plain'">{{ c[x.key] ? t('Open', 'Limefunguliwa') : t('Closed', 'Limefungwa') }}</span><small>{{ x.when() }}. {{ t(`Taken by ${c[x.n]}`, `Waliofanya: ${c[x.n]}`) }}</small><template v-if="x.key === 'pre_open' && c.is_open"><small v-if="auto(c)" class="auto">{{ auto(c) }}</small><button v-else type="button" class="btn btn-link p-0 auto" :disabled="store.busy" @click="free(c)">{{ t('Set by hand. Make it automatic', 'Imewekwa kwa mkono. Iwe ya kujiendesha') }}</button></template></div><button type="button" class="btn" :class="c[x.key] ? 'btn-outline-primary' : 'btn-primary'" :disabled="store.busy || (!c[x.key] && (c.missing.length > 0 || !c.is_open))" @click="flip(c, x)">{{ c[x.key] ? t('Close', 'Funga') : t('Open', 'Fungua') }}</button></div></div>
             <p v-if="c.missing.length" class="small text-danger mt-2 mb-0">{{ t(`Lessons without a question: ${c.missing.join(', ')}. Write them first.`, `Masomo yasiyo na swali: ${c.missing.join(', ')}. Yaandike kwanza.`) }}</p>
-            <div class="d-flex flex-wrap gap-2 mt-3"><RouterLink class="btn btn-sm btn-outline-primary" :to="{ name: 'class-questions', params: { id: c.id } }">{{ t('Read the questions', 'Soma maswali') }}</RouterLink><a v-if="c.blocks.length" class="btn btn-sm btn-outline-primary" :href="`/export/class-comparison/${c.id}.docx`">{{ t('Download results in Word', 'Pakua matokeo kwa Word') }}</a></div>
+            <div class="d-flex flex-wrap gap-2 mt-3"><RouterLink class="btn btn-sm btn-outline-primary" :to="{ name: 'class-questions', params: { id: c.id } }">{{ t('Read the questions', 'Soma maswali') }}</RouterLink><ClassDownload v-if="c.blocks.length" :item="c" /></div>
             <details v-if="c.blocks.length" class="mt-3"><summary>{{ t('Results and comparison', 'Matokeo na ulinganisho') }}</summary><p v-if="!c.after" class="note">{{ t('The change appears as soon as a student has also taken the test after the class.', 'Mabadiliko yataonekana mara mwanafunzi akifanya pia jaribio la baada ya darasa.') }}</p><FigureBlocks :blocks="c.blocks" /></details></div></section>
     </div>
 </template>

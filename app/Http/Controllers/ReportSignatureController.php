@@ -82,9 +82,7 @@ class ReportSignatureController extends OrganisationReportController
     public function sign(Request $request, PeriodReport $report)
     {
         $data = $request->validate(['image' => 'required|string|max:400000', 'agree' => 'accepted']);
-        $bytes = str_starts_with($data['image'], 'data:image/png;base64,') ? base64_decode(substr($data['image'], 22), true) : false;
-        $size = $bytes ? @getimagesizefromstring($bytes) : false;
-        $size && $size[2] === IMAGETYPE_PNG && $size[0] >= 40 && $size[0] <= 2400 && $size[1] <= 1600 || $this->refuse('image', __('Sign in the box again.'));
+        $bytes = $this->drawing($data['image']);
         $left = DB::transaction(function () use ($request, $report, $bytes) {
             $row = PeriodReport::lockForUpdate()->findOrFail($report->id);
             abort_unless($row->completed_on, 409, __('Complete the report first. Then it can be signed.'));

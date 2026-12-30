@@ -111,11 +111,11 @@ class TestController extends Controller
     }
 
     /** The comparison of the class in Word. */
-    public function word(Request $request, StudyClass $class)
+    public function word(Request $request, StudyClass $class, \App\Services\Papers $papers)
     {
         abort_unless($request->user()->managesClasses(), 403);
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
-        app(\App\Documents\ReportDocument::class)->improvement(app()->isLocale('sw') ? $class->name : $class->english(), $this->improvement->report($class, $this->test->lessons($class)), $path);
+        app(\App\Documents\ReportDocument::class)->improvement(app()->isLocale('sw') ? $class->name : $class->english(), $this->improvement->report($class, $this->test->lessons($class)), $path, $papers->signed('comparison', $papers->ofClass($class)));
         AuditEntry::record('Downloaded the comparison of a class', $class->name);
 
         return response()->download($path, 'KDTC-kabla-na-baada-'.$class->id.'.docx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->deleteFileAfterSend();

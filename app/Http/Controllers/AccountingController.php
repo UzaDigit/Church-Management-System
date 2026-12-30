@@ -10,6 +10,7 @@ use App\Models\Debt;
 use App\Models\DebtPayment;
 use App\Models\Expense;
 use App\Services\Accounting;
+use App\Services\Papers;
 use App\Support\Choices;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -19,11 +20,13 @@ use Illuminate\Validation\Rule;
 /** The three accounting statements, and the two things only they need: the kinds of the expenses, and the debts. */
 class AccountingController extends Controller
 {
-    public function __construct(private Accounting $books) {}
+    public function __construct(private Accounting $books, private Papers $papers) {}
 
     public function show(Request $request)
     {
-        return $this->books->build(...$this->span($request)) + [
+        $a = $this->books->build(...$this->span($request));
+
+        return $a + ['signatures' => $this->papers->signed('accounting', $this->papers->ofAccounting($a)),
             'unsorted' => Expense::with('project:id,name_sw,name_en')->where('status', 'paid')->whereNull('category')->latest('paid_on')->limit(100)->get()->map(fn ($e) => $e->only(['id', 'description', 'amount', 'paid_on', 'project_id'])),
             'debts' => Debt::with(['payments.account:id,name', 'account:id,name'])->orderBy('began_on')->orderBy('id')->get()->map(fn (Debt $d) => $d->only(['id', 'kind', 'name', 'amount', 'began_on', 'due_on', 'note']) + ['account' => $d->account?->name, 'left' => $d->amount - $d->payments->sum('amount'), 'payments' => $d->payments->map(fn ($p) => $p->only(['id', 'amount', 'paid_on']) + ['account' => $p->account->name])]),
         ];
@@ -44,6 +47,7 @@ class AccountingController extends Controller
         // parts=income,cash,balance: the statements that were chosen; without it, all three.
         $parts = array_values(array_intersect(Accounting::STATEMENTS, explode(',', (string) $request->query('parts', '')))) ?: Accounting::STATEMENTS;
         $data = ['parts' => $parts] + $this->books->build(...$this->span($request));
+        $data['signatures'] = $this->papers->signed('accounting', $this->papers->ofAccounting($data));
         $names = ['income' => 'mapato-na-matumizi', 'cash' => 'mtiririko-wa-fedha', 'balance' => 'mizania'];
         $name = count($parts) === 3 ? 'uhasibu' : implode('-', array_map(fn ($p) => $names[$p], $parts));
         $path = tempnam(sys_get_temp_dir(), 'kdtc');

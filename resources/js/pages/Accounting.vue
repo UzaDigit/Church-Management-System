@@ -8,6 +8,8 @@ import { signed } from '../charts';
 import { periodName, printAs } from '../period';
 import BooksTable from '../components/BooksTable.vue';
 import Debts from '../components/Debts.vue';
+import SignBox from '../components/SignBox.vue';
+import Signatures from '../components/Signatures.vue';
 import PartTabs from '../components/PartTabs.vue';
 /** Income statement, cash flow and balance sheet, made from what is already recorded (App\Services\Accounting). */
 const dates = useDates(); const query = computed(() => asQuery(dates.value));
@@ -39,7 +41,7 @@ const sort = async (e, kind) => { if (kind && await act('PUT', `expenses/${e.id}
                 <BooksTable :rows="a[k]" :columns="k === 'balance' ? days : flow" :spans="k === 'balance' ? null : spans" />
                 <p v-if="k === 'balance'" class="agree" :class="{ bad: !a.agrees }">{{ a.agrees ? t('✓ It balances: what KDTC has equals its debts and net assets.', '✓ Mizania inalingana: mali zote ni sawa na madeni pamoja na mali halisi.') : t('The two sides do not agree. Tell the system administrator.', 'Pande mbili hazilingani. Mjulishe msimamizi wa mfumo.') }}</p>
                 <ul class="notes"><li v-for="n in a.notes" :key="n.en">{{ t(n.en, n.sw) }}</li></ul>
-                <div class="row signs d-none d-print-flex"><div class="col-6"><span></span>{{ t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)') }}</div><div class="col-6"><span></span>{{ t('Approved by', 'Imeidhinishwa na') }}</div></div><p class="d-none d-print-block small mt-2 mb-0">{{ t('Made on', 'Imetolewa') }} {{ date(a.made_on) }}, {{ me.name }}</p></div></article>
+                <Signatures :people="a.signatures" :class="{ 'd-none d-print-grid': !a.signatures.length }" /><p class="d-none d-print-block small mt-2 mb-0">{{ t('Made on', 'Imetolewa') }} {{ date(a.made_on) }}, {{ me.name }}</p></div></article>
             <section v-if="part === 'income' && a.unsorted.length && can.finance" class="card d-print-none sort"><div class="card-body"><h2 class="card-title mb-1">{{ t('Choose the kind of these expenses', 'Weka aina ya matumizi haya') }} ({{ a.unsorted.length }})</h2><p class="mb-2">{{ t('They are counted already. The kind puts them on the right line; property goes to the balance sheet.', 'Tayari yamehesabiwa. Aina inayaweka kwenye mstari wake; mali iliyonunuliwa inaenda kwenye mizania.') }}</p>
                 <div v-for="e in a.unsorted" :key="e.id" class="list-row"><div><b>{{ e.description }}</b><div class="small text-secondary">{{ date(e.paid_on) }}</div></div><b class="num">{{ money(e.amount) }}</b><select class="form-select" :aria-label="t('Kind: ', 'Aina: ') + e.description" :disabled="store.busy" @change="sort(e, $event.target.value)"><option value="">{{ t('Choose the kind', 'Chagua aina') }}</option><option v-for="o in choices('expense_kinds')" :key="o.value" :value="o.value">{{ o.label }}</option></select></div></div></section>
             <Debts v-if="part === 'debts'" class="d-print-none" :rows="a.debts" @changed="page.reload()" />
@@ -47,13 +49,13 @@ const sort = async (e, kind) => { if (kind && await act('PUT', `expenses/${e.id}
         </template>
         <AppModal v-if="saving" :title="t('Download', 'Pakua')" @close="saving = false"><div class="d-grid gap-4"><fieldset><legend class="form-label fs-6">{{ t('Which statements?', 'Taarifa zipi?') }}</legend>
             <label class="pick all"><input type="checkbox" class="form-check-input" :checked="chosen.length === 3" :indeterminate="chosen.length > 0 && chosen.length < 3" @change="chosen = $event.target.checked ? [...ALL] : []"><b>{{ t('All three', 'Zote tatu') }}</b></label><label v-for="(name, k) in NAMES()" :key="k" class="pick"><input v-model="chosen" type="checkbox" class="form-check-input" :value="k"><span>{{ name }}</span></label></fieldset>
-            <p class="mb-0 text-secondary">{{ title }}</p><div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
+            <p class="mb-0 text-secondary">{{ title }}</p><SignBox kind="accounting" :query="query" @changed="page.reload()" /><div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
     </div>
 </template>
 
 <style scoped>
 .pick { display: flex; align-items: center; gap: .8rem; min-height: 48px; border-top: 1px solid var(--c-line); cursor: pointer; } .pick.all { border: 0; } .pick input { flex: none; margin: 0; }
 .whole { grid-template-columns: minmax(0, 1fr); } .sheet { display: none; } .sheet.on { display: block; } header { display: flex; align-items: center; gap: .9rem; padding-bottom: .9rem; margin-bottom: 1rem; border-bottom: 3px solid var(--k-gold); line-height: 1.25; } header h2 { font-size: 1.5rem; margin: 0; } header span { color: var(--t-dim); }
-.agree { margin: 1rem 0 0; font-weight: 700; color: var(--t-act); } .agree.bad { color: var(--t-bad); } .notes { margin: 1rem 0 0; padding-left: 1.1rem; font-size: .95rem; color: var(--t-dim); } .signs { margin-top: 3.5rem; } .signs span { display: block; border-top: 1px solid; margin-bottom: .3rem; max-width: 260px; } .sort select { width: auto; max-width: 100%; }
-@media print { .sheet { display: none !important; } .sheet.chosen { display: block !important; border: 0; font-size: 10.5pt; } .sheet > .card-body { padding: 0 !important; } .notes { margin-top: .6rem; font-size: 8.5pt; } .signs { margin-top: 2.2rem; } .agree { margin-top: .6rem; } .sheet.chosen ~ .sheet.chosen { break-before: page; } }
+.agree { margin: 1rem 0 0; font-weight: 700; color: var(--t-act); } .agree.bad { color: var(--t-bad); } .notes { margin: 1rem 0 0; padding-left: 1.1rem; font-size: .95rem; color: var(--t-dim); } .sort select { width: auto; max-width: 100%; }
+@media print { .sheet { display: none !important; } .sheet.chosen { display: block !important; border: 0; font-size: 10.5pt; } .sheet > .card-body { padding: 0 !important; } .notes { margin-top: .6rem; font-size: 8.5pt; } .agree { margin-top: .6rem; } .sheet.chosen ~ .sheet.chosen { break-before: page; } }
 </style>

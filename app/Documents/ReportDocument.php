@@ -74,7 +74,7 @@ class ReportDocument
         $this->d->letterhead('Kingdom Discipleship Training Centre', $title, $this->date($s['from']).' – '.$this->date($s['to']));
         $this->unfinished($s);
         $this->finances($s);
-        $this->d->signatures($this->t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)'), $this->t('Approved by', 'Imeidhinishwa na'));
+        $this->sign($s['signatures'] ?? []);
         $this->d->save($path);
     }
 
@@ -109,7 +109,7 @@ class ReportDocument
                 ['widths' => count($columns) > 1 ? [52, 24, 24] : [70, 30], 'total' => [...$of('head'), ...$of('total')], 'mark' => $of('mark')]);
         }
         $this->d->text(implode("\n", array_map(fn ($n) => $this->t($n['en'], $n['sw']), $a['notes'])), ['color' => '4B656C', 'size' => 20]);
-        $this->d->signatures($this->t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)'), $this->t('Approved by', 'Imeidhinishwa na'));
+        $this->sign($a['signatures'] ?? []);
         $this->d->save($path);
     }
 
@@ -118,9 +118,17 @@ class ReportDocument
         $book = new XlsxWriter;
         foreach ($this->books($a) as [$name, $days, $columns, $rows]) {
             $book->sheet($name, [['title', ['KDTC · '.$name]], [null, [$days]], [null, []], ['head', ['TZS', ...$columns]],
-                ...array_map(fn ($r) => [$r['kind'] === 'line' ? null : 'total', [$this->t($r['en'], $r['sw']), ...array_slice([$r['now'], $r['before']], 0, count($columns))]], $rows), [null, []], ...array_map(fn ($n) => [null, [$this->t($n['en'], $n['sw'])]], $a['notes'])]);
+                ...array_map(fn ($r) => [$r['kind'] === 'line' ? null : 'total', [$this->t($r['en'], $r['sw']), ...array_slice([$r['now'], $r['before']], 0, count($columns))]], $rows), [null, []], ...array_map(fn ($n) => [null, [$this->t($n['en'], $n['sw'])]], $a['notes']), [null, []],
+                ...array_map(fn ($s) => [null, [$this->name($s, 'role').': '.$s['name'].', '.$this->date($s['signed'])]], $a['signatures'] ?? [])]);
         }
         $book->save($path);
+    }
+
+    /** The signatures drawn on the screen (App\Services\Papers), or two lines to sign on paper. */
+    private function sign(array $people): void
+    {
+        $people ? $this->d->signed(array_map(fn ($s) => ['image' => base64_decode(substr($s['image'], 22)), 'name' => $s['name'], 'role' => $this->name($s, 'role'), 'day' => $this->date($s['signed'])], $people))
+            : $this->d->signatures($this->t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)'), $this->t('Approved by', 'Imeidhinishwa na'));
     }
 
     private function unfinished(array $s): void
@@ -193,12 +201,13 @@ class ReportDocument
     }
 
     /** What the students of one class knew before it and after it (App\Services\Improvement). */
-    public function improvement(string $class, array $blocks, string $path): void
+    public function improvement(string $class, array $blocks, string $path, array $signed = []): void
     {
         $title = $this->t('Before and after the class', 'Kabla na baada ya darasa');
         $this->d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
         $this->d->cover('Kingdom Discipleship Training Centre', $title, $class, $this->t('Made on ', 'Imetolewa ').$this->date(now()->toDateString()));
         $this->blocks($blocks);
+        $signed && $this->sign($signed);
         $this->d->save($path);
     }
 

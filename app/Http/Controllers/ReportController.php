@@ -7,6 +7,7 @@ use App\Documents\ReportDocument;
 use App\Models\AuditEntry;
 use App\Services\Analytics;
 use App\Services\FinancialStatement;
+use App\Services\Papers;
 use App\Services\Sources;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class ReportController extends Controller
     }
 
     /** All the sections this person may open, or some of them, in one Word or Excel file. */
-    public function analyticsFile(Request $request, string $format, Analytics $analytics, AnalyticsDocument $document)
+    public function analyticsFile(Request $request, string $format, Analytics $analytics, AnalyticsDocument $document, Papers $papers)
     {
         [$from, $to] = $this->period($request);
         $may = Analytics::open($request->user());
@@ -44,7 +45,8 @@ class ReportController extends Controller
             $parts[$section] = json_decode(json_encode($analytics->build($section, $from, $to, $request->user())), true);
         }
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
-        $format === 'docx' ? $document->docx($parts, $path) : $document->excel($parts, $path);
+        $signed = $papers->signed('analytics', $papers->ofAnalytics($parts));
+        $format === 'docx' ? $document->docx($parts, $path, $signed) : $document->excel($parts, $path, $signed);
         AuditEntry::record('Downloaded analytics', "{$from->toDateString()} - {$to->toDateString()} (".implode(', ', array_keys($parts)).')');
 
         return response()->download($path, "KDTC-uchambuzi-{$from->toDateString()}-{$to->toDateString()}.$format", ['Content-Type' => $format === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
@@ -59,9 +61,11 @@ class ReportController extends Controller
         return collect(['income', 'spent', 'joined', 'visits'])->mapWithKeys(fn ($k) => [$k => $sources->build($k, [], $from, $to, $request->user())['figure']]);
     }
 
-    public function statement(Request $request, FinancialStatement $statement)
+    public function statement(Request $request, FinancialStatement $statement, Papers $papers)
     {
-        return $this->chosen($request, $statement);
+        $s = $this->chosen($request, $statement);
+
+        return $s + ['signatures' => $papers->signed('statement', $papers->ofStatement($s))];
     }
 
     public function statementCsv(Request $request, FinancialStatement $statement)
@@ -72,9 +76,10 @@ class ReportController extends Controller
         return $this->download($statement->rows($data), "kdtc-fedha-{$data['from']}-{$data['to']}");
     }
 
-    public function statementWord(Request $request, FinancialStatement $statement, ReportDocument $document)
+    public function statementWord(Request $request, FinancialStatement $statement, ReportDocument $document, Papers $papers)
     {
         $data = json_decode(json_encode($this->chosen($request, $statement)), true);
+        $data['signatures'] = $papers->signed('statement', $papers->ofStatement($data));
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
         $document->statement($data, $path);
         AuditEntry::record('Downloaded financial report', $data['from'].' - '.$data['to']);
