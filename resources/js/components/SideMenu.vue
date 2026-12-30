@@ -16,12 +16,12 @@ const zone = ref('mine'); const part = computed(() => groups.value.filter((g) =>
 const waiting = (lead) => groups.value.filter((g) => !!g.lead === lead).reduce((sum, g) => sum + g.items.reduce((n, i) => n + i.n, 0), 0);
 const ZONES = computed(() => [['mine', t('Mine', 'Yangu'), waiting(false)], ['lead', t('Leadership', 'Uongozi'), waiting(true)]]);
 // The pages used most are always in sight. The other groups open when they are pressed, and the one in use is open.
-const open = ref({ main: true }); const flip = (k) => { open.value = { ...open.value, [k]: !open.value[k] }; };
+const open = ref({ main: true, work: true }); const flip = (k) => { open.value = { ...open.value, [k]: !open.value[k] }; };
 const list = ref(null);
 watch(() => route.name, (name) => {
     const g = groups.value.find((x) => x.items.some((i) => i.to === name)); if (!g) return;
     zone.value = g.lead ? 'lead' : 'mine';
-    open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['main', 'faith', 'family', 'serve'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
+    open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['main', 'work', 'faith', 'family', 'serve'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
     nextTick(() => list.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }));
 }, { immediate: true });
 const go = (z) => { zone.value = z; if (z === 'lead' && !part.value.some((g) => open.value[g.key])) open.value = { ...open.value, [part.value[0].key]: true }; nextTick(() => { if (list.value) list.value.scrollTop = 0; }); };

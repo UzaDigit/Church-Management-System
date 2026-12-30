@@ -6,6 +6,7 @@ import ChoiceList from '../components/ChoiceList.vue';
 import RowActions from '../components/RowActions.vue';
 import RuleList from '../components/RuleList.vue';
 import BibleVersions from '../components/BibleVersions.vue';
+import PartTabs from '../components/PartTabs.vue';
 import LessonPlan from '../components/LessonPlan.vue';
 import { act, ask, say, store, useForm, usePage } from '../store';
 import NumberSettings from '../components/NumberSettings.vue';
@@ -37,7 +38,7 @@ const endWeek = async (w) => { if (await ask(t(`Remove "${tr(w, 'title')}"? Its 
 
 <template>
     <div class="d-grid gap-4"><h1 class="mb-0">{{ t('System setup', 'Mipangilio ya mfumo') }}</h1>
-        <div class="d-flex flex-wrap gap-2" role="group" :aria-label="t('Parts of the setup', 'Sehemu za mipangilio')"><button v-for="[k, l] in PARTS()" :key="k" type="button" class="btn" :class="part === k ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="part === k" @click="part = k">{{ l }}</button></div><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
+        <PartTabs v-model="part" :parts="PARTS()" :label="t('Parts of the setup', 'Sehemu za mipangilio')" /><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <div class="row g-4">
         <div v-if="part === 'more'" class="col-xl-6"><NumberSettings /></div>
         <div v-if="part === 'money'" class="col-xl-6"><div class="card"><div class="card-body"><div class="d-flex justify-content-between gap-2 mb-3"><h2 class="card-title mb-0">{{ t('Contribution funds', 'Mifuko ya michango') }}</h2><button class="btn btn-sm btn-primary" @click="edit()">{{ t('Add fund', 'Ongeza mfuko') }}</button></div><div v-for="f in store.state.funds" :key="f.id" class="list-row"><div><b>{{ tr(f) }}</b><div class="small text-secondary">{{ [f.goal ? t('Goal ', 'Lengo ') + money(f.goal) : t('No goal', 'Hakuna lengo'), f.is_campaign && t('on the public page', 'kwenye ukurasa wa umma'), !f.is_open && t('closed', 'umefungwa')].filter(Boolean).join(' · ') }}</div></div><RowActions kind="funds" :id="f.id" :name="tr(f)" :open="f.is_open" @edit="edit(f)" /></div></div></div></div>

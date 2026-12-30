@@ -7,6 +7,7 @@ import { answer, questions, word } from '../about';
 import { date, moment, t, tr } from '../i18n';
 import DeclineBox from '../components/DeclineBox.vue';
 import MemberStatus from '../components/MemberStatus.vue';
+import PartTabs from '../components/PartTabs.vue';
 import MoreMenu from '../components/MoreMenu.vue';
 import MemberView from '../components/MemberView.vue';
 import MemberFigures from '../components/MemberFigures.vue';
@@ -20,7 +21,7 @@ const state = ref(null); const everyone = computed(() => store.state.members.fil
 const q = ref(''); const dept = ref(null); const shown = ref(50);
 const pending = computed(() => store.state.members.filter((u) => u.status === 'pending'));
 const rows = computed(() => store.state.members.filter((u) => !['pending', 'declined'].includes(u.status) && (!state.value || u.status === state.value) && (!dept.value || u.department_id === dept.value) && suits(u) && [u.name, u.phone, u.region, u.church, of(u)?.district, of(u)?.ward, of(u)?.street].join(' ').toLowerCase().includes(q.value.toLowerCase())));
-const editing = ref(null); const adding = ref(false); const temporary = ref(null);
+const editing = ref(null); const adding = ref(!!route.query.new); const temporary = ref(null);
 const base = { department_id: null, centre_id: null, position: 'member', weeks_completed: 0 };
 const form = useForm(base); const add = useForm({ name: '', phone: '', region: 'Dar es Salaam', church: '', email: '', ...base });
 const edit = (u) => { editing.value = u; form.reset({ email: u.email, department_id: u.department_id, centre_id: u.centre_id, position: u.position, weeks_completed: u.weeks_completed }); };
@@ -39,7 +40,7 @@ const depts = computed(() => store.state.departments.map((d) => ({ value: d.id, 
         <div class="row g-3"><div class="col-sm-6"><label class="form-label" for="q">{{ t('Search', 'Tafuta') }}</label><input id="q" v-model="q" type="search" class="form-control" :placeholder="t('Name, phone, region, district, ward or church', 'Jina, simu, mkoa, wilaya, kata au kanisa')"></div><div class="col-sm-6"><label class="form-label" for="dept">{{ t('Department', 'Idara') }}</label><select id="dept" v-model="dept" class="form-select"><option :value="null">{{ t('All', 'Zote') }}</option><option v-for="d in depts" :key="d.value" :value="d.value">{{ d.label }}</option></select></div></div>
         <div><button class="btn btn-sm btn-outline-primary" :aria-expanded="filtering" @click="filtering = !filtering">{{ t('More filters', 'Chuja zaidi') }}{{ used ? ` (${used})` : '' }}</button><button v-if="used" class="btn btn-sm btn-link" @click="FILTERS.forEach((k) => { by[k] = null; })">{{ t('Clear', 'Ondoa vichujio') }}</button>
             <div v-if="filtering" class="row g-2 mt-1"><div v-for="k in FILTERS.filter((x) => !questions()[x].off)" :key="k" class="col-6 col-md-4 col-xl-3"><label class="form-label small mb-1" :for="`by-${k}`">{{ t(questions()[k].en, questions()[k].sw) }}</label><select :id="`by-${k}`" v-model="by[k]" class="form-select form-select-sm"><option :value="null">{{ t('All', 'Wote') }}</option><option v-for="(x, v) in questions()[k].options" :key="v" :value="v">{{ word(k, v) }}</option><option value="-">{{ t('Not answered', 'Hawajajibu') }}</option></select></div></div></div>
-        <div class="d-flex gap-2"><button v-for="[k, l] in [['list', t('List', 'Orodha')], ['figures', t('Figures', 'Takwimu')]]" :key="k" class="btn" :class="tab === k ? 'btn-dark' : 'btn-outline-primary'" @click="tab = k">{{ l }}</button></div><p v-if="about.problem" class="text-danger mb-0">{{ about.problem }}</p>
+        <PartTabs v-model="tab" :parts="[['list', t('List', 'Orodha')], ['figures', t('Figures', 'Takwimu')]]" /><p v-if="about.problem" class="text-danger mb-0">{{ about.problem }}</p>
         <MemberFigures v-if="tab === 'figures' && about.ready" :members="rows" :details="about.data.details" @filter="(k, v) => { if (k === 'q') q = v; else { by[k] = v; filtering = true; } tab = 'list'; }" />
         <div v-if="tab === 'list'" class="card"><div class="card-body"><p class="text-secondary mb-2">{{ rows.length }} {{ t('members', 'wanachama') }}</p>
             <div class="states"><button v-for="[k, l, c] in STATES()" :key="l" type="button" :aria-pressed="state === k" @click="state = k">{{ l }} {{ c }}</button></div>

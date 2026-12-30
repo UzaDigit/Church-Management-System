@@ -1210,4 +1210,16 @@ class FeaturesTest extends TestCase
         $this->assertNull($row($paschal));
         $this->assertNull($row($stephano));
     }
+
+    public function test_a_guardian_and_a_teacher_are_known_so_that_their_buttons_show(): void
+    {
+        $leader = $this->person('leader'); $other = $this->person('leader');
+        $can = fn (User $u) => $this->actingAs($u)->getJson('/api/state')->json('state.me.can');
+        $this->assertFalse($can($leader)['guides']); $this->assertFalse($can($leader)['teaches']);
+        \App\Models\HomeGroup::create(['name' => 'Mbeya', 'area' => 'Mbeya', 'weekday' => 3, 'start_time' => '17:00', 'leader_id' => $leader->id, 'is_open' => true]);
+        \App\Models\StudyClass::where('is_open', true)->firstOrFail()->update(['teacher_id' => $leader->id]);
+        $this->assertTrue($can($leader)['guides']); $this->assertTrue($can($leader)['teaches']);
+        $this->assertFalse($can($other)['guides']); $this->assertFalse($can($other)['teaches']);
+        $this->assertArrayNotHasKey('away_count', $this->actingAs($this->person())->getJson('/api/state')->json('state.activities.0') ?? []);
+    }
 }

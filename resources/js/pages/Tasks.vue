@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { act, ask, can, department, me, store, useForm, usePage } from '../store';
 import { date, t, today, tr } from '../i18n';
 const page = usePage('tasks', []);
-const open = ref(false);
+const open = ref(!!useRoute().query.new && can.value.staff);
 const depts = computed(() => (can.value.admin ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const form = useForm({ title: '', details: '', department_id: me.value.department_id ?? store.state.departments[0]?.id, assigned_to: null, due_on: null });
 const team = computed(() => (can.value.admin ? store.state.members.filter((u) => u.status === 'active') : store.state.team ?? []));

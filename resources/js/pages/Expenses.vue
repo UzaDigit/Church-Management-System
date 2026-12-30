@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { act, ask, can, department, fund, me, project, store, useForm } from '../store';
 import { word } from '../labels';
 import { date, money, t, tr } from '../i18n';
@@ -12,7 +13,7 @@ const groups = computed(() => [
     { key: 'closed', title: t('Closed', 'Yaliyokamilika'), rows: list.value.filter((e) => ['paid', 'rejected'].includes(e.status)) }].filter((g) => g.rows.length || g.key === 'closed'));
 const depts = computed(() => (can.value.admin ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const projects = computed(() => store.state.projects.filter((p) => p.is_open));
-const asking = ref(false); const declining = ref(null); const paying = ref(null);
+const asking = ref(!!useRoute().query.new && depts.value.length > 0 && projects.value.length > 0); const declining = ref(null); const paying = ref(null);
 const form = useForm({ project_id: projects.value.find((p) => p.nature === 'operations')?.id ?? projects.value[0]?.id, description: '', amount: '', department_id: me.value.department_id ?? depts.value[0]?.id });
 // What the department still has of its budget this year. A request over it is not stopped, but nobody misses it.
 const left = (id) => { const b = (store.state.department_budgets ?? []).find((x) => x.department_id === id); return b ? b.budget - b.used : null; };

@@ -1,4 +1,5 @@
 <script setup>
+import MoreMenu from './MoreMenu.vue';
 import { act, ask } from '../store';
 import { t } from '../i18n';
 /** Edit, deactivate or activate, and delete, for one fund, project, centre or department. The server refuses to delete what is in use. */
@@ -9,5 +10,5 @@ const drop = async () => { if (await ask(t(`Delete "${props.name}"? This works o
 </script>
 
 <template>
-    <div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-primary" @click="$emit('edit')">{{ t('Edit', 'Hariri') }}</button><button v-if="open !== undefined" class="btn btn-sm" :class="open ? 'btn-outline-primary' : 'btn-primary'" @click="flip">{{ open ? t('Deactivate', 'Zima') : t('Activate', 'Washa') }}</button><button class="btn btn-sm btn-outline-danger" @click="drop">{{ t('Delete', 'Futa') }}</button></div>
+    <div class="tight d-flex align-items-center gap-1"><button v-if="open === false" type="button" class="btn btn-sm btn-primary" @click="flip">{{ t('Activate', 'Washa') }}</button><button v-else type="button" class="btn btn-sm btn-outline-primary" @click="$emit('edit')">{{ t('Edit', 'Hariri') }}</button><MoreMenu :about="name"><button v-if="open === false" type="button" @click="$emit('edit')">{{ t('Edit', 'Hariri') }}</button><button v-if="open" type="button" @click="flip">{{ t('Deactivate', 'Zima') }}</button><button type="button" class="bad" @click="drop">{{ t('Delete', 'Futa') }}</button></MoreMenu></div>
 </template>

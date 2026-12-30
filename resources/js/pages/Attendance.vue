@@ -1,10 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { api, department, say, store } from '../store';
 import { word } from '../labels';
 import { clock, date, named, t, today, tr, weekday } from '../i18n';
 /** The office operator's page: names are already here, one tap says the person came. */
-const day = ref(today()); const data = ref(null); const problem = ref(''); const q = ref(''); const left = ref(false);
+const day = ref(/^\d{4}-\d{2}-\d{2}$/.test(useRoute().query.date) ? useRoute().query.date : today());
+const near = computed(() => { const list = store.state.activities.filter((a) => !a.month_only); return [[...list].reverse().find((a) => a.starts_on < day.value), list.find((a) => a.starts_on > day.value)].filter(Boolean); });
+ const data = ref(null); const problem = ref(''); const q = ref(''); const left = ref(false);
 const adding = ref(null); const find = ref(''); const saving = ref(new Set());
 let asked = 0;
 const load = async () => { const n = ++asked; problem.value = ''; try { const r = await api('GET', `attendance?date=${day.value}`); if (n === asked) data.value = r; } catch (e) { if (n === asked) problem.value = e.message; } };
@@ -36,7 +39,7 @@ async function add(p) {
         <template v-if="data">
             <div v-if="data.waiting.length" class="card"><div class="card-body"><h2 class="card-title mb-1">{{ t('Say they took a class', 'Wamesema wamehudhuria darasa') }}</h2><p class="small text-secondary mb-2">{{ t('Open the day, check, then tick.', 'Fungua siku hiyo, hakiki, kisha weka tiki.') }}</p><button v-for="w in data.waiting" :key="w.date + w.class + w.week" class="btn btn-sm btn-outline-primary me-2 mb-2" @click="day = w.date">{{ date(w.date) }} · {{ named(w, 'class') }}, {{ w.week }} ({{ w.count }})</button></div></div>
             <template v-if="data.lists.length"><input v-model="q" type="search" class="form-control" :aria-label="t('Search for a name', 'Tafuta jina')" :placeholder="t('Search for a name', 'Tafuta jina')"><div class="form-check"><input id="left" v-model="left" type="checkbox" class="form-check-input"><label for="left" class="form-check-label">{{ t('Only those not ticked yet', 'Wasiowekewa tiki tu') }}</label></div></template>
-            <p v-else class="mb-0">{{ t('There is no event or class on this day.', 'Hakuna tukio wala darasa siku hii.') }}</p>
+            <div v-else class="card"><div class="card-body"><p>{{ t('There is no event or class on this day.', 'Hakuna tukio wala darasa siku hii.') }}</p><button v-for="a in near" :key="a.id" type="button" class="jump" @click="day = a.starts_on"><small>{{ a.starts_on < day ? t('Before', 'Lililopita') : t('Next', 'Linalofuata') }}</small><b>{{ tr(a, 'title') }}</b><span>{{ weekday(a.starts_on) }}, {{ date(a.starts_on) }}</span></button></div></div>
 
             <section v-for="l in data.lists" :key="l.type + l.id" class="card"><div class="card-body">
                 <div class="d-flex justify-content-between gap-3"><div><h2 class="card-title mb-0">{{ tr(l, 'title') }}</h2><div class="small text-secondary">{{ [l.class ? named(l, 'class') : t('Event', 'Tukio'), l.time && clock(l.time)].filter(Boolean).join(' · ') }}</div></div><div class="text-end"><b class="fs-3 num">{{ came(l) }}/{{ l.people.length }}</b><div class="small">{{ t('came', 'wamefika') }}</div></div></div>
@@ -53,6 +56,7 @@ async function add(p) {
 </template>
 
 <style scoped>
+.jump { display: block; width: 100%; padding: .7rem .9rem; margin-top: .6rem; border: 1px solid var(--c-line); border-radius: .7rem; background: var(--c-soft); color: inherit; text-align: left; line-height: 1.3; } .jump > * { display: block; } .jump small { color: var(--t-act); font-weight: 700; }
 .turn { width: 52px; font-size: 1.6rem; line-height: 1; padding: 0; } .note { background: var(--c-note); border-radius: .5rem; padding: .7rem 1rem; }
 .person { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 60px; padding: .6rem .5rem; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } .person.on { background: var(--c-soft); } .person:disabled { opacity: .8; }
 .box { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid #8a9ba0; border-radius: .5rem; background: var(--c-raise); } .on .box { background: var(--k-act); border-color: var(--t-act); } .box svg { width: 24px; }

@@ -6,6 +6,7 @@ defineProps({ canPost: Boolean });
 const open = ref(false);
 const form = useForm({ title: '', body: '', department_id: null });
 const start = () => { form.reset({ title: '', body: '', department_id: can.value.announce ? null : me.value.department_id }); open.value = true; };
+defineExpose({ start });
 const send = async () => { if (await form.send('POST', 'announcements')) open.value = false; };
 const remove = async (n) => { if (await ask(t('Remove this announcement?', 'Uondoe tangazo hili?'))) act('DELETE', `announcements/${n.id}`); };
 </script>

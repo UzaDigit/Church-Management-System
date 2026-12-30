@@ -56,6 +56,10 @@ class StateBuilder
             'staff' => $user->isStaff(), 'activities' => $user->may('activities'), 'activitiesAll' => $user->may('activities_all'),
             'classes' => $user->managesClasses(), 'care' => $user->managesCare(), 'assets' => $user->managesAssets(), 'property' => $user->isStaff() || $user->managesAssets(), 'library' => $user->managesLibrary(), 'giftings' => $user->seesGiftings(), 'bible' => $user->may('bible'),
             'attendance' => $user->takesAttendance(), 'absences' => \App\Models\Absence::mayRead($user), 'groups' => $user->managesGroups(), 'members' => $user->may('members'), 'testimonies' => $user->may('testimonies'), 'announce' => $user->may('announce'), 'projects' => $user->may('projects'),
+            // Work that comes with a person, not with a permission: a guardian of a home group, a teacher of a class.
+            'guides' => $user->isActive() && \App\Models\HomeGroup::where('is_open', true)->where(fn ($q) => $q->where('leader_id', $user->id)->orWhere('assistant_id', $user->id))->exists(),
+            'teaches' => $user->isActive() && \App\Models\StudyClass::where('is_open', true)->where(fn ($q) => $q->where('teacher_id', $user->id)->orWhereHas('weeks', fn ($q) => $q->where('teacher_id', $user->id)))->exists(),
+            'gallery' => $user->may('gallery'),
             'centre' => $user->isActive() && ($user->isAdmin() ? Centre::exists() : Centre::where('leader_id', $user->id)->exists()), 'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [], 'sources' => $user->isActive() ? Sources::open($user) : [],
         ], 'must_change_password' => $user->must_change_password, 'place' => Chat::isYoung($user) ? 'no' : ($user->place_agreed_at ? 'on' : 'ask'), 'phone_checked' => $user->phone_checked === $user->phone, 'can_check_phone' => app(Sms::class)->ready(), 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
 
@@ -194,11 +198,12 @@ class StateBuilder
     private function activities(User $user)
     {
         $albums = Album::seenBy($user)->whereNotNull('activity_id')->pluck('id', 'activity_id');
+        $gone = \App\Models\Absence::whereNotNull('activity_id')->selectRaw('activity_id, count(*) as n')->groupBy('activity_id')->pluck('n', 'activity_id');
         $away = \App\Models\Absence::where('user_id', $user->id)->whereNotNull('activity_id')->pluck('activity_id')->flip();
 
         return Activity::with(['people:id', 'weeklySession:id,meeting_url'])->where('cancelled', false)
             ->where('starts_on', '>=', now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString())->orderBy('starts_on')->orderBy('start_time')->get()
-            ->map(function (Activity $a) use ($user, $albums, $away) {
+            ->map(function (Activity $a) use ($user, $albums, $away, $gone) {
                 $going = $a->people->where('pivot.going', true)->pluck('id');
                 $attended = $a->people->where('pivot.attended', true)->pluck('id');
                 $manage = $user->managesActivitiesOf($a->department_id);
@@ -208,7 +213,7 @@ class StateBuilder
                     'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
                     'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
-                ] + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
     }
 

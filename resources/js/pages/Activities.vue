@@ -18,6 +18,7 @@ const blank = (day) => ({ title: '', details: '', starts_on: day ?? today(), end
 const form = useForm(blank());
 const depts = computed(() => (can.value.activitiesAll || department(me.value.department_id)?.kind === 'programmes' ? store.state.departments : store.state.departments.filter((d) => d.id === me.value.department_id)));
 const add = (day) => { editing.value = null; form.reset(blank(day)); open.value = true; };
+if (route.query.new && can.value.activities) add();
 const edit = (a) => { editing.value = a; form.reset({ title: tr(a, 'title'), details: tr(a, 'details'), starts_on: a.starts_on, ends_on: a.ends_on, start_time: a.start_time, month_only: a.month_only, meeting_url: a.meeting_url ?? '', department_id: a.department_id, is_public: a.is_public, about: tr(a, 'about') || '', coordinator: a.coordinator ?? '', coordinator_phone: a.coordinator_phone ?? '', image: null, no_image: false }); open.value = true; };
 const send = async () => {
     for (const k of ['ends_on', 'start_time', 'meeting_url', 'about', 'coordinator', 'coordinator_phone']) form.data[k] ||= null;
