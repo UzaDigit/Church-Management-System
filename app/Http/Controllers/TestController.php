@@ -81,13 +81,29 @@ class TestController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** Every class that has students, with its comparison. */
+    /** The page Tests: every open class with its two tests, open or closed, and its comparison. */
     public function comparison(Request $request)
     {
         abort_unless($request->user()->managesClasses(), 403);
 
-        return StudyClass::where(fn ($q) => $q->whereHas('students')->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->latest('id')->get()
-            ->sortByDesc(fn ($c) => $c->taken + $c->after > 0)->values()->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'pre_open', 'test_open', 'taken', 'after']) + ['finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
+        return StudyClass::where(fn ($q) => $q->where('is_open', true)->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['students', 'preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->orderByDesc('students_count')->orderBy('id')->get()
+            ->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'is_open', 'taken', 'after']) + ['students' => $c->students_count, 'pre_open' => (bool) $c->pre_open, 'test_open' => (bool) $c->test_open, 'missing' => $this->test->missing($c), 'finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
+    }
+
+    /** Opens or closes the test after the class, without touching its questions. */
+    public function openAfter(Request $request, StudyClass $class)
+    {
+        abort_unless($request->user()->managesClasses(), 403);
+        $on = $request->validate(['open' => 'required|boolean'])['open'];
+        abort_if($on && ($missing = $this->test->missing($class)), 422, __('The test must cover every lesson. No question yet for: :n', ['n' => implode(', ', $missing ?? [])]));
+        $was = (bool) $class->test_open;
+        $class->update(['test_open' => $on]);
+        if ($was !== $on) {
+            AuditEntry::record($on ? 'Opened the test of a class' : 'Closed the test of a class', $class->name);
+            $on && $class->isFinishing() && $this->test->tell($class);
+        }
+
+        return $this->done(__('Saved'));
     }
 
     /** The comparison of the class in Word. */

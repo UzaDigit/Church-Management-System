@@ -259,6 +259,12 @@ class GrowTogetherTest extends TestCase
         $rows = $this->actingAs($admin)->getJson('/api/class-comparison')->assertOk()->assertJsonPath('0.taken', 1)->json('0.blocks.1.rows');
         $this->assertSame([$s->name, 40, '–', '–', '–', 0], $rows[0]);
         $this->assertCount(2, $rows);
+        // the test after the class is opened and closed from the same page, without its questions
+        $this->putJson("/api/classes/{$class->id}/test/open", ['open' => true])->assertOk();
+        $this->getJson('/api/class-comparison')->assertJsonPath('0.test_open', true)->assertJsonPath('0.students', 2);
+        $this->putJson("/api/classes/{$class->id}/test/open", ['open' => false])->assertOk();
+        $this->assertFalse((bool) $class->fresh()->test_open);
+        $this->actingAs($s)->putJson("/api/classes/{$class->id}/test/open", ['open' => true])->assertForbidden();
         // the questions with their answers, the results and the comparison are only for an administrator, also when someone teaches the class
         $teacher = $this->person('leader');
         $class->update(['teacher_id' => $teacher->id]);

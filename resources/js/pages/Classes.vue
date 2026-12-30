@@ -71,7 +71,7 @@ const waiting = (c, w) => (w.claims ?? []).filter((id) => { const s = c.students
 
 <template>
     <div class="d-grid gap-3 gap-lg-4">
-        <div class="d-flex justify-content-between align-items-center gap-2"><h1 class="mb-0">{{ t('Classes', 'Madarasa') }}</h1><button v-if="can.classes" class="btn btn-primary btn-sm flex-shrink-0" @click="editing = true">+ {{ t('New class', 'Anzisha darasa') }}</button></div>
+        <div class="d-flex justify-content-between align-items-center gap-2"><h1 class="mb-0">{{ t('Classes', 'Madarasa') }}</h1><div v-if="can.classes" class="d-flex flex-wrap justify-content-end gap-2"><RouterLink class="btn btn-gold btn-sm" :to="{ name: 'class-comparison' }">{{ t('Tests', 'Majaribio') }}</RouterLink><button class="btn btn-primary btn-sm" @click="editing = true">+ {{ t('New class', 'Anzisha darasa') }}</button></div></div>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
 

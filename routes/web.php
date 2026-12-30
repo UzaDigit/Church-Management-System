@@ -298,6 +298,7 @@ Route::prefix('api')->group(function () {
         Route::post('classes/{class}/pretest', [TestController::class, 'answerPre']);
         Route::put('classes/{class}/pretest', [TestController::class, 'openPre']);
         Route::get('classes/{class}/test/all', [TestController::class, 'manage']);
+        Route::put('classes/{class}/test/open', [TestController::class, 'openAfter']);
         Route::put('classes/{class}/test', [TestController::class, 'save']);
         Route::delete('classes/{class}/test', [TestController::class, 'reset']);
 
