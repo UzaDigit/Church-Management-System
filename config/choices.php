@@ -6,6 +6,10 @@
  * be renamed but not switched off. A key is stored in the records: never change one that is here.
  */
 return [
+    // Who a person is at KDTC (User::title), not what they may do. free: also what came with the system may be removed, when nobody holds it.
+    'offices' => ['in' => 'people', 'sw' => 'Vyeo vya KDTC', 'en' => 'KDTC titles', 'used' => ['users.office_key'], 'fixed' => [], 'free' => true, 'items' => [
+        'executive' => ['Mkurugenzi Mtendaji', 'Executive Director'], 'secretary' => ['Katibu Mkuu', 'General Secretary'], 'treasurer' => ['Mhazini', 'Treasurer'], 'chair' => ['Mwenyekiti', 'Chairperson'],
+        'advisor' => ['Mshauri', 'Advisor'], 'coordinator' => ['Mratibu wa programu', 'Programme Coordinator']]],
     'natures' => ['in' => 'money', 'sw' => 'Aina za miradi', 'en' => 'Kinds of projects', 'used' => ['projects.nature'], 'fixed' => ['other'], 'items' => [
         'operations' => ['Uendeshaji', 'Operations'], 'building' => ['Ujenzi', 'Building'], 'event' => ['Tukio', 'Event'], 'training' => ['Mafunzo', 'Training'],
         'outreach' => ['Huduma na vituo', 'Outreach'], 'welfare' => ['Ustawi', 'Welfare'], 'other' => ['Nyingine', 'Other']]],

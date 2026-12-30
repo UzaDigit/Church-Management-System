@@ -8,6 +8,7 @@ use App\Models\Leadership;
 use App\Models\Notice;
 use App\Models\PaperSignature;
 use App\Models\User;
+use App\Support\Choices;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -21,8 +22,9 @@ class LeadershipController extends Controller
 
         return [
             'groups' => config('permissions.groups'), 'admin_only' => config('permissions.admin_only'),
+            'offices' => ChoiceController::list('offices'),
             'categories' => Leadership::list()->map(fn (Leadership $l) => $l->only(['id', 'key', 'name_sw', 'name_en', 'permissions'])
-                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status', 'office_sw', 'office_en']) + ['team' => $teams[$u->id] ?? 'management'])->values()])->values(),
+                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status', 'office_key']) + ['team' => $teams[$u->id] ?? 'management'])->values()])->values(),
         ];
     }
 
@@ -65,15 +67,16 @@ class LeadershipController extends Controller
     /** The title at KDTC. It gives no rights. */
     public function office(Request $request, User $member)
     {
-        $data = $request->validate(['office_sw' => 'nullable|string|max:120', 'office_en' => 'nullable|string|max:120']);
+        $office = $request->validate(['office_key' => ['nullable', Rule::in(Choices::open('offices', $member->office_key))]])['office_key'] ?? null;
         abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
-        $data = ['office_sw' => $data['office_sw'] ?? null, 'office_en' => $data['office_en'] ?? null];
+        $first = ! $member->office_key;
+        $member->update(['office_key' => $office]);
+        [$sw, $en] = $office ? $member->title() : [null, null];
         // Signatures given before there was a title carried the role in the system instead; they get the title now.
-        if (! $member->office_sw && ! $member->office_en && ($role = $member->leadership()) && array_filter($data)) {
-            PaperSignature::where('user_id', $member->id)->where('title_en', $role->name_en)->update(['title_sw' => $data['office_sw'] ?? $data['office_en'], 'title_en' => $data['office_en'] ?? $data['office_sw']]);
+        if ($first && $office && ($role = $member->leadership())) {
+            PaperSignature::where('user_id', $member->id)->where('title_en', $role->name_en)->update(['title_sw' => $sw, 'title_en' => $en]);
         }
-        $member->update($data);
-        AuditEntry::record('Set the title of a leader', $member->name.': '.($data['office_sw'] ?? $data['office_en'] ?? '-'));
+        AuditEntry::record('Set the title of a leader', $member->name.': '.($sw ?? '-'));
 
         return $this->done(__('Saved'));
     }

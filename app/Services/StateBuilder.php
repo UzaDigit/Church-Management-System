@@ -161,7 +161,7 @@ class StateBuilder
     {
         return $u->only(['id', 'name', 'phone', 'email', 'region', 'church', 'department_id', 'position', 'role', 'status', 'weeks_completed', 'joined_on', 'centre_id', 'completed_on'])
             + ['phone_ok' => $u->phone_checked !== null && $u->phone_checked === $u->phone, 'registered_at' => $u->created_at?->format('Y-m-d H:i')]
-            + ['leadership_id' => $u->leadership()?->id, 'title_sw' => $u->title()[0], 'title_en' => $u->title()[1], 'office_sw' => $u->office_sw, 'office_en' => $u->office_en, 'role_name_sw' => $u->leadership()?->name_sw, 'role_name_en' => $u->leadership()?->name_en]
+            + ['leadership_id' => $u->leadership()?->id, 'title_sw' => $u->title()[0], 'title_en' => $u->title()[1], 'office_key' => $u->office_key, 'role_name_sw' => $u->leadership()?->name_sw, 'role_name_en' => $u->leadership()?->name_en]
             + ['photo' => $u->photo_version ? "/photos/members/{$u->id}?v={$u->photo_version}" : null];
     }
 

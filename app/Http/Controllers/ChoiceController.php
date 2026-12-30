@@ -18,19 +18,22 @@ class ChoiceController extends Controller
 {
     public function index()
     {
-        $present = Choices::present();
-
         return [
-            'lists' => collect(config('choices'))->map(function ($c, $list) use ($present) {
-                $used = Choices::used($list)->flip();
-                $came = in_array($list, Choices::TAGS, true) ? config("calling.tags.$list") : $c['items'];
-
-                return ['key' => $list, 'in' => $c['in'], 'sw' => $c['sw'], 'en' => $c['en'],
-                    'items' => array_map(fn ($i) => $i + ['fixed' => in_array($i['key'], $c['fixed'], true), 'stays' => isset($came[$i['key']]) || isset($used[$i['key']])], $present[$list])];
-            })->values(),
+            'lists' => collect(config('choices'))->keys()->map(fn ($list) => self::list($list)),
             'rules' => collect(config('operating'))->map(fn ($r, $key) => ['key' => $key, 'in' => $r[0], 'start' => $r[1], 'min' => $r[2], 'max' => $r[3], 'step' => $r[4], 'sw' => $r[5], 'en' => $r[6], 'value' => Operating::get($key)])->values(),
             'plans' => $this->plans(),
         ];
+    }
+
+    /** One list as the screens change it (ChoiceList.vue). */
+    public static function list(string $list): array
+    {
+        $c = config("choices.$list");
+        $used = Choices::used($list)->flip();
+        $came = ($c['free'] ?? false) ? [] : (in_array($list, Choices::TAGS, true) ? config("calling.tags.$list") : $c['items']);
+
+        return ['key' => $list, 'in' => $c['in'], 'sw' => $c['sw'], 'en' => $c['en'],
+            'items' => array_map(fn ($i) => $i + ['fixed' => in_array($i['key'], $c['fixed'], true), 'stays' => isset($came[$i['key']]) || isset($used[$i['key']])], Choices::present()[$list])];
     }
 
     public function save(Request $request, string $list)

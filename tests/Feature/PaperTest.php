@@ -100,15 +100,25 @@ class PaperTest extends TestCase
         $this->assertSame('Approved by', $role());
         PaperSignature::query()->update(['title_sw' => 'Msimamizi mkuu', 'title_en' => 'Administrator']);   // as it was written before
 
-        $this->actingAs($treasurer)->putJson("/api/members/$admin->id/office", ['office_en' => 'X'])->assertForbidden();
-        $this->actingAs($admin)->putJson("/api/members/$admin->id/office", ['office_sw' => 'Mkurugenzi Mtendaji', 'office_en' => 'Executive Director'])->assertOk();
+        $this->actingAs($treasurer)->putJson("/api/members/$admin->id/office", ['office_key' => 'chair'])->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/members/$admin->id/office", ['office_key' => 'executive'])->assertOk();
         $this->assertSame('Approved by (Executive Director)', $role());
         $me = $this->getJson('/api/state')->json('state.me');
         $this->assertSame(['Executive Director', 'Administrator', true], [$me['title_en'], $me['role_name_en'], $me['can']['admin']]);
         // a later title does not rewrite what was signed
-        $this->putJson("/api/members/$admin->id/office", ['office_en' => 'Chairperson'])->assertOk();
+        $this->putJson("/api/members/$admin->id/office", ['office_key' => 'chair'])->assertOk();
         $this->assertSame('Approved by (Executive Director)', $role());
-        $this->assertSame(['Chairperson', 'Chairperson'], $admin->fresh()->title(true));
+        $this->assertSame(['Mwenyekiti', 'Chairperson'], $admin->fresh()->title(true));
+        $this->putJson("/api/members/$admin->id/office", ['office_key' => 'nothing'])->assertJsonValidationErrors('office_key');
+        // the administrator keeps the list: rename, add, and remove what nobody holds
+        $list = $this->getJson('/api/leadership')->json('offices.items');
+        $rows = fn ($l) => ['items' => array_map(fn ($i) => array_intersect_key($i, array_flip(['key', 'sw', 'en', 'off'])), array_values($l))];
+        $new = array_map(fn ($i) => $i['key'] === 'chair' ? ['sw' => 'Mwenyekiti wa Bodi', 'en' => 'Board Chairperson'] + $i : $i, array_filter($list, fn ($i) => $i['key'] !== 'advisor'));
+        $new[] = ['key' => null, 'sw' => 'Mwanzilishi', 'en' => 'Founder', 'off' => false];
+        $this->putJson('/api/settings/choices/offices', $rows($new))->assertOk();
+        $this->assertSame(['Mwenyekiti wa Bodi', 'Board Chairperson'], $admin->fresh()->title());
+        $this->assertSame(['executive', 'secretary', 'treasurer', 'chair', 'coordinator'], array_slice(array_column($this->getJson('/api/leadership')->json('offices.items'), 'key'), 0, 5));
+        $this->putJson('/api/settings/choices/offices', $rows(array_filter($list, fn ($i) => ! in_array($i['key'], ['chair', 'advisor'], true))))->assertJsonValidationErrors('items');
         $this->putJson("/api/members/$admin->id/office", [])->assertOk();
         $this->assertSame([null, null], $admin->fresh()->title(true));
         $this->assertSame('Administrator', $admin->fresh()->title()[1]);

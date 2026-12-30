@@ -67,8 +67,8 @@ class User extends Authenticatable
      */
     public function title(bool $formal = false): array
     {
-        if ($this->office_sw || $this->office_en) {
-            return [$this->office_sw ?: $this->office_en, $this->office_en ?: $this->office_sw];
+        if ($this->office_key && ($o = \App\Support\Choices::all()['offices'][$this->office_key] ?? null)) {
+            return [$o['sw'], $o['en']];
         }
         $role = $formal && $this->isAdmin() ? null : $this->leadership();
 

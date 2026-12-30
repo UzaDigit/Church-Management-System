@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The lists people choose from: config/choices.php, with the administrator's changes on top (settings 'choices').
- * What the system came with can be renamed, moved and switched off, never removed, so old records always have their words.
+ * What the system came with can be renamed, moved and switched off, never removed (unless the list is 'free'), so old records always have their words.
  */
 class Choices
 {
@@ -29,7 +29,7 @@ class Choices
             foreach ($saved[$list] ?? [] as $row) {
                 $items[$row['key']] = ['sw' => $row['sw'], 'en' => $row['en'], 'off' => $row['off'] && ! in_array($row['key'], config("choices.$list.fixed"), true)];
             }
-            $all[$list] = $items + array_map(fn ($w) => ['sw' => $w[0], 'en' => $w[1], 'off' => false], self::start($list));
+            $all[$list] = $items && (config("choices.$list.free") ?? false) ? $items : $items + array_map(fn ($w) => ['sw' => $w[0], 'en' => $w[1], 'off' => false], self::start($list));
         }
         app()->instance('choices', $all);
 
@@ -93,7 +93,7 @@ class Choices
             $keep[$key] = ['key' => $key, 'sw' => $sw, 'en' => $en, 'off' => (bool) ($row['off'] ?? false)];
         }
         $gone = array_diff_key($before, $keep);
-        if (array_intersect_key($gone, self::start($list)) || self::used($list)->intersect(array_keys($gone))->isNotEmpty()) {
+        if ((! ($c['free'] ?? false) && array_intersect_key($gone, self::start($list))) || self::used($list)->intersect(array_keys($gone))->isNotEmpty()) {
             throw ValidationException::withMessages(['items' => __('One that is in use cannot be removed. Switch it off instead.')]);
         }
         foreach ($c['fixed'] as $key) {
