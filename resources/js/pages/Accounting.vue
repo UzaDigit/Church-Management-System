@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { act, can, me, store, usePage } from '../store';
 import { choices } from '../labels';
 import { asQuery, inWords, useDates } from '../dates';
@@ -19,17 +19,22 @@ const title = computed(() => (a.value.type === 'dates' ? inWords(a.value) : peri
 const flow = computed(() => [t('This period', 'Kipindi hiki'), ...(a.value.before ? [t('Previous', 'Kilichopita')] : [])]);
 const days = computed(() => [date(a.value.end), ...(a.value.before ? [date(a.value.start)] : [])]);
 const spans = computed(() => [[a.value.from, a.value.end], a.value.before]);
+// Downloading: one statement, some, or all, as PDF (the browser's own print window), Word or Excel.
+const saving = ref(false); const chosen = ref([]); const ALL = ['income', 'cash', 'balance'];
+const start = () => { chosen.value = ALL.includes(part.value) ? [part.value] : [...ALL]; saving.value = true; };
+const file = (kind) => `/export/accounting.${kind}?${query.value}&parts=${ALL.filter((k) => chosen.value.includes(k)).join(',')}&lang=${locale.lang}`;
+const pdf = async () => { saving.value = false; await nextTick(); printAs(`KDTC ${chosen.value.length === 1 ? NAMES()[chosen.value[0]] : t('accounting', 'uhasibu')} ${title.value}`); };
 const sort = async (e, kind) => { if (kind && await act('PUT', `expenses/${e.id}/kind`, { category: kind })) page.reload(); };
 </script>
 
 <template>
     <div class="d-grid gap-4 whole">
-        <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('Accounting', 'Uhasibu') }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="!a" @click="printAs(`KDTC ${t('accounting', 'uhasibu')} ${title}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/accounting.docx?${query}&lang=${locale.lang}`">Word</a><a class="btn btn-outline-primary" :href="`/export/accounting.xlsx?${query}&lang=${locale.lang}`">Excel</a></div></div>
+        <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('Accounting', 'Uhasibu') }}</h1><button type="button" class="btn btn-primary align-self-start" :disabled="!a" @click="start">{{ t('Download', 'Pakua') }}</button></div>
         <DateRange v-if="part !== 'debts'" v-model="dates" /><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="a">
             <div v-if="part !== 'debts'" class="kpis d-print-none"><div><b class="num">{{ signed(a.sums.surplus) }}</b><span>{{ a.sums.surplus >= 0 ? t('Surplus of the period', 'Ziada ya kipindi') : t('Shortfall of the period', 'Upungufu wa kipindi') }}</span></div><div><b class="num">{{ signed(a.sums.cash) }}</b><span>{{ t('Cash at the end', 'Fedha mwishoni') }}</span></div><div><b class="num">{{ signed(a.sums.net) }}</b><span>{{ t('Net assets', 'Mali halisi') }}</span></div></div>
             <PartTabs v-model="part" class="d-print-none" :parts="PARTS()" :label="t('Statements', 'Taarifa')" />
-            <article v-for="(name, k) in NAMES()" :key="k" class="card sheet" :class="{ on: part === k }"><div class="card-body p-3 p-lg-4"><header><img src="/logo.png" alt="" width="60" height="60"><div><b>Kingdom Discipleship Training Centre</b><h2>{{ name }}</h2><span>{{ k === 'balance' ? t('On ', 'Tarehe ') + date(a.end) : title }}</span></div></header>
+            <article v-for="(name, k) in NAMES()" :key="k" class="card sheet" :class="{ on: part === k, chosen: !chosen.length || chosen.includes(k) }"><div class="card-body p-3 p-lg-4"><header><img src="/logo.png" alt="" width="60" height="60"><div><b>Kingdom Discipleship Training Centre</b><h2>{{ name }}</h2><span>{{ k === 'balance' ? t('On ', 'Tarehe ') + date(a.end) : title }}</span></div></header>
                 <p v-if="!a.finished && dates.from" class="small mb-2">{{ t('This period is not over. Figures are up to ', 'Kipindi hiki hakijaisha. Takwimu ni hadi ') }}{{ date(a.end) }}.</p>
                 <BooksTable :rows="a[k]" :columns="k === 'balance' ? days : flow" :spans="k === 'balance' ? null : spans" />
                 <p v-if="k === 'balance'" class="agree" :class="{ bad: !a.agrees }">{{ a.agrees ? t('✓ It balances: what KDTC has equals its debts and net assets.', '✓ Mizania inalingana: mali zote ni sawa na madeni pamoja na mali halisi.') : t('The two sides do not agree. Tell the system administrator.', 'Pande mbili hazilingani. Mjulishe msimamizi wa mfumo.') }}</p>
@@ -40,11 +45,15 @@ const sort = async (e, kind) => { if (kind && await act('PUT', `expenses/${e.id}
             <Debts v-if="part === 'debts'" class="d-print-none" :rows="a.debts" @changed="page.reload()" />
             <p v-if="part === 'balance'" class="d-print-none mb-0">{{ t('Property comes from the list of', 'Mali zinatoka kwenye orodha ya') }} <RouterLink :to="{ name: 'assets' }">{{ t('Property', 'Mali za KDTC') }}</RouterLink>, {{ t('money from', 'fedha kutoka') }} <RouterLink :to="{ name: 'accounts' }">{{ t('Accounts', 'Akaunti') }}</RouterLink>.</p>
         </template>
+        <AppModal v-if="saving" :title="t('Download', 'Pakua')" @close="saving = false"><div class="d-grid gap-4"><fieldset><legend class="form-label fs-6">{{ t('Which statements?', 'Taarifa zipi?') }}</legend>
+            <label class="pick all"><input type="checkbox" class="form-check-input" :checked="chosen.length === 3" :indeterminate="chosen.length > 0 && chosen.length < 3" @change="chosen = $event.target.checked ? [...ALL] : []"><b>{{ t('All three', 'Zote tatu') }}</b></label><label v-for="(name, k) in NAMES()" :key="k" class="pick"><input v-model="chosen" type="checkbox" class="form-check-input" :value="k"><span>{{ name }}</span></label></fieldset>
+            <p class="mb-0 text-secondary">{{ title }}</p><div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
     </div>
 </template>
 
 <style scoped>
+.pick { display: flex; align-items: center; gap: .8rem; min-height: 48px; border-top: 1px solid var(--c-line); cursor: pointer; } .pick.all { border: 0; } .pick input { flex: none; margin: 0; }
 .whole { grid-template-columns: minmax(0, 1fr); } .sheet { display: none; } .sheet.on { display: block; } header { display: flex; align-items: center; gap: .9rem; padding-bottom: .9rem; margin-bottom: 1rem; border-bottom: 3px solid var(--k-gold); line-height: 1.25; } header h2 { font-size: 1.5rem; margin: 0; } header span { color: var(--t-dim); }
 .agree { margin: 1rem 0 0; font-weight: 700; color: var(--t-act); } .agree.bad { color: var(--t-bad); } .notes { margin: 1rem 0 0; padding-left: 1.1rem; font-size: .95rem; color: var(--t-dim); } .signs { margin-top: 3.5rem; } .signs span { display: block; border-top: 1px solid; margin-bottom: .3rem; max-width: 260px; } .sort select { width: auto; max-width: 100%; }
-@media print { .sheet { display: block; border: 0; font-size: 10.5pt; } .sheet > .card-body { padding: 0 !important; } .notes { margin-top: .6rem; font-size: 8.5pt; } .signs { margin-top: 2.2rem; } .agree { margin-top: .6rem; } .sheet + .sheet { break-before: page; } }
+@media print { .sheet { display: none !important; } .sheet.chosen { display: block !important; border: 0; font-size: 10.5pt; } .sheet > .card-body { padding: 0 !important; } .notes { margin-top: .6rem; font-size: 8.5pt; } .signs { margin-top: 2.2rem; } .agree { margin-top: .6rem; } .sheet.chosen ~ .sheet.chosen { break-before: page; } }
 </style>

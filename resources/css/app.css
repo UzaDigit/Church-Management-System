@@ -103,3 +103,4 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 @media (min-width: 992px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 /* One short thing at the end of a row: it stays beside the words, also on a phone. */
 .list-row:has(> .tight) { flex-wrap: nowrap; } .list-row:has(> .tight) > :first-child { flex-basis: 0; overflow-wrap: anywhere; } .tight { flex: none; }
+.form-check-input:indeterminate { background-color: var(--k-act); border-color: var(--k-act); }

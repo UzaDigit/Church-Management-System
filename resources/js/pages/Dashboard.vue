@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { can, department, me, store } from '../store';
-import { hello } from '../hello';
+import { called, hello } from '../hello';
 import { MENU_ICONS as M } from '../menuIcons';
 import Icon from '../components/Icon.vue';
 import NextEvent from '../components/NextEvent.vue';
@@ -37,7 +37,7 @@ const certificates = computed(() => [store.state.my_certificate, ...store.state.
 
 <template>
     <div class="home">
-        <h1>{{ hello() }}, {{ me.name.split(' ')[0] }}</h1>
+        <h1>{{ hello() }}, {{ called(me.name) }}</h1>
         <section v-if="leads" class="lead-part"><h2 class="h5">{{ t('My work as a leader', 'Kazi zangu za uongozi') }}</h2><LeadTiles @announce="news.start()" /></section>
         <div class="first"><NextEvent /><FirstSteps :details="!missing" /><ToDo /><RouterLink v-if="me.about?.saved !== 'yes'" class="journey" :to="{ name: 'journey' }"><span aria-hidden="true">🧭</span><div><b>{{ t('Short journey of salvation', 'Safari Fupi ya Wokovu') }}</b><small>{{ t('Four short stops, five minutes. Everyone is welcome', 'Vituo vinne vifupi, dakika tano. Kila mtu anakaribishwa') }}</small></div></RouterLink></div>
         <h2 v-if="leads" class="h5 mine">{{ t('For myself', 'Mambo yangu') }}</h2>

@@ -24,6 +24,8 @@ class Accounting
     /** The kind of expense that buys property. */
     public const PROPERTY = 'property';
 
+    public const STATEMENTS = ['income', 'cash', 'balance'];
+
     public function __construct(private Accounts $accounts, private FinancialStatement $statement) {}
 
     /** The first day anything was recorded. */

@@ -109,6 +109,8 @@ class AccountingTest extends TestCase
         foreach (['docx', 'xlsx'] as $f) {
             $this->get("/export/accounting.$f?from=2026-12-01&to=2026-12-31&lang=sw")->assertOk();
             $this->get("/export/accounting.$f")->assertOk();
+            $this->assertStringContainsString('KDTC-mizania-2026-12-01', $this->get("/export/accounting.$f?from=2026-12-01&to=2026-12-31&parts=balance")->assertOk()->headers->get('content-disposition'));
+            $this->assertStringContainsString('KDTC-mapato-na-matumizi-mizania', $this->get("/export/accounting.$f?parts=balance,income,other")->assertOk()->headers->get('content-disposition'));
         }
     }
 

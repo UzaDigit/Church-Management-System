@@ -80,27 +80,32 @@ class ReportDocument
 
     // ---------- Accounting (App\Services\Accounting) ----------
 
-    /** @return array<int, array{0: string, 1: string, 2: array, 3: array}> title, days, head of the columns, rows */
+    /** The statements that were chosen. @return array<int, array{0: string, 1: string, 2: array, 3: array}> title, days, head of the columns, rows */
     private function books(array $a): array
     {
         $then = $a['before'] !== null;
         $span = $this->date($a['from']).' – '.$this->date($a['to']);
         $flow = [$this->t('This period', 'Kipindi hiki'), ...($then ? [$this->t('Previous', 'Kilichopita')] : [])];
 
-        return [[$this->t('Income statement', 'Taarifa ya mapato na matumizi'), $span, $flow, $a['income']], [$this->t('Cash flow statement', 'Taarifa ya mtiririko wa fedha'), $span, $flow, $a['cash']],
-            [$this->t('Balance sheet', 'Mizania'), $this->t('On ', 'Tarehe ').$this->date($a['end']), [$this->date($a['end']), ...($then ? [$this->date($a['start'])] : [])], $a['balance']]];
+        $all = ['income' => [$this->t('Income statement', 'Taarifa ya mapato na matumizi'), $span, $flow, $a['income']], 'cash' => [$this->t('Cash flow statement', 'Taarifa ya mtiririko wa fedha'), $span, $flow, $a['cash']],
+            'balance' => [$this->t('Balance sheet', 'Mizania'), $this->t('On ', 'Tarehe ').$this->date($a['end']), [$this->date($a['end']), ...($then ? [$this->date($a['start'])] : [])], $a['balance']]];
+
+        return array_values(array_intersect_key($all, array_flip($a['parts'])));
     }
 
     public function accounting(array $a, string $path): void
     {
-        $title = $this->t('Accounting statements', 'Taarifa za uhasibu');
+        $books = $this->books($a);
+        $one = count($books) === 1;
+        $title = $one ? $books[0][0] : $this->t('Accounting statements', 'Taarifa za uhasibu');
         $this->d = new DocxWriter("KDTC $title", "KDTC · $title", public_path('logo.png'));
         $this->d->letterhead('Kingdom Discipleship Training Centre', $title, $this->date($a['from']).' – '.$this->date($a['to']));
         $this->unfinished($a);
         $this->d->text($this->t('All amounts in Tanzanian shillings (TZS). Brackets mean money going out, or less than nothing.', 'Kiasi chote ni kwa shilingi za Tanzania (TZS). Mabano yanaonyesha fedha zinazotoka, au chini ya sifuri.'), ['color' => '4B656C', 'size' => 20]);
-        foreach ($this->books($a) as $i => [$name, $days, $columns, $rows]) {
+        foreach ($books as $i => [$name, $days, $columns, $rows]) {
             $of = fn (string $kind) => array_keys(array_filter($rows, fn ($r) => $r['kind'] === $kind));
-            $this->d->heading($name, 1, $i > 0)->text($days)->table([$this->t('TZS', 'TZS'), ...$columns], array_map(fn ($r) => [$this->t($r['en'], $r['sw']), ...array_map(fn ($k) => $r[$k] === null ? '' : $this->number($r[$k]), array_slice(['now', 'before'], 0, count($columns)))], $rows),
+            $one || $this->d->heading($name, 1, $i > 0)->text($days);
+            $this->d->table([$this->t('TZS', 'TZS'), ...$columns], array_map(fn ($r) => [$this->t($r['en'], $r['sw']), ...array_map(fn ($k) => $r[$k] === null ? '' : $this->number($r[$k]), array_slice(['now', 'before'], 0, count($columns)))], $rows),
                 ['widths' => count($columns) > 1 ? [52, 24, 24] : [70, 30], 'total' => [...$of('head'), ...$of('total')], 'mark' => $of('mark')]);
         }
         $this->d->text(implode("\n", array_map(fn ($n) => $this->t($n['en'], $n['sw']), $a['notes'])), ['color' => '4B656C', 'size' => 20]);

@@ -41,12 +41,16 @@ class AccountingController extends Controller
 
     private function file(Request $request, string $end, string $type, callable $write)
     {
-        $data = $this->books->build(...$this->span($request));
+        // parts=income,cash,balance: the statements that were chosen; without it, all three.
+        $parts = array_values(array_intersect(Accounting::STATEMENTS, explode(',', (string) $request->query('parts', '')))) ?: Accounting::STATEMENTS;
+        $data = ['parts' => $parts] + $this->books->build(...$this->span($request));
+        $names = ['income' => 'mapato-na-matumizi', 'cash' => 'mtiririko-wa-fedha', 'balance' => 'mizania'];
+        $name = count($parts) === 3 ? 'uhasibu' : implode('-', array_map(fn ($p) => $names[$p], $parts));
         $path = tempnam(sys_get_temp_dir(), 'kdtc');
         $write($data, $path);
-        AuditEntry::record('Downloaded the accounting statements', $data['from'].' - '.$data['to']);
+        AuditEntry::record('Downloaded the accounting statements', $data['from'].' - '.$data['to'].(count($parts) === 3 ? '' : ', '.str_replace('-', ' ', implode(', ', array_map(fn ($p) => $names[$p], $parts)))));
 
-        return response()->download($path, "KDTC-uhasibu-{$data['from']}-{$data['to']}.$end", ['Content-Type' => $type])->deleteFileAfterSend();
+        return response()->download($path, "KDTC-$name-{$data['from']}-{$data['to']}.$end", ['Content-Type' => $type])->deleteFileAfterSend();
     }
 
     private function span(Request $request): array { return array_map(fn ($d) => $d ? CarbonImmutable::parse($d) : null, $this->dates($request)); }

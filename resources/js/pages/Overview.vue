@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { me, store, usePage } from '../store';
 import { asQuery, useDates } from '../dates';
-import { hello } from '../hello';
+import { called, hello } from '../hello';
 import LeadTiles from '../components/LeadTiles.vue';
 import NextEvent from '../components/NextEvent.vue';
 import { money, t, today } from '../i18n';
@@ -22,7 +22,7 @@ const deep = ref(false); const news = ref(null);
 </script>
 
 <template>
-    <div class="overview d-grid"><h1 class="mb-0">{{ hello() }}, {{ me.name.split(' ')[0] }}</h1>
+    <div class="overview d-grid"><h1 class="mb-0">{{ hello() }}, {{ called(me.name) }}</h1>
         <div class="first"><ToDo lead /><NextEvent lead /></div>
         <LeadTiles @announce="news.start()" />
         <h2 class="h5 mb-0 mt-2">{{ t('What happened', 'Yaliyofanyika') }}</h2>
