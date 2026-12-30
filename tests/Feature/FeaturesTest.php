@@ -1217,7 +1217,7 @@ class FeaturesTest extends TestCase
         $can = fn (User $u) => $this->actingAs($u)->getJson('/api/state')->json('state.me.can');
         $this->assertFalse($can($leader)['guides']); $this->assertFalse($can($leader)['teaches']);
         \App\Models\HomeGroup::create(['name' => 'Mbeya', 'area' => 'Mbeya', 'weekday' => 3, 'start_time' => '17:00', 'leader_id' => $leader->id, 'is_open' => true]);
-        \App\Models\StudyClass::where('is_open', true)->firstOrFail()->update(['teacher_id' => $leader->id]);
+        \App\Models\StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'starts_on' => now()->toDateString(), 'is_open' => true, 'teacher_id' => $leader->id]);
         $this->assertTrue($can($leader)['guides']); $this->assertTrue($can($leader)['teaches']);
         $this->assertFalse($can($other)['guides']); $this->assertFalse($can($other)['teaches']);
         $this->assertArrayNotHasKey('away_count', $this->actingAs($this->person())->getJson('/api/state')->json('state.activities.0') ?? []);
