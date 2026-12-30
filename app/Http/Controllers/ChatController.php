@@ -530,13 +530,17 @@ class ChatController extends Controller
         return ['message' => null];
     }
 
-    /** What the phone shows when it was woken: who wrote, never what. */
+    /** What the phone shows when it was woken: who wrote and what kind of notice came, never the words. */
     public function waiting(Request $request)
     {
         $me = $request->user();
         $unread = $this->chat->unread($me)->except(Participant::where('user_id', $me->id)->where('muted_until', '>', now())->pluck('conversation_id')->all());
         $c = Conversation::whereIn('id', $unread->keys())->orderByDesc('last_message_id')->first();
 
-        return ['n' => (int) $unread->sum(), 'c' => $c?->id, 'from' => ! $c ? null : ($c->type === 'direct' ? $this->chat->other($c, $me)?->name : ($c->type === 'announcement' ? 'KDTC' : $c->name))];
+        $new = Notice::where('user_id', $me->id)->whereNull('read_at')->whereNotNull('event')->where('created_at', '>', now()->subDay());
+        $last = (clone $new)->latest('id')->first();
+        $kind = $last ? config('notices.events.'.$last->event) : null;
+
+        return ['m' => $c?->last_message_id, 'notice' => $last ? ['id' => $last->id, 'n' => $new->count(), 'sw' => $kind['sw'] ?? 'Taarifa mpya', 'en' => $kind['en'] ?? 'New notice'] : null, 'n' => (int) $unread->sum(), 'c' => $c?->id, 'from' => ! $c ? null : ($c->type === 'direct' ? $this->chat->other($c, $me)?->name : ($c->type === 'announcement' ? 'KDTC' : $c->name))];
     }
 }

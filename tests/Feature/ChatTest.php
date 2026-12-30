@@ -445,7 +445,12 @@ class ChatTest extends TestCase
         Http::assertSentCount(1);
         $this->assertSame(0, DB::table('push_subscriptions')->count());   // the phone no longer wants them
         $this->say($a, $this->direct($a, $b), 'Habari ya siri');
-        $this->actingAs($b)->getJson('/api/chat/waiting')->assertJson(['n' => 1, 'from' => $a->name])->assertDontSee('siri');
+        $this->actingAs($b)->getJson('/api/chat/waiting')->assertJson(['n' => 1, 'from' => $a->name, 'notice' => null])->assertDontSee('siri');
+        // a notice rings with what kind it is, not with its words; once read it is gone
+        \App\Models\Notice::send($b->id, 'Neema is ill', 'Neema ni mgonjwa', 'care', 'care', self: true);
+        $this->getJson('/api/chat/waiting')->assertJsonPath('notice.n', 1)->assertJsonPath('notice.en', config('notices.events.care.en'))->assertDontSee('Neema');
+        \App\Models\Notice::where('user_id', $b->id)->update(['read_at' => now()]);
+        $this->getJson('/api/chat/waiting')->assertJsonPath('notice', null);
     }
 
     public function test_the_live_server_is_told_and_only_it_may_say_who_left(): void

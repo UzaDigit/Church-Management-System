@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Services\Emails;
+use App\Services\WebPush;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class Notice extends Model
 {
+    /** The chat has already woken the phone for these. */
+    private const QUIET = ['chat_missed', 'chat_announce', 'chat_mention'];
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -17,7 +21,7 @@ class Notice extends Model
 
     /**
      * A short message inside the app, for one person or many. $page is the name of the screen it opens; $event is a key of config/notices.php,
-     * which decides who also gets it by email. Nobody is told about what they did themselves, unless $self.
+     * which decides who also gets it by email. Phones that allow it ring. Nobody is told about what they did themselves, unless $self.
      */
     public static function send(int|iterable|null $to, string $en, string $sw, string $page, string $event, bool $self = false): void
     {
@@ -27,9 +31,13 @@ class Notice extends Model
         }
         [$en, $sw] = [mb_strimwidth($en, 0, 300, '…'), mb_strimwidth($sw, 0, 300, '…')];
         foreach ($ids->chunk(500) as $some) {
-            static::insert($some->map(fn ($id) => ['user_id' => $id, 'text_en' => $en, 'text_sw' => $sw, 'page' => $page, 'created_at' => now(), 'updated_at' => now()])->all());
+            static::insert($some->map(fn ($id) => ['user_id' => $id, 'text_en' => $en, 'text_sw' => $sw, 'page' => $page, 'event' => $event, 'created_at' => now(), 'updated_at' => now()])->all());
         }
         // Not before the change itself is safe in the database.
-        DB::afterCommit(fn () => app(Emails::class)->add($ids->all(), $event, ['sw' => $sw, 'en' => $en, 'page' => $page]));
+        DB::afterCommit(function () use ($ids, $event, $sw, $en, $page) {
+            app(Emails::class)->add($ids->all(), $event, ['sw' => $sw, 'en' => $en, 'page' => $page]);
+            // The phones of those who allowed it ring, after the answer has gone out. The chat rings by itself.
+            in_array($event, self::QUIET, true) || app()->terminating(fn () => rescue(fn () => app(WebPush::class)->wake($ids->all())));
+        });
     }
 }

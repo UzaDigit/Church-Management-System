@@ -21,13 +21,21 @@ self.addEventListener('fetch', (e) => {
     }
 });
 
-// A new chat message while KDTC is closed. The push is empty; the phone asks KDTC who wrote, and never shows what was written.
+// News while KDTC is closed. The push is empty; the phone asks KDTC what is new. It shows who wrote, or what kind of notice came, never the words.
+// What was shown last is remembered, so that a message does not ring for an old notice again.
+const STATE = '/kdtc-shown';
+const shown = async () => (await (await caches.open(CACHE)).match(STATE))?.json().catch(() => ({})) ?? {};
+const remember = async (x) => (await caches.open(CACHE)).put(STATE, new Response(JSON.stringify(x)));
+const ring = (title, body, tag, url) => self.registration.showNotification(title, { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag, renotify: true, data: { url } });
 self.addEventListener('push', (e) => e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (open.some((c) => c.visibilityState === 'visible')) return;
     const news = await fetch('/api/chat/waiting', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (news && !news.n) return;
-    await self.registration.showNotification(news?.from ?? 'KDTC', { body: news ? (news.n > 1 ? `Ujumbe ${news.n} mpya · ${news.n} new messages` : 'Ujumbe mpya · New message') : 'Una ujumbe mpya · You have a new message', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'kdtc-chat', renotify: true, data: { url: news?.c ? `/app/chat/${news.c}` : '/app/chat' } });
+    if (!news) { await ring('KDTC', 'Una taarifa mpya · You have news', 'kdtc-news', '/app'); return; }
+    const last = await shown(); const chat = news.n && news.m > (last.m ?? 0); const notice = news.notice && news.notice.id > (last.notice ?? 0);
+    await remember({ m: Math.max(last.m ?? 0, news.m ?? 0), notice: Math.max(last.notice ?? 0, news.notice?.id ?? 0) });
+    if (chat) await ring(news.from ?? 'KDTC', news.n > 1 ? `Ujumbe ${news.n} mpya · ${news.n} new messages` : 'Ujumbe mpya · New message', 'kdtc-chat', news.c ? `/app/chat/${news.c}` : '/app/chat');
+    if (notice) await ring('KDTC', news.notice.n > 1 ? `${news.notice.sw} · Taarifa ${news.notice.n} mpya` : `${news.notice.sw} · ${news.notice.en}`, 'kdtc-notice', '/app/notices');
 })()));
 self.addEventListener('notificationclick', (e) => {
     e.notification.close();

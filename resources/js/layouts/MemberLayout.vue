@@ -30,12 +30,12 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 // The chat stays connected on every page. It is a screen of its own: it fills the height, and scrolls inside.
 watch(ready, (on) => { on ? start() : stop(); }, { immediate: true }); onBeforeUnmount(stop);
 const full = computed(() => ready.value && route.name === 'chat');
-const router = useRouter(); const go = (e) => { if (/^\/app\/chat(\/\d+)?$/.test(e.data?.go ?? '')) router.push(e.data.go); }; navigator.serviceWorker?.addEventListener('message', go); onBeforeUnmount(() => navigator.serviceWorker?.removeEventListener('message', go));
+const router = useRouter(); const go = (e) => { if (/^\/app(\/chat(\/\d+)?|\/notices)?$/.test(e.data?.go ?? '')) router.push(e.data.go); }; navigator.serviceWorker?.addEventListener('message', go); onBeforeUnmount(() => navigator.serviceWorker?.removeEventListener('message', go));
 // With the keyboard open, only the part above it is left.
 const view = window.visualViewport; const size = () => { if (!full.value) return; document.documentElement.style.setProperty('--view', `${view.height - (document.querySelector('.demo-bar')?.offsetHeight ?? 0)}px`); if (view.offsetTop) window.scrollTo(0, 0); }; view?.addEventListener('resize', size); onBeforeUnmount(() => view?.removeEventListener('resize', size)); watch(full, () => view && size(), { immediate: true });
 const { pages, unread } = useMenu();
 const find = (k) => pages.value.find((i) => i.to === k);
-const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'], treasurer: ['home', 'chat', 'finance', 'expenses'], leader: ['home', 'chat', can.value.attendance && 'attendance', 'activities', 'departments'] }[me.value.role] ?? ['home', 'chat', 'activities', 'my-contributions']).map(find).filter(Boolean).slice(0, 4));
+const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'], treasurer: ['home', 'chat', 'finance', 'expenses'], leader: ['home', 'chat', can.value.attendance && 'attendance', 'activities', 'departments'] }[me.value.role] ?? ['home', 'classes', 'bible-read', 'chat']).map(find).filter(Boolean).slice(0, 4));
 </script>
 
 <template>

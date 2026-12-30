@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { act, store } from '../store';
+import PhoneAlerts from '../components/PhoneAlerts.vue';
 import { clock, date, t, today, tr } from '../i18n';
 const fresh = computed(() => store.state.notices.filter((n) => !n.read).length);
 const router = useRouter();
@@ -11,6 +12,7 @@ const open = (n) => { if (!n.read) { n.read = true; act('POST', 'notices/read', 
 
 <template>
     <div class="d-grid gap-3"><div class="d-flex flex-wrap align-items-center gap-2"><h1 class="mb-0">{{ t('Notices', 'Taarifa') }}</h1><span v-if="fresh" class="tag">{{ t(`${fresh} new`, `Mpya ${fresh}`) }}</span><button v-if="fresh" type="button" class="btn btn-sm btn-outline-primary ms-auto" @click="act('POST', 'notices/read')">{{ t('Mark all as read', 'Weka zote kuwa zimesomwa') }}</button></div>
+        <PhoneAlerts />
         <ul v-if="store.state.notices.length" class="card notices"><li v-for="n in store.state.notices" :key="n.id" :class="{ fresh: !n.read }">
             <div class="flex-grow-1"><p>{{ tr(n, 'text') }}</p><div class="when"><span v-if="!n.read" class="tag">{{ t('New', 'Mpya') }}</span><time :datetime="`${n.date}T${n.time}`"><template v-if="n.date === today()">{{ t('Today', 'Leo') }}, </template>{{ date(n.date) }} · {{ clock(n.time) }}</time></div></div>
             <button type="button" class="btn btn-sm" :class="n.read ? 'btn-outline-primary' : 'btn-primary'" @click="open(n)">{{ t('Open', 'Fungua') }}</button></li></ul>

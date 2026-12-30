@@ -15,13 +15,13 @@ const leads = computed(() => groups.value.some((g) => g.lead));
 const zone = ref('mine'); const part = computed(() => groups.value.filter((g) => !!g.lead === (zone.value === 'lead')));
 const waiting = (lead) => groups.value.filter((g) => !!g.lead === lead).reduce((sum, g) => sum + g.items.reduce((n, i) => n + i.n, 0), 0);
 const ZONES = computed(() => [['mine', t('Mine', 'Yangu'), waiting(false)], ['lead', t('Leadership', 'Uongozi'), waiting(true)]]);
-// One's own pages are few, so their groups start open; leadership shows the group in use.
-const open = ref({ start: true, faith: true, family: true }); const flip = (k) => { open.value = { ...open.value, [k]: !open.value[k] }; };
+// The pages used most are always in sight. The other groups open when they are pressed, and the one in use is open.
+const open = ref({ main: true }); const flip = (k) => { open.value = { ...open.value, [k]: !open.value[k] }; };
 const list = ref(null);
 watch(() => route.name, (name) => {
     const g = groups.value.find((x) => x.items.some((i) => i.to === name)); if (!g) return;
     zone.value = g.lead ? 'lead' : 'mine';
-    open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['start', 'faith', 'family'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
+    open.value = g.lead ? { ...Object.fromEntries(Object.entries(open.value).filter(([k]) => ['main', 'faith', 'family', 'serve'].includes(k))), [g.key]: true } : { ...open.value, [g.key]: true };
     nextTick(() => list.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }));
 }, { immediate: true });
 const go = (z) => { zone.value = z; if (z === 'lead' && !part.value.some((g) => open.value[g.key])) open.value = { ...open.value, [part.value[0].key]: true }; nextTick(() => { if (list.value) list.value.scrollTop = 0; }); };
@@ -35,10 +35,10 @@ const account = ref(false);
     <div class="menu"><div class="top"><img src="/logo.png" alt="" width="42" height="42"><b>KDTC</b><button type="button" class="shut d-lg-none" :aria-label="t('Close the menu', 'Funga menyu')" @click="$emit('close')"><Icon :svg="M.close" :size="20" /></button></div>
         <template v-if="ready">
             <div v-if="leads" class="zones"><button v-for="[k, label, n] in ZONES" :key="k" type="button" :aria-pressed="zone === k && !found" @click="q = ''; go(k)">{{ label }}<i v-if="n">{{ n }}</i></button></div>
-            <form v-if="leads" class="find" role="search" @submit.prevent="first"><Icon :svg="M.search" /><input v-model="q" type="search" :aria-label="t('Find a page', 'Tafuta ukurasa')" :placeholder="t('Find a page', 'Tafuta ukurasa')"></form>
+            <form class="find" role="search" @submit.prevent="first"><Icon :svg="M.search" /><input v-model="q" type="search" :aria-label="t('Find a page', 'Tafuta ukurasa')" :placeholder="t('Find a page', 'Tafuta ukurasa')"></form>
             <nav ref="list" class="list" :aria-label="t('Menu', 'Menyu')">
                 <template v-if="found"><RouterLink v-for="i in found" :key="i.to" class="item" :to="{ name: i.to }" :class="{ on: route.name === i.to }" :aria-current="route.name === i.to ? 'page' : null" exact-active-class="" active-class=""><Icon :svg="M[i.to]" :size="18" /><span>{{ i.label }}</span><i v-if="i.n">{{ i.n }}</i></RouterLink><p v-if="!found.length">{{ t('No page has that name.', 'Hakuna ukurasa wenye jina hilo.') }}</p></template>
-                <section v-for="g in part" v-else :key="g.key" class="set"><button type="button" class="head" :aria-expanded="!!open[g.key]" :aria-controls="`menu-${g.key}`" @click="flip(g.key)"><span>{{ g.label }}</span><i v-if="g.n && !open[g.key]">{{ g.n }}</i><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></button>
+                <section v-for="g in part" v-else :key="g.key" class="set"><button v-if="!g.plain" type="button" class="head" :aria-expanded="!!open[g.key]" :aria-controls="`menu-${g.key}`" @click="flip(g.key)"><span>{{ g.label }}</span><i v-if="g.n && !open[g.key]">{{ g.n }}</i><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg></button>
                     <div v-show="open[g.key]" :id="`menu-${g.key}`"><RouterLink v-for="i in g.items" :key="i.to" class="item" :to="{ name: i.to }" :class="{ on: route.name === i.to }" :aria-current="route.name === i.to ? 'page' : null" exact-active-class="" active-class=""><Icon :svg="M[i.to]" :size="18" /><span>{{ i.label }}</span><i v-if="i.n">{{ i.n }}</i></RouterLink></div></section></nav>
         </template>
         <div v-else class="list"></div>
