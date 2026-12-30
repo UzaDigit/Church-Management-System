@@ -8,6 +8,7 @@ import { signed } from '../charts';
 import { periodName, printAs } from '../period';
 import BooksTable from '../components/BooksTable.vue';
 import Debts from '../components/Debts.vue';
+import FilePreview from '../components/FilePreview.vue';
 import SignBox from '../components/SignBox.vue';
 import Signatures from '../components/Signatures.vue';
 import PartTabs from '../components/PartTabs.vue';
@@ -49,7 +50,7 @@ const sort = async (e, kind) => { if (kind && await act('PUT', `expenses/${e.id}
         </template>
         <AppModal v-if="saving" :title="t('Download', 'Pakua')" @close="saving = false"><div class="d-grid gap-4"><fieldset><legend class="form-label fs-6">{{ t('Which statements?', 'Taarifa zipi?') }}</legend>
             <label class="pick all"><input type="checkbox" class="form-check-input" :checked="chosen.length === 3" :indeterminate="chosen.length > 0 && chosen.length < 3" @change="chosen = $event.target.checked ? [...ALL] : []"><b>{{ t('All three', 'Zote tatu') }}</b></label><label v-for="(name, k) in NAMES()" :key="k" class="pick"><input v-model="chosen" type="checkbox" class="form-check-input" :value="k"><span>{{ name }}</span></label></fieldset>
-            <p class="mb-0 text-secondary">{{ title }}</p><SignBox kind="accounting" :query="query" @changed="page.reload()" /><div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
+            <p class="mb-0 text-secondary">{{ title }}</p><SignBox kind="accounting" :query="query" @changed="page.reload()" /><div class="d-grid gap-2"><FilePreview :href="file('docx')" :title="`${t('Accounting', 'Uhasibu')}: ${title}`" :disabled="!chosen.length" /><button type="button" class="btn btn-outline-primary" :disabled="!chosen.length" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
     </div>
 </template>
 

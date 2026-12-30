@@ -6,7 +6,10 @@ import { moment, t } from '../i18n';
 /** Reads a document inside KDTC: there is no download, print or saving here, and the server refuses the file to anything but this window.
  * A web page cannot forbid a screenshot. So every page carries the name of the one who reads and the time, and the pages are
  * covered while another program is in front (most screenshot programs on a computer) and when a screenshot key is pressed. */
-const props = defineProps({ item: Object });
+// own: a report the person is about to download anyway (FilePreview.vue), so nothing is hidden or marked, and the slot holds the download.
+const props = defineProps({ item: Object, own: Boolean });
+// Inside an open window, because that window keeps the focus to itself.
+const home = document.querySelector('.modal.show') ?? 'body'; const guard = (e) => { if (!props.own) e.preventDefault(); };
 const emit = defineEmits(['close']);
 const el = ref(null); const box = ref(null); const state = ref('loading'); const problem = ref(''); const zoom = ref(1); const at = ref(1); const count = ref(0);
 let shown = null; let stop = new AbortController(); let left = false; let before = null;
@@ -30,10 +33,10 @@ const mark = computed(() => {
     return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="330" height="250">${row(165, 125)}</svg>`)}")`;
 });
 // Straight on the element: waiting for the next drawing would be too late.
-const cover = () => el.value?.classList.add('covered');
+const cover = () => props.own || el.value?.classList.add('covered');
 const uncover = () => el.value?.classList.remove('covered');
 const hidden = () => { if (document.hidden) cover(); };
-const released = (e) => { if (e.key === 'PrintScreen') { cover(); navigator.clipboard?.writeText(' ').catch(() => {}); } };
+const released = (e) => { if (!props.own && e.key === 'PrintScreen') { cover(); navigator.clipboard?.writeText(' ').catch(() => {}); } };
 const larger = async (step) => {
     const area = el.value.querySelector('.area'); const part = area.scrollTop / Math.max(1, area.scrollHeight);
     zoom.value = Math.min(3, Math.max(.75, zoom.value + step)); shown?.zoom(zoom.value); await nextTick(); area.scrollTop = part * area.scrollHeight;
@@ -43,9 +46,9 @@ const where = (e) => { const mid = e.target.getBoundingClientRect().top + e.targ
 const back = () => { if (!left) emit('close'); };
 const close = () => history.back();
 const keys = (e) => {
-    if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey)) { cover(); if (e.key === 'PrintScreen') e.preventDefault(); return; }
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
-    else if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'c', 'a', 'x'].includes(e.key.toLowerCase())) e.preventDefault();
+    if (!props.own && (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey))) { cover(); if (e.key === 'PrintScreen') e.preventDefault(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (!props.own && (e.ctrlKey || e.metaKey) && ['s', 'p', 'c', 'a', 'x'].includes(e.key.toLowerCase())) e.preventDefault();
     else if (e.key === 'Tab') { const all = [...el.value.querySelectorAll('button:not(:disabled), a[href], .area')]; const i = all.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all.at(e.shiftKey ? -1 : 0).focus(); } }
 };
 onMounted(() => {
@@ -59,7 +62,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Teleport to="body"><div ref="el" class="kdtc-reader" role="dialog" aria-modal="true" :aria-label="item.title" @contextmenu.prevent @dragstart.prevent @copy.prevent @cut.prevent @selectstart.prevent>
+    <Teleport :to="home"><div ref="el" class="kdtc-reader" :class="{ own }" role="dialog" aria-modal="true" :aria-label="item.title" @contextmenu="guard" @dragstart="guard" @copy="guard" @cut="guard" @selectstart="guard">
         <header><button type="button" class="out" :aria-label="t('Close', 'Funga')" @click="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
             <div class="name"><b>{{ item.title }}</b><small v-if="state === 'ready' && count > 1" aria-live="off">{{ t(`Page ${at} of ${count}`, `Ukurasa wa ${at} kati ya ${count}`) }}</small></div>
             <template v-if="state === 'ready'"><button type="button" :disabled="zoom <= .75" :aria-label="t('Smaller', 'Punguza')" @click="larger(-.25)">A−</button><button type="button" :disabled="zoom >= 3" :aria-label="t('Larger', 'Kuza')" @click="larger(.25)">A+</button></template></header>
@@ -68,12 +71,14 @@ onBeforeUnmount(() => {
             <div v-if="state === 'failed'" class="note" role="alert"><p>{{ problem }}</p><button type="button" class="btn btn-gold" @click="open">{{ t('Try again', 'Jaribu tena') }}</button></div>
             <div ref="box" class="box"></div>
         </div>
-        <div v-if="state === 'ready'" class="whose" aria-hidden="true" :style="{ backgroundImage: mark }"></div>
-        <button type="button" class="cover" @click="uncover"><b>{{ t('The document is hidden', 'Hati imefichwa') }}</b><span>{{ t('KDTC documents are for reading here only. Press to continue reading.', 'Hati za KDTC ni za kusoma hapa tu. Bonyeza uendelee kusoma.') }}</span></button></div></Teleport>
+        <footer v-if="own"><button type="button" class="btn btn-outline-light" @click="close">{{ t('Back', 'Rudi') }}</button><slot /></footer>
+        <div v-if="state === 'ready' && !own" class="whose" aria-hidden="true" :style="{ backgroundImage: mark }"></div>
+        <button v-if="!own" type="button" class="cover" @click="uncover"><b>{{ t('The document is hidden', 'Hati imefichwa') }}</b><span>{{ t('KDTC documents are for reading here only. Press to continue reading.', 'Hati za KDTC ni za kusoma hapa tu. Bonyeza uendelee kusoma.') }}</span></button></div></Teleport>
 </template>
 
 <style>
 html.reading { overflow: hidden; }
+.kdtc-reader > footer { flex: none; display: flex; justify-content: center; gap: .6rem; padding: .6rem .8rem max(.6rem, env(safe-area-inset-bottom)); background: var(--k-teal); } .kdtc-reader > footer .btn { flex: 0 1 260px; } .kdtc-reader.own { user-select: text; -webkit-user-select: text; } .kdtc-reader.own .kdtc-docx-wrapper { display: flex; flex-direction: column; align-items: center; }
 @media print { html.reading body { display: none !important; } }
 .kdtc-reader { position: fixed; inset: 0; z-index: 1090; display: flex; flex-direction: column; background: #0f2329; color: #1b2426; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .kdtc-reader > header { flex: none; display: flex; align-items: center; gap: .4rem; padding: max(.45rem, env(safe-area-inset-top)) .6rem .45rem; background: var(--k-teal); color: var(--k-cream); }

@@ -4,6 +4,7 @@ import { api, can, usePage } from '../store';
 import { custom } from '../dates';
 import { date, locale, t, today } from '../i18n';
 import { printAs } from '../period';
+import FilePreview from './FilePreview.vue';
 import SignBox from './SignBox.vue';
 import Signatures from './Signatures.vue';
 import AnalyticsSection from './AnalyticsSection.vue';
@@ -52,7 +53,7 @@ watch([tab, from, to], () => { every.value = null; });
             <p class="mb-0 text-secondary">{{ date(from) }} – {{ date(to) }}. {{ t('PDF has the charts. Excel is for working with the figures.', 'PDF ina chati. Excel ni ya kufanyia kazi takwimu.') }}</p><p v-if="problem" class="text-danger mb-0">{{ problem }}</p>
             <p v-if="chosen.length > 1 && chosen.includes('mine')" class="mb-0">{{ t('To sign, untick “My own”. A signed report has only the figures of KDTC.', 'Ili kusaini, ondoa tiki kwenye “Zangu binafsi”. Ripoti yenye saini ina takwimu za KDTC tu.') }}</p>
             <SignBox v-if="chosen.length && !chosen.includes('mine')" v-model="people" kind="analytics" :query="`from=${from}&to=${to}&sections=${[...chosen].sort().join(',')}`" />
-            <div class="d-grid gap-2"><button type="button" class="btn btn-primary" :disabled="!chosen.length || busy" @click="pdf">{{ busy ? t('Preparing…', 'Inaandaa…') : t('PDF, with charts', 'PDF, yenye chati') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
+            <div class="d-grid gap-2"><FilePreview :href="file('docx')" :title="t('Analytical report', 'Ripoti ya uchambuzi')" :disabled="!chosen.length" /><button type="button" class="btn btn-outline-primary" :disabled="!chosen.length || busy" @click="pdf">{{ busy ? t('Preparing…', 'Inaandaa…') : t('PDF, with charts', 'PDF, yenye chati') }}</button><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('docx')">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :class="{ disabled: !chosen.length }" :href="file('xlsx')">Excel</a></div></div></AppModal>
     </div>
 </template>
 

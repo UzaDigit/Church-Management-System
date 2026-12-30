@@ -4,6 +4,7 @@ import { can, me, usePage } from '../store';
 import { date, locale, t } from '../i18n';
 import { periodName, printAs } from '../period';
 import { asQuery, inWords, useDates } from '../dates';
+import FilePreview from '../components/FilePreview.vue';
 import SignBox from '../components/SignBox.vue';
 import Signatures from '../components/Signatures.vue';
 import StatementBody from '../components/StatementBody.vue';
@@ -28,7 +29,7 @@ const saving = ref(false); const pdf = async () => { saving.value = false; await
             <div class="foot"><Signatures :people="s.signatures" /><p class="small text-secondary mb-0 mt-3">{{ t('Made on', 'Imetolewa') }} {{ date(s.made_on) }}, {{ me.name }}</p></div>
         </div></article>
         <AppModal v-if="saving" :title="t('Download', 'Pakua')" @close="saving = false"><div class="d-grid gap-4"><p class="mb-0">{{ t('Financial report', 'Ripoti ya fedha') }}: <b>{{ title }}</b></p><SignBox v-if="can.accounting" kind="statement" :query="query" @changed="page.reload()" />
-            <div class="d-grid gap-2"><button type="button" class="btn btn-primary" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/statement.docx?${query}&lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :href="`/export/statement.csv?${query}`">Excel</a></div></div></AppModal>
+            <div class="d-grid gap-2"><FilePreview :href="`/export/statement.docx?${query}&lang=${locale.lang}`" :title="`${t('Financial report', 'Ripoti ya fedha')}: ${title}`" /><button type="button" class="btn btn-outline-primary" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/statement.docx?${query}&lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :href="`/export/statement.csv?${query}`">Excel</a></div></div></AppModal>
     </div>
 </template>
 

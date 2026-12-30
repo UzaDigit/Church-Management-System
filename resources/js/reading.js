@@ -9,11 +9,11 @@ const TYPES = { pdf, docx, pptx, xlsx, txt };
 export const canRead = (r) => !!r.file && (r.file_name ?? '').split('.').pop().toLowerCase() in TYPES;
 
 export async function read(item, box, signal) {
-    const answer = await fetch(item.file, { credentials: 'same-origin', headers: { 'X-KDTC-Reader': '1' }, signal });
+    const answer = await fetch(item.file, { credentials: 'same-origin', cache: item.whole ? 'no-store' : 'default', headers: { 'X-KDTC-Reader': '1' }, signal });
     if (!answer.ok || answer.redirected) throw new Error(t('This document could not be opened. Check your internet and try again.', 'Hati hii haikufunguka. Kagua intaneti kisha jaribu tena.'));
     const data = await answer.arrayBuffer();
     if (signal.aborted) throw new DOMException('', 'AbortError');
-    return TYPES[item.file_name.split('.').pop().toLowerCase()](data, box);
+    return TYPES[item.file_name.split('.').pop().toLowerCase()](data, box, item.whole);
 }
 
 async function pdf(data, box) {
@@ -64,16 +64,18 @@ async function pdf(data, box) {
     };
 }
 
-async function docx(data, box) {
+async function docx(data, box, whole = false) {
     const { renderAsync } = await import('docx-preview');
     // On a phone the words fill the screen, as in a book; on a computer the pages look as they were made.
-    const narrow = box.clientWidth < 820;
+    const narrow = !whole && box.clientWidth < 820;
     box.classList.add('word'); box.classList.toggle('flow', narrow);
     await renderAsync(data, box, null, { className: 'kdtc-docx', ignoreFonts: true, useBase64URL: true, renderAltChunks: false, ignoreWidth: narrow, ignoreHeight: narrow, breakPages: true });
     // Word draws its bullets with the Symbol and Wingdings fonts, which phones do not have.
     box.querySelectorAll('style').forEach((x) => { if (/[\uf000-\uf0ff]/.test(x.textContent)) x.textContent = x.textContent.replace(/[\uf000-\uf0ff]/g, (c) => MARKS[c.charCodeAt(0) & 255] ?? '•').replace(/font-family:\s*"?(Symbol|Wingdings)\b[^;}]*/g, 'font-family: inherit'); });
     links(box);
-    return { pages: narrow ? [] : [...box.querySelectorAll('section.kdtc-docx')], zoom(z) { box.style.setProperty('--zoom', z); }, stop() {} };
+    // whole: the page as it will be printed, also on a phone, made to fit the width.
+    const page = whole && box.querySelector('section.kdtc-docx'); const fit = page ? Math.min(1, box.parentElement.clientWidth / (page.offsetWidth + 16)) : 1; box.style.setProperty('--zoom', fit);
+    return { pages: narrow ? [] : [...box.querySelectorAll('section.kdtc-docx')], zoom(z) { box.style.setProperty('--zoom', z * fit); }, stop() {} };
 }
 
 async function pptx(data, box) {
