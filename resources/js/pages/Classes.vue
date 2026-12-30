@@ -23,7 +23,9 @@ const people = computed(() => store.state.people ?? []);
 const centre = (id) => store.state.centres.find((c) => c.id === id)?.name;
 const cert = ref(null); const opened = ref({}); const listing = ref(null);
 // The classes stand as covers, like the series of the library; the address keeps the one that is open, so the back button closes it.
-const route = useRoute(); const router = useRouter(); const current = computed(() => page.data.classes.find((c) => c.id === Number(route.query.class)) ?? null);
+const route = useRoute(); const router = useRouter(); // ?class=journey, from "My classes" on Home: the journey this person is in, or else the newest one that is open, or the newest of all.
+const journey = () => { const all = page.data.classes.filter((c) => c.kind === 'journey').sort((a, b) => b.id - a.id); return all.find((c) => c.enrolled) ?? all.find((c) => c.is_open) ?? all[0]; };
+const current = computed(() => (route.query.class === 'journey' ? journey() : page.data.classes.find((c) => c.id === Number(route.query.class))) ?? null);
 const enter = (c) => router.push({ name: 'classes', query: c ? { class: c.id } : {} });
 const showing = (c) => opened.value[c.id] ?? null;
 const toggle = (c, w) => { opened.value = { ...opened.value, [c.id]: showing(c) === w.week ? null : w.week }; };
