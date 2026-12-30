@@ -92,6 +92,10 @@ class ActivityController extends Controller
         abort_if(! $activity->month_only && ($activity->ends_on ?? $activity->starts_on) < now()->toDateString(), 409, __('This event has already passed.'));
         $going = $request->validate(['going' => 'required|boolean'])['going'];
         $activity->people()->syncWithoutDetaching([$request->user()->id => ['going' => $going]]);
+        // Whoever had said no and now says yes: the leaders are told by the same way.
+        if ($going && $said = \App\Models\Absence::where(['user_id' => $request->user()->id, 'activity_id' => $activity->id])->first()) {
+            return app(AbsenceController::class)->destroy($request, $said);
+        }
 
         return $this->done($going ? __('Your name is on the attendance list') : __('Your name was taken off the list'));
     }

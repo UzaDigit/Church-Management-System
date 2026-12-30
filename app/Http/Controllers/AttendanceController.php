@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Absence;
 use App\Models\Activity;
 use App\Models\ClassWeek;
 use App\Models\Lesson;
@@ -25,17 +26,21 @@ class AttendanceController extends Controller
         $day = $request->validate(['date' => 'nullable|date_format:Y-m-d'])['date'] ?? now()->toDateString();
         $lessons = Lesson::get()->keyBy('week');
         $person = fn (User $u, array $more) => $u->only(['id', 'name', 'phone', 'department_id']) + $more;
+        // Those who said they would not come are at the end of the list, with the reason.
+        $said = Absence::with('user:id,name,phone,department_id')->where(fn ($q) => $q->whereHas('activity', fn ($q) => $q->where('starts_on', '<=', $day)->whereRaw('coalesce(ends_on, starts_on) >= ?', [$day]))->orWhereHas('week', fn ($q) => $q->where('held_on', $day)))->get();
+        $away = fn (string $column, int $id) => $said->where($column, $id)->filter(fn ($x) => $x->user)->values();
+        $list = fn ($people, $gone) => $people->map(fn ($p) => $p + ['away' => $gone->firstWhere('user_id', $p['id'])?->only(['reason', 'note'])])->concat($gone->reject(fn ($x) => $people->contains('id', $x->user_id))->map(fn ($x) => $person($x->user, ['listed' => true, 'came' => false, 'away' => $x->only(['reason', 'note'])])))->sortBy(fn ($p) => $p['away'] && ! $p['came'])->values();
 
         $events = Activity::with('people:id,name,phone,department_id')->where('cancelled', false)->where('month_only', false)->where('starts_on', '<=', $day)
             ->where(fn ($q) => $q->where('starts_on', $day)->orWhere('ends_on', '>=', $day))->orderBy('start_time')->get()
             ->map(fn (Activity $a) => ['type' => 'event', 'id' => $a->id, 'title_sw' => $a->title_sw, 'title_en' => $a->title_en, 'time' => $a->start_time, 'can_tick' => $a->starts_on <= now()->toDateString(),
-                'people' => $a->people->filter(fn ($u) => $u->pivot->going || $u->pivot->attended)->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => (bool) $u->pivot->going, 'came' => (bool) $u->pivot->attended]))]);
+                'people' => $list($a->people->filter(fn ($u) => $u->pivot->going || $u->pivot->attended)->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => (bool) $u->pivot->going, 'came' => (bool) $u->pivot->attended])), $away('activity_id', $a->id))]);
 
         $weeks = ClassWeek::with(['studyClass.students:id,name,phone,department_id', 'claims:id'])->where('held_on', $day)->whereHas('studyClass', fn ($q) => $q->where('is_open', true)->orWhereIn('id', ClassProgress::marks()->select('study_class_id')))->get();
         $took = $weeks->mapWithKeys(fn ($w) => [$w->id => ClassProgress::taken($w->studyClass, $w->studyClass->students->pluck('id'))]);
         $classes = $weeks->map(fn (ClassWeek $w) => ['type' => 'class', 'id' => $w->id] + $this->heading($w, $lessons) + [
             'class' => $w->studyClass->name, 'class_en' => $w->studyClass->english(), 'time' => $w->start_time ?? $w->studyClass->start_time, 'can_tick' => $w->mayBeMarked(),
-            'people' => $w->studyClass->students->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => true, 'came' => in_array($w->week, $took[$w->id][$u->id] ?? []), 'says' => $w->claims->contains('id', $u->id)]))]);
+            'people' => $list($w->studyClass->students->sortBy('name')->values()->map(fn ($u) => $person($u, ['listed' => true, 'came' => in_array($w->week, $took[$w->id][$u->id] ?? []), 'says' => $w->claims->contains('id', $u->id)])), $away('class_week_id', $w->id))]);
 
         return ['date' => $day, 'today' => now()->toDateString(), 'lists' => [...$classes, ...$events], 'waiting' => $this->waiting($lessons)];
     }

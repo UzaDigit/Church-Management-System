@@ -27,7 +27,8 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button v-if="a.upcoming" class="btn btn-sm" :class="a.going ? 'btn-primary' : 'btn-outline-primary'" :disabled="store.busy" @click="act('POST', `activities/${a.id}/going`, { going: !a.going })">{{ a.going ? '✓ ' : '' }}{{ t('I will attend', 'Nitahudhuria') }}</button>
-            <span v-else-if="a.attended" class="badge b-ok align-self-center">{{ t('You attended', 'Ulihudhuria') }}</span>
+            <RouterLink v-if="a.upcoming && !a.going" class="btn btn-sm" :class="a.away ? 'btn-gold' : 'btn-outline-primary'" :to="{ name: 'absences', query: { event: a.id } }">{{ a.away ? '✓ ' : '' }}{{ t('I will not attend', 'Sitahudhuria') }}</RouterLink>
+            <span v-if="!a.upcoming && a.attended" class="badge b-ok align-self-center">{{ t('You attended', 'Ulihudhuria') }}</span>
             <RouterLink v-if="a.album" class="btn btn-sm btn-outline-primary" :to="{ name: 'gallery', params: { id: a.album } }">{{ t('See the pictures', 'Ona picha') }}</RouterLink><RouterLink v-else-if="a.can_manage && !a.month_only && a.starts_on <= today()" class="btn btn-sm btn-outline-primary" :to="{ name: 'gallery', query: { event: a.id } }">{{ t('Add pictures', 'Weka picha') }}</RouterLink>
             <template v-if="a.can_manage">
                 <button v-if="!a.month_only" class="btn btn-sm btn-outline-primary" @click="showAttendance">{{ t('Attendance', 'Mahudhurio') }}</button>

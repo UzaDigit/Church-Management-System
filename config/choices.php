@@ -16,6 +16,8 @@ return [
         'good' => ['Nzuri', 'Good'], 'repair' => ['Inahitaji matengenezo', 'Needs repair'], 'broken' => ['Imeharibika', 'Broken']]],
     'care' => ['in' => 'people', 'sw' => 'Sababu za ufuatiliaji', 'en' => 'Reasons for follow-up', 'used' => ['follow_ups.reason'], 'fixed' => ['absent', 'salvation', 'encourage'], 'items' => [
         'absent' => ['Hajahudhuria', 'Has been absent'], 'new' => ['Mwanachama mpya', 'New member'], 'salvation' => ['Wokovu', 'Salvation'], 'visit' => ['Kutembelewa', 'Visit'], 'encourage' => ['Kutiwa moyo', 'Encouragement'], 'other' => ['Nyingine', 'Other']]],
+    'absence' => ['in' => 'people', 'sw' => 'Sababu za kutohudhuria', 'en' => 'Reasons for not attending', 'used' => ['absences.reason'], 'fixed' => ['other'], 'items' => [
+        'travel' => ['Safari', 'Travelling'], 'illness' => ['Ugonjwa', 'Illness'], 'work' => ['Kazi', 'Work'], 'study' => ['Masomo au mtihani', 'Studies or an exam'], 'family' => ['Jambo la kifamilia', 'A family matter'], 'transport' => ['Usafiri', 'Transport'], 'other' => ['Nyingine', 'Other']]],
     'duties' => ['in' => 'people', 'sw' => 'Zamu za kuhudumu', 'en' => 'Duties on the serving roster', 'used' => ['duties.role'], 'fixed' => ['other'], 'items' => [
         'lead' => ['Kuongoza ibada', 'Leading the service'], 'preach' => ['Kuhubiri', 'Preaching'], 'teach' => ['Kufundisha', 'Teaching'], 'worship' => ['Kuongoza sifa', 'Leading worship'], 'prayer' => ['Kuongoza maombi', 'Leading prayer'], 'usher' => ['Kupokea watu', 'Ushering'],
         'media' => ['Media na sauti', 'Media and sound'], 'offering' => ['Sadaka', 'Offering'], 'clean' => ['Usafi na maandalizi', 'Cleaning and preparation'], 'other' => ['Nyingine', 'Other']]],

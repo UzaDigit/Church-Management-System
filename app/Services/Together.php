@@ -50,7 +50,7 @@ class Together
     {
         $this->span($from, $to);
 
-        return [$this->discipling(), $this->groups(), $this->serving()];
+        return [$this->discipling(), $this->groups(), $this->serving(), $this->away()];
     }
 
     private function discipling(): array
@@ -101,6 +101,17 @@ class Together
             ['Could not serve', 'Hawakuweza', $rows->where('answer', 'no')->count(), ['duties', ['answer' => 'no']]],
         ], [['Duty', 'Zamu'], ['Times', 'Mara'], ['People', 'Watu']],
             $on->groupBy('role')->map(fn ($g, $role) => [[Choices::word('duties', $role, 'en'), Choices::word('duties', $role, 'sw')], $g->count(), $g->pluck('user_id')->unique()->count()])->sortByDesc(fn ($r) => $r[1]));
+    }
+
+    /** Members who said beforehand that they would miss an event or a lesson. */
+    private function away(): array
+    {
+        $rows = \App\Models\Absence::between($this->a, $this->b)->get(['user_id', 'activity_id', 'class_week_id', 'reason']);
+
+        return $this->block('away', 'Told the leaders they would not attend', 'Waliotoa taarifa kuwa hawatahudhuria', [
+            ['Notices', 'Taarifa', $rows->count(), null], ['Members', 'Wanachama', $rows->pluck('user_id')->unique()->count(), null], ['For events', 'Za matukio', $rows->whereNotNull('activity_id')->count(), null], ['For class lessons', 'Za masomo ya darasa', $rows->whereNotNull('class_week_id')->count(), null],
+        ], [['Reason', 'Sababu'], ['Times', 'Mara'], ['People', 'Watu']],
+            $rows->groupBy('reason')->map(fn ($g, $r) => [[Choices::word('absence', $r, 'en'), Choices::word('absence', $r, 'sw')], $g->count(), $g->pluck('user_id')->unique()->count()])->sortByDesc(1));
     }
 
     /** The test each class ends with. A try is counted where it stands now: the last one and the best. */

@@ -84,7 +84,10 @@ class CareController extends Controller
         }
         $present = DB::table('activity_user')->whereIn('activity_id', $sessions->pluck('id'))->where('attended', true)->distinct()->pluck('user_id');
 
+        $told = DB::table('absences')->whereIn('activity_id', $sessions->pluck('id'))->selectRaw('user_id, count(*) as n')->groupBy('user_id')->pluck('n', 'user_id');
+
         return User::active()->whereNotIn('id', $present)->whereNotIn('id', FollowUp::whereNull('done_on')->whereNotNull('user_id')->pluck('user_id'))
-            ->where('joined_on', '<=', $sessions->last()->starts_on)->orderBy('name')->limit(200)->get(['id', 'name', 'phone']);
+            ->where('joined_on', '<=', $sessions->last()->starts_on)->orderBy('name')->limit(200)->get(['id', 'name', 'phone'])
+            ->map(fn ($u) => $u->only(['id', 'name', 'phone']) + ['told' => (int) ($told[$u->id] ?? 0)]);
     }
 }

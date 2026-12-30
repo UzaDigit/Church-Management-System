@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AbsenceController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ActivityController;
@@ -139,6 +140,10 @@ Route::prefix('api')->group(function () {
             Route::get('logins/{member}', [LoginRecordController::class, 'member'])->whereNumber('member');
         });
         Route::get('my-centre', [CentreController::class, 'show']);
+        Route::get('absences', [AbsenceController::class, 'mine']);
+        Route::post('absences', [AbsenceController::class, 'store'])->middleware('throttle:20,1');
+        Route::delete('absences/{absence}', [AbsenceController::class, 'destroy']);
+        Route::get('absences/all', [AbsenceController::class, 'index']);
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::post('attendance', [AttendanceController::class, 'tick']);
         // Checked in the controller: whoever manages events, or was given the gallery.

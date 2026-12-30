@@ -53,6 +53,7 @@ return [
         'gallery' => ['in' => 'ministry', 'sw' => 'Picha mpya za tukio', 'en' => 'New pictures of an event', 'to' => $all, 'email' => []],
         'gallery_ask' => ['in' => 'ministry', 'sw' => 'Mtu anaomba picha iondolewe', 'en' => 'Someone asks for a picture to be removed', 'to' => $office, 'email' => ['admin']],
         'duty' => ['in' => 'ministry', 'sw' => 'Zamu ya kuhudumu: kupangiwa, kukumbushwa na majibu', 'en' => 'Serving roster: a duty given, reminders and answers', 'to' => $all, 'email' => $all],
+        'absence' => ['in' => 'ministry', 'sw' => 'Mwanachama hatahudhuria tukio au darasa', 'en' => 'A member will not attend an event or a class', 'to' => $office, 'email' => []],
         'activity_new' => ['in' => 'ministry', 'sw' => 'Tukio jipya kwenye kalenda', 'en' => 'New event on the calendar', 'to' => $all, 'email' => []],
         'prayer' => ['in' => 'ministry', 'sw' => 'Ombi jipya la maombi (maneno yake hayatumwi)', 'en' => 'New prayer request (its words are never sent)', 'to' => $all, 'email' => []],
         'testimony_new' => ['in' => 'ministry', 'sw' => 'Ushuhuda unasubiri idhini', 'en' => 'Testimony waiting for approval', 'to' => $office, 'email' => ['admin']],
