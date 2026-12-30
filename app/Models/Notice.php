@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Emails;
+use App\Services\SmsNotices;
 use App\Services\WebPush;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,7 @@ class Notice extends Model
         // Not before the change itself is safe in the database.
         DB::afterCommit(function () use ($ids, $event, $sw, $en, $page) {
             app(Emails::class)->add($ids->all(), $event, ['sw' => $sw, 'en' => $en, 'page' => $page]);
+            app(SmsNotices::class)->add($ids->all(), $event, ['sw' => $sw, 'en' => $en]);
             // The phones of those who allowed it ring, after the answer has gone out. The chat rings by itself.
             in_array($event, self::QUIET, true) || app()->terminating(fn () => rescue(fn () => app(WebPush::class)->wake($ids->all())));
         });

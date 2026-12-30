@@ -5,21 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\Backup;
 use App\Models\Setting;
-use App\Models\SmsMessage;
 use App\Services\Backups;
 use App\Services\Daily;
-use App\Services\Sms;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
 
-/** What the system does by itself, its backups, and SMS. Administrators only (see routes/web.php). */
+/** What the system does by itself, and its backups. Administrators only (see routes/web.php). */
 class AutomationController extends Controller
 {
-    public function index(Daily $daily, Sms $sms)
+    public function index(Daily $daily)
     {
         return [
-            'daily' => $daily->setting(), 'sms' => $sms->shown(),
-            'sent' => SmsMessage::latest('id')->limit(20)->get()->map(fn ($m) => $m->only(['id', 'to', 'event', 'status', 'problem']) + ['at' => $m->created_at->format('Y-m-d H:i')]),
+            'daily' => $daily->setting(),
             'backups' => Backup::latest('id')->limit(40)->get()->map(fn ($b) => $b->only(['id', 'place', 'bytes', 'records', 'ok', 'problem']) + ['at' => $b->created_at->format('Y-m-d H:i')]),
         ];
     }
@@ -31,28 +27,6 @@ class AutomationController extends Controller
         AuditEntry::record('Set automatic work');
 
         return $this->done(__('Saved'));
-    }
-
-    public function sms(Request $request, Sms $sms)
-    {
-        $data = $request->validate(['on' => 'required|boolean', 'user' => 'nullable|required_if:on,true|string|max:80', 'key' => 'nullable|string|max:300', 'from' => 'nullable|string|max:20', 'limit' => 'required|integer|min:1|max:20000', 'reminders' => 'required|boolean']);
-        $old = $sms->setting()['key'];
-        if ($data['on'] && ! $old && blank($data['key'] ?? null)) {
-            $this->refuse('key', __('Paste the API key.'));
-        }
-        $data['key'] = filled($data['key'] ?? null) ? Crypt::encryptString(trim($data['key'])) : $old;
-        Setting::updateOrCreate(['key' => 'sms'], ['value' => $data]);
-        AuditEntry::record('Set up SMS', $data['on'] ? $data['user'] : __('off'));
-
-        return $this->done(__('Saved'));
-    }
-
-    public function testSms(Request $request, Sms $sms)
-    {
-        $why = $sms->send($request->user(), 'KDTC: jaribio la SMS limefanikiwa.', 'test');
-        abort_if($why !== null, 502, (string) $why);
-
-        return $this->done(__('Sent to :to', ['to' => $request->user()->phone]));
     }
 
     public function backup(Backups $backups)

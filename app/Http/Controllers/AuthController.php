@@ -91,7 +91,7 @@ class AuthController extends Controller
 
     public function profile(Request $request)
     {
-        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190', 'wants_email' => 'boolean', 'district' => 'nullable|string|max:120', 'ward' => 'nullable|string|max:120', 'street' => 'nullable|string|max:120']);
+        $data = $request->validate(['name' => 'required|string|max:120', 'phone' => 'required|string|max:30', 'email' => 'nullable|email|max:190', 'region' => 'nullable|string|max:60', 'church' => 'nullable|string|max:190', 'wants_email' => 'boolean', 'wants_sms' => 'boolean', 'district' => 'nullable|string|max:120', 'ward' => 'nullable|string|max:120', 'street' => 'nullable|string|max:120']);
         $place = array_intersect_key($data, MemberDetail::placeRules());
         $data = array_diff_key($data, $place);
         $data['phone'] = self::uniquePhone($data['phone'], $request->user()->id);

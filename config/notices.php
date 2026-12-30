@@ -2,7 +2,7 @@
 
 /**
  * Everything the system tells people about. All of it appears inside the app; the administrator chooses what also goes by email,
- * and to which groups (Email notifications page). 'to' = groups that can get it, 'email' = ticked at the start.
+ * and to which groups (Email notifications page), and by SMS (SMS notifications page: 'sms' and 'quiet' below). 'to' = groups that can get it, 'email' = ticked at the start.
  * The first events are the most important: when the daily limit is near, they go first.
  */
 $all = ['admin', 'treasurer', 'leader', 'member'];
@@ -10,6 +10,10 @@ $office = ['admin', 'treasurer', 'leader'];
 
 return [
     'limit' => 250,   // emails in a day at the start; many free plans allow 300, and certificates need room too
+    // By SMS each one costs money, so few are ticked at the start, and the administrator first has to turn SMS notices on.
+    'sms' => ['password' => $all, 'contribution_answer' => $all, 'pledge_due' => $all, 'sign' => $all, 'member_approved' => ['member'], 'activity_cancelled' => $all, 'duty' => $all],
+    // An SMS is seen on a locked phone by whoever stands near. These say only what kind of notice it is, never a name or a reason.
+    'quiet' => ['care', 'mentor', 'salvation', 'absence', 'prayer', 'testimony_new', 'testimony_answer', 'calling', 'growth', 'partner_new', 'member_left', 'gallery_ask', 'chat_report', 'chat_announce', 'chat_group', 'chat_mention', 'chat_missed'],
     'groups' => ['admin' => ['sw' => 'Wasimamizi', 'en' => 'Administrators'], 'treasurer' => ['sw' => 'Mhazini', 'en' => 'Treasurer'], 'leader' => ['sw' => 'Viongozi', 'en' => 'Leaders'], 'member' => ['sw' => 'Wanachama', 'en' => 'Members']],
     'sections' => ['security' => ['sw' => 'Usalama', 'en' => 'Security'], 'money' => ['sw' => 'Fedha', 'en' => 'Money'], 'people' => ['sw' => 'Wanachama', 'en' => 'Members'], 'classes' => ['sw' => 'Madarasa', 'en' => 'Classes'], 'ministry' => ['sw' => 'Huduma', 'en' => 'Ministry'], 'chat' => ['sw' => 'Mazungumzo', 'en' => 'Chat']],
     'events' => [

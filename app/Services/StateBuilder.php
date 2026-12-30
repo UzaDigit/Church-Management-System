@@ -61,7 +61,7 @@ class StateBuilder
             'teaches' => $user->isActive() && \App\Models\StudyClass::where('is_open', true)->where(fn ($q) => $q->where('teacher_id', $user->id)->orWhereHas('weeks', fn ($q) => $q->where('teacher_id', $user->id)))->exists(),
             'gallery' => $user->may('gallery'),
             'centre' => $user->isActive() && ($user->isAdmin() ? Centre::exists() : Centre::where('leader_id', $user->id)->exists()), 'seeReport' => $user->seesReport(), 'writeReport' => $user->may('report'), 'department' => $user->may('department'), 'analytics' => $user->isActive() ? Analytics::open($user) : [], 'sources' => $user->isActive() ? Sources::open($user) : [],
-        ], 'must_change_password' => $user->must_change_password, 'place' => Chat::isYoung($user) ? 'no' : ($user->place_agreed_at ? 'on' : 'ask'), 'phone_checked' => $user->phone_checked === $user->phone, 'can_check_phone' => app(Sms::class)->ready(), 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'about' => $user->details()->first()?->present()];
+        ], 'must_change_password' => $user->must_change_password, 'place' => Chat::isYoung($user) ? 'no' : ($user->place_agreed_at ? 'on' : 'ask'), 'phone_checked' => $user->phone_checked === $user->phone, 'can_check_phone' => app(Sms::class)->ready(), 'declined_reason' => $user->declined_reason, 'wants_email' => $user->wants_email, 'wants_sms' => $user->wants_sms, 'about' => $user->details()->first()?->present()];
 
         if (! $user->isActive() || $user->must_change_password) {
             return $state;

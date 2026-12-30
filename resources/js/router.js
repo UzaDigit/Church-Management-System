@@ -89,6 +89,7 @@ const router = createRouter({
                 page('partners', 'partners', () => import('./pages/Partners.vue'), 'admin'),
                 page('site', 'site', () => import('./pages/Site.vue'), 'admin'),
                 page('emails', 'emails', () => import('./pages/Emails.vue'), 'admin'),
+                page('sms', 'sms', () => import('./pages/Sms.vue'), 'admin'),
                 page('leadership', 'leadership', () => import('./pages/Leadership.vue'), 'admin'),
                 page('departments', 'departments', () => import('./pages/Departments.vue'), 'staff'),
                 page('accounting', 'accounting', () => import('./pages/Accounting.vue'), 'accounting'),

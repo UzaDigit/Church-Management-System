@@ -82,7 +82,7 @@ class AutomationTest extends TestCase
         $this->app->forgetInstance(Emails::class);
     }
 
-    private function connectSms(array $more = []): void { Setting::updateOrCreate(['key' => 'sms'], ['value' => $more + ['on' => true, 'user' => 'kdtc', 'key' => Crypt::encryptString('k'), 'from' => null, 'limit' => 100, 'reminders' => true]]); }
+    private function connectSms(array $more = []): void { Setting::updateOrCreate(['key' => 'sms'], ['value' => $more + ['on' => true, 'user' => 'kdtc', 'key' => Crypt::encryptString('k'), 'from' => null, 'limit' => 100, 'notices' => true]]); }
 
     public function test_any_email_sender_can_be_connected(): void
     {
@@ -160,11 +160,12 @@ class AutomationTest extends TestCase
         [$admin, $member] = [$this->person('admin'), $this->person()];
         $words = '';
         Http::fake(['api.africastalking.com/*' => function ($r) use (&$words) { $words = $r['message']; return Http::response(['SMSMessageData' => ['Recipients' => [['statusCode' => 101, 'status' => 'Success']]]], 201); }]);
-        $form = ['on' => true, 'user' => 'kdtc', 'from' => '', 'limit' => 2, 'reminders' => false];
-        $this->actingAs($member)->getJson('/api/automation')->assertForbidden();
-        $this->actingAs($admin)->putJson('/api/automation/sms', $form)->assertJsonValidationErrors('key');
-        $this->putJson('/api/automation/sms', $form + ['key' => 'very-secret'])->assertOk();
-        $this->assertStringNotContainsString('very-secret', $this->getJson('/api/automation')->assertJsonPath('sms.ready', true)->getContent());
+        $form = ['on' => true, 'way' => 'africastalking', 'user' => 'kdtc', 'from' => ''];
+        Setting::updateOrCreate(['key' => 'sms'], ['value' => ['limit' => 2]]);
+        $this->actingAs($member)->getJson('/api/sms')->assertForbidden();
+        $this->actingAs($admin)->putJson('/api/sms/connection', $form)->assertJsonValidationErrors('key');
+        $this->putJson('/api/sms/connection', $form + ['key' => 'very-secret'])->assertOk();
+        $this->assertStringNotContainsString('very-secret', $this->getJson('/api/sms')->assertJsonPath('sms.ready', true)->getContent());
         $this->actingAs($member)->postJson('/api/phone/code')->assertOk();
         preg_match('/\d{6}/', $words, $m);
         $this->postJson('/api/phone/confirm', ['code' => $m[0]])->assertOk()->assertJsonPath('state.me.phone_checked', true);

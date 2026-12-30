@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\Emails;
+use App\Services\SmsNotices;
 use App\Support\Phone;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,11 +19,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // One for each request: notices wait in it until the answer is ready.
         $this->app->singleton(Emails::class);
+        $this->app->singleton(SmsNotices::class);
     }
 
     public function boot(): void
     {
         $this->app->terminating(fn () => $this->app->make(Emails::class)->flush());
+        $this->app->terminating(fn () => $this->app->make(SmsNotices::class)->flush());
 
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

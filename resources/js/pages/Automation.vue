@@ -2,15 +2,13 @@
 import { computed, ref, watch } from 'vue';
 import { act, useForm, usePage } from '../store';
 import { moment, t } from '../i18n';
-/** What the system does by itself, the backups, and SMS. */
-const page = usePage('automation', { daily: {}, sms: {}, sent: [], backups: [] });
-const form = useForm({ pledge_days: 7, monthly: true, backup: true }); const sms = useForm({ on: false, user: '', key: '', from: '', limit: 100, reminders: false });
-watch(() => page.ready, (ok) => { if (!ok) return; form.reset({ ...page.data.daily }); const s = page.data.sms; sms.reset({ on: s.on, user: s.user ?? '', key: '', from: s.from ?? '', limit: s.limit, reminders: s.reminders }); }, { immediate: true });
+/** What the system does by itself, the backups. */
+const page = usePage('automation', { daily: {}, backups: [] });
+const form = useForm({ pledge_days: 7, monthly: true, backup: true });
+watch(() => page.ready, (ok) => { if (!ok) return; form.reset({ ...page.data.daily }); }, { immediate: true });
 const busy = ref(''); const run = async (what, url) => { busy.value = what; await act('POST', url); await page.reload(); busy.value = ''; };
-const saveSms = async () => { if (await sms.send('PUT', 'automation/sms')) { sms.data.key = ''; page.reload(); } };
 const last = computed(() => page.data.backups.find((b) => b.ok)); const old = computed(() => !last.value || Date.now() - new Date(last.value.at.replace(' ', 'T')) > 48 * 36e5);
 const size = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const EVENT = { code: () => t('Code', 'Namba ya siri'), pledge_due: () => t('Pledge reminder', 'Kikumbusho cha ahadi'), test: () => t('Test', 'Jaribio') };
 </script>
 
 <template>
@@ -22,12 +20,6 @@ const EVENT = { code: () => t('Code', 'Namba ya siri'), pledge_due: () => t('Ple
 
         <form class="card" @submit.prevent="form.send('PUT', 'automation')"><div class="card-body d-grid gap-3"><h2 class="card-title mb-0">{{ t('Done by itself each day', 'Inayofanyika yenyewe kila siku') }}</h2><p class="small text-secondary mb-0">{{ t('It starts with the first visit of the day.', 'Inaanza mtu wa kwanza anapofungua mfumo siku hiyo.') }}</p>
             <div style="max-width: 340px"><FormField name="pledge_days" type="number" min="0" max="60" :form="form" :label="t('Remind of a pledge, days before', 'Kumbusha ahadi, siku kabla')" :hint="t('0 = no reminder. Each pledge once.', '0 = bila kikumbusho. Kila ahadi mara moja.')" required /></div>
-            <FormField name="monthly" type="checkbox" :form="form" :label="t('Send last month’s totals to those who see the finances', 'Tuma jumla za mwezi uliopita kwa wanaoona fedha')" /><FormField name="backup" type="checkbox" :form="form" :label="t('Make a backup every day', 'Tengeneza nakala ya akiba kila siku')" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></div></div></form>
-
-        <form class="card" autocomplete="off" @submit.prevent="saveSms"><div class="card-body d-grid gap-3"><div><h2 class="card-title mb-1">SMS</h2><p class="small text-secondary mb-0">{{ t('For password codes, for confirming phones, and for pledge reminders if you choose. Each SMS costs money. KDTC needs its own account at Africa’s Talking (africastalking.com).', 'Kwa namba za nenosiri, kuthibitisha simu, na vikumbusho vya ahadi ukichagua. Kila SMS inagharimu fedha. KDTC inahitaji akaunti yake Africa’s Talking (africastalking.com).') }}</p></div>
-            <FormField name="on" type="checkbox" :form="sms" :label="t('Use SMS', 'Tumia SMS')" />
-            <template v-if="sms.data.on"><div class="row g-3"><div class="col-md-6"><FormField name="user" :form="sms" autocomplete="off" :label="t('Username at Africa’s Talking', 'Jina la akaunti Africa’s Talking')" required /></div><div class="col-md-6"><FormField name="key" type="password" autocomplete="new-password" :form="sms" label="API key" :required="!page.data.sms.saved" :hint="page.data.sms.saved ? t('Already saved. Leave empty to keep it.', 'Imeshahifadhiwa. Acha wazi kuibakiza.') : t('It is stored locked and is never shown again.', 'Inahifadhiwa kwa kufungwa na haionyeshwi tena.')" /></div><div class="col-md-6"><FormField name="from" :form="sms" maxlength="20" :label="t('Sender name (if you registered one)', 'Jina la mtumaji (kama umelisajili)')" /></div><div class="col-md-6"><FormField name="limit" type="number" min="1" :form="sms" :label="t('Most SMS in one day', 'Kikomo cha SMS kwa siku')" :hint="t(`Sent today: ${page.data.sms.today}`, `Zilizotumwa leo: ${page.data.sms.today}`)" required /></div></div><FormField name="reminders" type="checkbox" :form="sms" :label="t('Send pledge reminders by SMS too', 'Tuma vikumbusho vya ahadi kwa SMS pia')" /></template>
-            <p v-if="sms.problem" class="text-danger mb-0">{{ sms.problem }}</p><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="sms.sending">{{ t('Save', 'Hifadhi') }}</button><button v-if="page.data.sms.ready" type="button" class="btn btn-outline-primary" :disabled="!!busy" @click="run('sms', 'automation/sms/test')">{{ t('Send me a test', 'Nitumie jaribio') }}</button></div>
-            <div v-if="page.data.sent.length"><h3 class="h5">{{ t('Latest SMS', 'SMS za karibuni') }}</h3><div v-for="m in page.data.sent" :key="m.id" class="list-row"><div><b>{{ EVENT[m.event]?.() ?? m.event }}</b><div class="small text-secondary">{{ moment(m.at) }} · {{ m.to }}</div><div v-if="m.problem" class="small text-danger">{{ m.problem }}</div></div><span class="badge" :class="m.status === 'sent' ? 'b-ok' : 'b-no'">{{ m.status === 'sent' ? t('Sent', 'Imetumwa') : t('Failed', 'Imeshindikana') }}</span></div></div></div></form></template>
+            <FormField name="monthly" type="checkbox" :form="form" :label="t('Send last month’s totals to those who see the finances', 'Tuma jumla za mwezi uliopita kwa wanaoona fedha')" /><FormField name="backup" type="checkbox" :form="form" :label="t('Make a backup every day', 'Tengeneza nakala ya akiba kila siku')" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><div><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></div></div></form></template>
     </div>
 </template>

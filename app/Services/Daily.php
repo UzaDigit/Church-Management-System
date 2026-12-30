@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class Daily
 {
-    public function __construct(private Backups $backups, private FinancialStatement $statement, private Emails $emails, private Sms $sms) {}
+    public function __construct(private Backups $backups, private FinancialStatement $statement, private Emails $emails, private SmsNotices $texts) {}
 
     public function setting(): array { return Setting::read('daily', ['pledge_days' => 7, 'monthly' => true, 'backup' => true]); }
 
@@ -29,7 +29,7 @@ class Daily
         ignore_user_abort(true);
         set_time_limit(300);
         $s = $this->setting();
-        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => app(ClassTest::class)->tellOpened(), fn () => app(Reminders::class)->run(), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
+        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => app(ClassTest::class)->tellOpened(), fn () => app(Reminders::class)->run(), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush(), fn () => $this->texts->flush()] as $step) {
             rescue($step);   // one that fails must not stop the others
         }
     }
@@ -47,9 +47,6 @@ class Daily
             $sum = number_format($left);
             $sw = "Ahadi yako ya {$p->fund->name_sw} inafika $day. Imebaki TZS $sum.";
             Notice::send($p->user_id, 'Your pledge to '.($p->fund->name_en ?: $p->fund->name_sw)." is due on $day. TZS $sum is left.", $sw, 'my-contributions', 'pledge_due', self: true);
-            if ($this->sms->setting()['reminders'] && $this->sms->ready()) {
-                $this->sms->send($p->user, "KDTC: $sw Asante.", 'pledge_due');
-            }
         }
     }
 

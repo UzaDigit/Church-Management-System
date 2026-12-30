@@ -168,7 +168,7 @@ Sharing: `report_shares` holds which member reads which report and which parts. 
 ## Email sender, SMS and codes
 
 - `App\Services\Mailer` sends through what the administrator chose (`settings.mail`): `way` is `smtp` (any company; Symfony's `EsmtpTransport`) or `brevo` (their web address, for hosting that blocks email ports). The password or key is encrypted. With SMTP each person is one message; with Brevo the same words go in one call (`sendsMany()`).
-- `App\Services\Sms` sends through Africa's Talking (`settings.sms`), with a limit for a day; another company means changing `post()` only. The words are not kept, because some hold a code.
+- `App\Services\Sms` sends through Beem, NextSMS or Africa's Talking (`settings.sms`, `way`), with a limit for a day; another company is one line in `WAYS` and one method. `App\Services\SmsNotices` decides who gets a notice by SMS (`config/notices.php`: `sms` = ticked at the start, `quiet` = says only the kind of notice). The words of a code are never kept.
 - `App\Services\Codes`: six digits, hashed in `codes`, for fifteen minutes and five tries. `/forgot` uses them for a new password (by SMS when connected, otherwise by email) and always gives the same answer, so nobody learns who is a member. `users.phone_checked` is the number the person showed to be theirs.
 
 ## Work done once a day
