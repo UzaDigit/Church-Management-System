@@ -1,4 +1,5 @@
 <script setup>
+import Reach from './Reach.vue';
 import { computed, ref, watch } from 'vue';
 import { act, ask, fund, store, useForm, usePage } from '../store';
 import { date, money, t, today, tr } from '../i18n';
@@ -15,7 +16,7 @@ const cancel = async (p) => { if (await ask(t('Cancel this pledge?', 'Uondoe aha
 const sum = (k) => page.data.reduce((s, p) => s + p[k], 0);
 const late = (p) => p.paid < p.amount && p.due_on < today();
 // A kind reminder, ready to send on WhatsApp; the treasurer can change it first.
-const wa = (p) => { const left = money(p.amount - p.paid - p.waiting); const f = tr(fund(p.fund_id)); return `https://wa.me/${p.contact.phone.replace(/\D/g, '')}?text=${encodeURIComponent(t(`Shalom ${p.name}. Thank you for your pledge to KDTC for ${f}. Its date was ${date(p.due_on)}, and ${left} remains. When do you hope to complete it? God bless you.`, `Shalom ${p.name}. Asante kwa ahadi yako kwa KDTC kwa ajili ya ${f}. Tarehe yake ilikuwa ${date(p.due_on)}, na imebaki ${left}. Unatarajia kuikamilisha lini? Mungu akubariki.`))}`; };
+const wa = (p) => { const left = money(p.amount - p.paid - p.waiting); const f = tr(fund(p.fund_id)); return t(`Shalom ${p.name}. Thank you for your pledge to KDTC for ${f}. Its date was ${date(p.due_on)}, and ${left} remains. When do you hope to complete it? God bless you.`, `Shalom ${p.name}. Asante kwa ahadi yako kwa KDTC kwa ajili ya ${f}. Tarehe yake ilikuwa ${date(p.due_on)}, na imebaki ${left}. Unatarajia kuikamilisha lini? Mungu akubariki.`); };
 const shown = computed(() => page.data);
 const paying = ref(null); const payments = (p) => store.state.my_contributions.filter((c) => c.pledge_id === p.id);
 // A payment that is sent, confirmed or removed changes the figures here.
@@ -28,7 +29,7 @@ watch(() => [store.state.my_contributions, store.state.pending_contributions].ma
         <p v-if="all && shown.length">{{ t('Pledged', 'Zilizoahidiwa') }} <b class="num">{{ money(sum('amount')) }}</b> · {{ t('paid', 'zimelipwa') }} <b class="num">{{ money(sum('paid')) }}</b> · {{ t('remaining', 'zimebaki') }} <b class="num">{{ money(sum('amount') - sum('paid')) }}</b></p>
         <div v-for="p in shown" :key="p.id" class="pledge"><div class="top"><div class="who"><b>{{ all ? p.name : tr(fund(p.fund_id)) }}</b><div class="small text-secondary"><template v-if="all">{{ tr(fund(p.fund_id)) }} · </template>{{ t('by', 'hadi') }} {{ date(p.due_on) }}</div></div><span class="num"><b>{{ money(p.paid) }}</b> / {{ p.amount.toLocaleString('en-US') }}</span><span v-if="p.paid >= p.amount" class="badge b-ok">{{ t('Fulfilled', 'Imekamilika') }}</span><span v-else-if="late(p)" class="badge b-no">{{ t('Past its date', 'Tarehe imepita') }}</span></div>
             <div class="track" role="img" :aria-label="t(`${money(p.paid)} paid of ${money(p.amount)}`, `${money(p.paid)} imelipwa kati ya ${money(p.amount)}`)"><i :style="{ width: (p.paid / p.amount) * 100 + '%', background: IN }"></i><i class="wait" :style="{ width: (Math.min(p.waiting, p.amount - p.paid) / p.amount) * 100 + '%' }"></i></div>
-            <div v-if="p.contact" class="contact"><div><b>{{ p.contact.phone }}</b><div v-if="p.contact.email" class="small"><a :href="`mailto:${p.contact.email}`">{{ p.contact.email }}</a></div></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-primary" :href="`tel:${p.contact.phone}`"><Icon name="phone" /> {{ t('Call', 'Piga simu') }}</a><a class="btn btn-sm btn-outline-primary" :href="wa(p)" target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp</a></div></div>
+            <div v-if="p.contact" class="contact"><div><b>{{ p.contact.phone }}</b><div v-if="p.contact.email" class="small"><a :href="`mailto:${p.contact.email}`">{{ p.contact.email }}</a></div></div><Reach :phone="p.contact.phone" :words="wa(p)" /></div>
             <p v-if="p.waiting && all" class="small mb-0">{{ t(`${money(p.waiting)} waits to be confirmed.`, `${money(p.waiting)} inasubiri kuthibitishwa.`) }}</p>
             <ul v-if="!all && payments(p).length" class="paid"><li v-for="c in payments(p)" :key="c.id"><span>{{ date(c.paid_on) }} · {{ [c.method, c.reference].filter(Boolean).join(' ') }}</span><b class="num">{{ money(c.amount) }}</b><span v-if="c.status === 'pending'" class="badge b-wait">{{ t('Waits for the treasurer', 'Inasubiri mhazini') }}</span><StatusBadge v-else :status="c.status" /></li></ul>
             <div v-if="!all && p.paid < p.amount" class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="paying = p">{{ t('Record a payment', 'Rekodi malipo') }}</button><button class="btn btn-outline-danger" @click="cancel(p)">{{ t('Cancel the pledge', 'Ondoa ahadi') }}</button></div></div>

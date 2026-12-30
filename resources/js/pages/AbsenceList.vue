@@ -1,4 +1,5 @@
 <script setup>
+import Reach from '../components/Reach.vue';
 import { computed, ref } from 'vue';
 import { can, usePage } from '../store';
 import { word } from '../labels';
@@ -14,6 +15,6 @@ const rows = computed(() => { const list = page.data.list.filter((x) => (x.last 
         <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm" :class="past ? 'btn-outline-primary' : 'btn-dark'" :aria-pressed="!past" @click="past = false">{{ t('Coming', 'Yanayokuja') }}</button><button type="button" class="btn btn-sm" :class="past ? 'btn-dark' : 'btn-outline-primary'" :aria-pressed="past" @click="past = true">{{ t('Last month', 'Mwezi uliopita') }}</button><RouterLink v-if="can.attendance" class="btn btn-sm btn-outline-primary ms-auto" :to="{ name: 'attendance' }">{{ t('Attendance', 'Mahudhurio') }}</RouterLink></div>
         <p v-if="page.ready && !rows.length" class="mb-0">{{ past ? t('Nobody.', 'Hakuna.') : t('Nobody has said they will miss anything.', 'Hakuna aliyesema atakosa kuhudhuria.') }}</p>
         <section v-for="x in rows" :key="x.key" class="card"><div class="card-body"><h2 class="card-title mb-0">{{ tr(x, 'title') }}</h2><p class="small mb-2">{{ x.month_only ? date(x.on, true) : `${weekday(x.on)}, ${date(x.on)}` }} · {{ t(`${x.people.length} will not come`, `Hawatakuja: ${x.people.length}`) }}</p>
-            <div v-for="p in x.people" :key="p.id" class="list-row"><div><b>{{ p.name }}</b> <span v-if="p.new" class="badge b-wait">{{ t('New', 'Mpya') }}</span><div>{{ word('absence', p.reason) }}<template v-if="p.note">: {{ p.note }}</template></div><div class="small text-secondary">{{ t('Told on', 'Alisema') }} {{ date(p.said_on) }}</div></div><a v-if="p.phone" class="btn btn-sm btn-outline-primary" :href="'tel:' + p.phone">{{ t('Call', 'Piga simu') }}</a></div></div></section>
+            <div v-for="p in x.people" :key="p.id" class="list-row"><div><b>{{ p.name }}</b> <span v-if="p.new" class="badge b-wait">{{ t('New', 'Mpya') }}</span><div>{{ word('absence', p.reason) }}<template v-if="p.note">: {{ p.note }}</template></div><div class="small text-secondary">{{ t('Told on', 'Alisema') }} {{ date(p.said_on) }}</div></div><Reach :phone="p.phone" :name="p.name" /></div></div></section>
     </div>
 </template>

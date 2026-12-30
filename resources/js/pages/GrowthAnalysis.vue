@@ -1,4 +1,5 @@
 <script setup>
+import Reach from '../components/Reach.vue';
 import { computed, ref } from 'vue';
 import { act, department, store, useForm, usePage } from '../store';
 import HowScored from '../components/HowScored.vue';
@@ -57,7 +58,7 @@ const remind = async () => { if (await act('POST', 'growth/remind')) page.reload
             <div><h3 class="h5">{{ t('How to help', 'Namna ya kumsaidia') }}</h3><div v-for="r in help(who)" :key="r.key" class="mb-3"><b>{{ r.name }}</b><ul class="mb-0"><li v-for="x in lang(d.advice[r.key].leader)" :key="x">{{ x }}</li></ul><span class="small text-secondary">{{ lang(d.advice[r.key].verse) }}</span></div><p v-if="!help(who).length" class="mb-0">{{ t('Strong in every area. Ask this person to help someone else grow.', 'Yuko imara kwenye kila eneo. Mwombe amsaidie mtu mwingine kukua.') }}</p></div>
             <div><h3 class="h5">{{ t('Steps on the journey', 'Hatua za safari') }}</h3><div v-for="(l, k) in STEPS" :key="k" class="d-flex justify-content-between gap-2 py-1"><span>{{ l() }}</span><span class="badge align-self-center" :class="who.steps[k] ? 'b-ok' : 'b-plain'">{{ who.steps[k] ? t('Yes', 'Ndiyo') : t('Not yet', 'Bado') }}</span></div></div>
             <p v-if="who.next_step" class="words mb-0"><b>{{ t('Their own next step:', 'Hatua aliyoichagua mwenyewe:') }}</b> {{ who.next_step }}</p>
-            <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="follow(who)">{{ t('Ask someone to follow up', 'Weka mtu wa kumfuatilia') }}</button><a class="btn btn-outline-primary" :href="'tel:' + who.phone">{{ t('Call', 'Piga simu') }}</a></div>
+            <div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" @click="follow(who)">{{ t('Ask someone to follow up', 'Weka mtu wa kumfuatilia') }}</button><Reach :phone="who.phone" :name="who.name" /></div>
             <p class="small text-secondary mb-0">{{ t('Shared in trust. Speak with them privately, listen first, and do not show these results to others.', 'Amekushirikisha kwa kukuamini. Zungumza naye faraghani, msikilize kwanza, na usiwaonyeshe wengine matokeo haya.') }}</p>
         </div></AppModal>
         <AppModal v-if="asking" :title="t('Follow up: ', 'Mfuatilie: ') + who.name" @close="asking = false"><form class="d-grid gap-3" @submit.prevent="send"><FormField name="assigned_to" :form="form" :label="t('Who will follow up?', 'Nani atafuatilia?')" :empty="t('Not chosen', 'Hajachaguliwa')" :options="store.state.people.filter((p) => p.id !== who.id).map((p) => ({ value: p.id, label: p.name }))" /><FormField name="note" type="textarea" :form="form" :label="t('Note', 'Maelezo')" :hint="t('The helper sees this note, not the results.', 'Atakayefuatilia anaona maelezo haya, si matokeo.')" /><p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>

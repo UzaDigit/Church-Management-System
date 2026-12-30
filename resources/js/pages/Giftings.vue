@@ -1,4 +1,5 @@
 <script setup>
+import Reach from '../components/Reach.vue';
 import { computed, ref } from 'vue';
 import { act, can, department, store, usePage } from '../store';
 import { date, locale, money, t, tr } from '../i18n';
@@ -46,7 +47,7 @@ const move = async () => { const u = store.state.members.find((x) => x.id === wh
             <p v-if="page.data.missing.length" class="mb-0"><b>{{ t('Not yet:', 'Bado:') }}</b> {{ page.data.missing.join(', ') }}</p>
         </template>
 
-        <AppModal v-if="who" :title="who.name" @close="who = null"><div class="d-grid gap-4"><div class="d-flex flex-wrap gap-2"><a v-if="who.phone" class="btn btn-outline-primary" :href="'tel:' + who.phone">{{ t('Call', 'Piga simu') }}</a><a v-if="!example" class="btn btn-outline-primary" :href="`/export/calling/${who.result.id}.docx?lang=${locale.lang}`">{{ t('Report in Word', 'Ripoti ya Word') }}</a></div>
+        <AppModal v-if="who" :title="who.name" @close="who = null"><div class="d-grid gap-4"><div class="d-flex flex-wrap gap-2"><Reach v-if="who.phone" :phone="who.phone" :name="who.name" /><a v-if="!example" class="btn btn-outline-primary" :href="`/export/calling/${who.result.id}.docx?lang=${locale.lang}`">{{ t('Report in Word', 'Ripoti ya Word') }}</a></div>
             <div v-if="who.locked"><p class="mb-2">{{ t(`This member has not given ${money(page.data.gift)} yet, so they see only their first area.`, `Mwanachama huyu bado hajatoa ${money(page.data.gift)}, hivyo anaona eneo la kwanza tu.`) }}</p><button v-if="can.admin" class="btn btn-sm btn-outline-primary" :disabled="store.busy" @click="openFree">{{ t('Open it without a gift', 'Mfungulie bila sadaka') }}</button></div>
             <form v-if="can.admin && !example" class="d-grid gap-2" @submit.prevent="move"><label class="form-label mb-0" for="g-place">{{ t('Place in a department', 'Mpange kwenye idara') }}</label><div class="d-flex gap-2"><select id="g-place" v-model="place" class="form-select"><option :value="null">{{ t('None', 'Hakuna') }}</option><option v-for="d in store.state.departments" :key="d.id" :value="d.id">{{ tr(d) }}</option></select><button class="btn btn-primary" :disabled="store.busy || place === who.department_id">{{ t('Save', 'Hifadhi') }}</button></div><p v-if="who.position !== 'member' && place !== who.department_id" class="small mb-0">{{ t('This person leads or assists in the current department. Moving makes them an ordinary member of the new one.', 'Mtu huyu ni kiongozi au msaidizi kwenye idara ya sasa. Akihamishwa atakuwa mwanachama wa kawaida kwenye idara mpya.') }}</p></form>
             <CallingResult :result="who.result" :categories="page.data.categories" :tags="page.data.tags" leader /></div></AppModal>

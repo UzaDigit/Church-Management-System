@@ -96,3 +96,5 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 .kpi.go { display: block; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: none; } .kpi.go:hover { background: #ffffff1a; } .kpi.go span::after { content: ' ›'; font-weight: 900; color: var(--k-gold); } @media print { .kpi.go span::after { content: ''; } }
 /* A figure inside a table or a sentence. */
 .see { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-decoration-color: var(--t-act); text-decoration-thickness: 2px; text-underline-offset: 4px; } .see::after { content: ''; position: absolute; inset: -9px; } .see:hover { color: var(--t-act); } @media print { .see { text-decoration: none; } }
+/* A long list of people: the two round signs stay beside the name. */
+.list-row:has(> .reach.round) { flex-wrap: nowrap; } .list-row:has(> .reach.round) > :first-child { flex-basis: 0; overflow-wrap: anywhere; }
