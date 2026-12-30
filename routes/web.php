@@ -401,6 +401,8 @@ Route::prefix('api')->group(function () {
             Route::post('ask', [PaperController::class, 'ask'])->middleware('throttle:20,10');
         });
         Route::get('kdtc-report', [OrganisationReportController::class, 'show'])->middleware('can:see-report');
+        Route::get('my-signature', [\App\Http\Controllers\OwnSignatureController::class, 'show']);
+        Route::delete('my-signature', [\App\Http\Controllers\OwnSignatureController::class, 'destroy']);
         Route::get('sign-reports', [ReportSignatureController::class, 'mine']);
         Route::get('sign-reports/{report}', [ReportSignatureController::class, 'open'])->whereNumber('report');
         Route::post('sign-reports/{report}', [ReportSignatureController::class, 'sign'])->whereNumber('report');

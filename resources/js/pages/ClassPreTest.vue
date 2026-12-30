@@ -24,5 +24,5 @@ const sent = (r) => { result.value = r.result; nextTick(() => window.scrollTo(0,
 </template>
 
 <style scoped>
-.sheet { max-width: 760px; } .mark { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; padding: 1.3rem 1.4rem; border-radius: 1rem; background: var(--k-teal); color: var(--k-cream); } .num { font-size: 3.6rem; font-weight: 900; line-height: 1; color: var(--k-gold); } .mark > div:last-child { flex: 1 1 230px; } h2 { font-size: 1.5rem; margin: 0 0 .2rem; } .q { margin-bottom: 1.2rem; } .yes { color: var(--t-act); } .no { color: var(--t-bad); }
+.sheet { max-width: 760px; } .mark { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; padding: 1.3rem 1.4rem; border-radius: 1rem; background: var(--k-teal); color: var(--k-cream); } .num { font-size: 2.4rem; font-weight: 900; line-height: 1; color: var(--k-gold); } .mark > div:last-child { flex: 1 1 230px; } h2 { font-size: 1.3rem; margin: 0 0 .2rem; } .q { margin-bottom: 1.2rem; } .yes { color: var(--t-act); } .no { color: var(--t-bad); }
 </style>

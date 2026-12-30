@@ -42,6 +42,22 @@ abstract class Controller
         return $bytes;
     }
 
+    /** The signature that comes with a request to sign: the one the person kept (saved), or one drawn now, which is kept when they say so. @return string base64 of a PNG */
+    protected function signature(\Illuminate\Http\Request $request): string
+    {
+        $data = $request->validate(['saved' => 'nullable|boolean', 'image' => 'required_unless:saved,true,1|nullable|string|max:400000', 'keep' => 'nullable|boolean']);
+        $mine = ['user_id' => $request->user()->id];
+        if ($data['saved'] ?? false) {
+            return \App\Models\OwnSignature::where($mine)->first()?->image ?? $this->refuse('image', __('You have no saved signature. Sign in the box.'));
+        }
+        $image = base64_encode($this->drawing($data['image']));
+        if ($data['keep'] ?? false) {
+            \App\Models\OwnSignature::updateOrCreate($mine, ['image' => $image])->touch();
+        }
+
+        return $image;
+    }
+
     protected function refuse(string $field, string $message): never
     {
         throw ValidationException::withMessages([$field => $message]);

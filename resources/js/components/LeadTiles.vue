@@ -38,4 +38,4 @@ const tiles = computed(() => { const c = can.value; const own = c.department && 
 ].filter(([open]) => open).slice(0, 6); });
 </script>
 
-<template><nav v-if="tiles.length" class="tiles" :aria-label="t('Quick buttons of leaders', 'Vitufe vya haraka vya viongozi')"><template v-for="[, to, label, query] in tiles" :key="label"><button v-if="to === 'announce'" type="button" @click="emit('announce')"><Icon name="announce" :size="26" />{{ label }}</button><RouterLink v-else :to="{ name: to, query }"><Icon :svg="M[to]" :size="26" />{{ label }}</RouterLink></template></nav></template>
+<template><nav v-if="tiles.length" class="tiles" :aria-label="t('Quick buttons of leaders', 'Vitufe vya haraka vya viongozi')"><template v-for="[, to, label, query] in tiles" :key="label"><button v-if="to === 'announce'" type="button" @click="emit('announce')"><Icon name="announce" :size="21" />{{ label }}</button><RouterLink v-else :to="{ name: to, query }"><Icon :svg="M[to]" :size="21" />{{ label }}</RouterLink></template></nav></template>

@@ -27,10 +27,11 @@ class PaperController extends Controller
 
     public function sign(Request $request, string $kind)
     {
-        $data = $request->validate(['image' => 'required|string|max:400000', 'place' => ['required', Rule::in(array_keys(Papers::PLACES))], 'agree' => 'accepted']);
+        $data = $request->validate(['place' => ['required', Rule::in(array_keys(Papers::PLACES))], 'agree' => 'accepted']);
         [$paper, $sw] = $this->paper($request, $kind);
         $me = $request->user();
-        PaperSignature::updateOrCreate(['kind' => $kind, 'ref' => $paper[0], 'user_id' => $me->id], ['stamp' => $paper[1], 'place' => $data['place'], 'image' => base64_encode($this->drawing($data['image'])), 'name' => $me->name,
+        $image = $this->signature($request);
+        PaperSignature::updateOrCreate(['kind' => $kind, 'ref' => $paper[0], 'user_id' => $me->id], ['stamp' => $paper[1], 'place' => $data['place'], 'image' => $image, 'name' => $me->name,
             'title_sw' => $me->title(true)[0], 'title_en' => $me->title(true)[1], 'signed_at' => now()]);
         AuditEntry::record('Signed a report', $sw);
 

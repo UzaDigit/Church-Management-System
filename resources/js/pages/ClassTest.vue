@@ -38,8 +38,8 @@ const weak = computed(() => [...new Set((res.value?.rows ?? []).filter((r) => !r
 </template>
 
 <style scoped>
-.sheet { max-width: 760px; scroll-margin-top: 90px; } h3 { font-size: 1.2rem; margin: 1.8rem 0 .7rem; color: var(--t-act); } h2 { font-size: 1.5rem; margin: 0 0 .2rem; }
+.sheet { max-width: 760px; scroll-margin-top: 90px; } h3 { font-size: 1.2rem; margin: 1.8rem 0 .7rem; color: var(--t-act); } h2 { font-size: 1.3rem; margin: 0 0 .2rem; }
 .q { margin: 0 0 1.2rem; min-width: 0; scroll-margin: 120px; }
-.grew { margin-top: 1.3rem; padding: 1.2rem 1.3rem; border-radius: 1rem; background: var(--c-soft); } .grew h2 { font-size: 1.25rem; } .pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin: .8rem 0; line-height: 1.25; } .pair b { display: block; font-size: 1.9rem; line-height: 1.1; } summary { font-weight: 700; cursor: pointer; }
-.mark { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; padding: 1.3rem 1.4rem; border-radius: 1rem; background: var(--c-note); } .mark.good { background: var(--k-teal); color: var(--k-cream); } .num { font-size: 3.6rem; font-weight: 900; line-height: 1; } .good .num { color: var(--k-gold); } .mark > div:last-child { flex: 1 1 230px; } .yes { color: var(--t-act); } .no { color: var(--t-bad); }
+.grew { margin-top: 1.3rem; padding: 1.2rem 1.3rem; border-radius: 1rem; background: var(--c-soft); } .grew h2 { font-size: 1.25rem; } .pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin: .8rem 0; line-height: 1.25; } .pair b { display: block; font-size: 1.5rem; line-height: 1.1; } summary { font-weight: 700; cursor: pointer; }
+.mark { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; padding: 1.3rem 1.4rem; border-radius: 1rem; background: var(--c-note); } .mark.good { background: var(--k-teal); color: var(--k-cream); } .num { font-size: 2.4rem; font-weight: 900; line-height: 1; } .good .num { color: var(--k-gold); } .mark > div:last-child { flex: 1 1 230px; } .yes { color: var(--t-act); } .no { color: var(--t-bad); }
 </style>

@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { act, ask, me, store, usePage } from '../store';
 import { date, t, tr } from '../i18n';
-import SignPad from './SignPad.vue';
+import SignInput from './SignInput.vue';
 /** Signing a report with a finger or a pen before it is downloaded (App\Services\Papers). query says which report it is; the server works out its figures again and puts the signature under them. */
 const props = defineProps({ kind: String, query: String }); const people = defineModel({ type: Array, default: () => [] }); const emit = defineEmits(['changed']);
 const url = (more = '') => `papers/${props.kind}${more}?${props.query}`;
@@ -12,10 +12,10 @@ const PLACES = () => [['prepared', t('Prepared by', 'Imeandaliwa na')], ['checke
 const open = ref(false); const place = ref(me.value.can.admin ? 'approved' : 'prepared'); const pad = ref(null); const agree = ref(false); const problem = ref(''); const busy = ref(false);
 const start = () => { problem.value = ''; agree.value = false; open.value = true; };
 const sign = async () => {
-    const image = pad.value.value(); problem.value = '';
-    if (!image) { problem.value = t('Sign in the box first.', 'Saini kwanza ndani ya kisanduku.'); return; }
+    const mark = pad.value.value(); problem.value = '';
+    if (!mark) { problem.value = t('Sign in the box first.', 'Saini kwanza ndani ya kisanduku.'); return; }
     if (!agree.value) { problem.value = t('Tick that you have read the report.', 'Weka tiki kuwa umeisoma ripoti.'); return; }
-    busy.value = true; if (await act('POST', url(), { image, place: place.value, agree: true })) { open.value = false; await page.reload(); emit('changed'); } busy.value = false;
+    busy.value = true; if (await act('POST', url(), { ...mark, place: place.value, agree: true })) { open.value = false; await page.reload(); emit('changed'); } busy.value = false;
 };
 const off = async () => { if (await ask(t('Take your signature off this report?', 'Uondoe saini yako kwenye ripoti hii?')) && await act('DELETE', url())) { await page.reload(); emit('changed'); } };
 const whom = ref(''); const send = async () => { if (await act('POST', url('/ask'), { user_id: whom.value })) { store.toast = ''; sent.value.push(page.data.others.find((u) => u.id === whom.value)?.name); whom.value = ''; } };
@@ -27,8 +27,8 @@ const sent = ref([]); const mine = () => page.data.signed.some((s) => s.user_id 
     <section class="box"><h3>{{ t('Signatures', 'Saini') }}</h3><p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <div v-for="s in page.data.signed" :key="s.id" class="one"><img :src="s.image" :alt="t('Signature of ', 'Saini ya ') + s.name"><div><b>{{ s.name }}</b><small>{{ tr(s, 'role') }} · {{ date(s.signed) }}</small></div><button v-if="s.user_id === me.id" type="button" class="btn btn-link btn-sm text-danger p-1" @click="off">{{ t('Remove', 'Ondoa') }}</button></div>
         <p v-if="page.data.fallen.length" class="note">{{ t(`The figures changed after ${page.data.fallen.join(', ')} signed, so that signature no longer stands. Sign again.`, `Takwimu zimebadilika baada ya ${page.data.fallen.join(', ')} kusaini, hivyo saini hiyo imeondoka. Saini tena.`) }}</p>
-        <template v-if="page.ready"><button v-if="!open && !mine()" type="button" class="btn btn-gold" @click="start">{{ t('Sign with a finger or pen', 'Saini kwa kidole au kalamu') }}</button>
-            <div v-if="open" class="d-grid gap-3"><div><label class="form-label" for="sb-p">{{ t('You sign as', 'Unasaini kama') }}</label><select id="sb-p" v-model="place" class="form-select"><option v-for="[k, name] in PLACES()" :key="k" :value="k">{{ name }}</option></select></div><SignPad ref="pad" /><div class="form-check"><input id="sb-ok" v-model="agree" type="checkbox" class="form-check-input"><label for="sb-ok" class="form-check-label">{{ t('I have read this report and I agree with it.', 'Nimeisoma ripoti hii na ninakubaliana nayo.') }}</label></div><p v-if="problem" class="text-danger mb-0" role="alert">{{ problem }}</p><div class="d-flex gap-2"><button type="button" class="btn btn-primary" :disabled="busy" @click="sign">{{ t('Put my signature', 'Weka saini yangu') }}</button><button type="button" class="btn btn-outline-primary" @click="open = false">{{ t('Cancel', 'Ghairi') }}</button></div></div>
+        <template v-if="page.ready"><button v-if="!open && !mine()" type="button" class="btn btn-gold" @click="start">{{ t('Sign this report', 'Saini ripoti hii') }}</button>
+            <div v-if="open" class="d-grid gap-3"><div><label class="form-label" for="sb-p">{{ t('You sign as', 'Unasaini kama') }}</label><select id="sb-p" v-model="place" class="form-select"><option v-for="[k, name] in PLACES()" :key="k" :value="k">{{ name }}</option></select></div><SignInput ref="pad" /><div class="form-check"><input id="sb-ok" v-model="agree" type="checkbox" class="form-check-input"><label for="sb-ok" class="form-check-label">{{ t('I have read this report and I agree with it.', 'Nimeisoma ripoti hii na ninakubaliana nayo.') }}</label></div><p v-if="problem" class="text-danger mb-0" role="alert">{{ problem }}</p><div class="d-flex gap-2"><button type="button" class="btn btn-primary" :disabled="busy" @click="sign">{{ t('Put my signature', 'Weka saini yangu') }}</button><button type="button" class="btn btn-outline-primary" @click="open = false">{{ t('Cancel', 'Ghairi') }}</button></div></div>
             <p v-if="sent.length" class="done" role="status">{{ t(`Sent to ${sent.join(', ')}. They get a notice to sign.`, `Imetumwa kwa ${sent.join(', ')}. Atapata taarifa ya kusaini.`) }}</p>
             <div v-if="!open && page.data.others.length" class="ask"><select v-model="whom" class="form-select" :aria-label="t('Ask another person to sign', 'Omba mwingine asaini')"><option value="">{{ t('Ask another person to sign', 'Omba mwingine asaini') }}</option><option v-for="u in page.data.others" :key="u.id" :value="u.id">{{ u.name }}</option></select><button v-if="whom" type="button" class="btn btn-outline-primary" @click="send">{{ t('Send', 'Tuma') }}</button></div>
             <button v-if="!open && (sent.length || mine())" type="button" class="btn" :class="sent.length ? 'btn-primary' : 'btn-outline-primary'" data-bs-dismiss="modal">{{ t('Exit', 'Funga') }}</button></template></section>

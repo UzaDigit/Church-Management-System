@@ -8,7 +8,7 @@ const list = computed(() => props.kinds.map((k) => [k, NAMES[k]()]));
 </script>
 
 <template>
-    <div class="d-grid gap-2 d-print-none">
+    <div class="d-flex flex-wrap gap-2 d-print-none">
         <div class="d-flex flex-wrap gap-2"><button v-for="[k, label] in list" :key="k" class="btn" :class="type === k ? 'btn-dark' : 'btn-outline-primary'" @click="choose(k)">{{ label }}</button></div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <button class="btn btn-outline-primary" :aria-label="t('Previous period', 'Kipindi kilichopita')" @click="move(-1)">‹</button>

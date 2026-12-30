@@ -107,7 +107,7 @@ const approve = async (yes) => {
 </template>
 
 <style scoped>
-.big { font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 900; line-height: 1.15; color: var(--t-deep); } .bar { height: 14px; border-radius: 7px; background: var(--c-soft); overflow: hidden; margin: .8rem 0 .5rem; } .bar i { display: block; height: 100%; background: var(--k-act); }
+.big { font-size: 1.5rem; font-weight: 900; line-height: 1.15; color: var(--t-deep); } .bar { height: 14px; border-radius: 7px; background: var(--c-soft); overflow: hidden; margin: .8rem 0 .5rem; } .bar i { display: block; height: 100%; background: var(--k-act); }
 .ways { margin-top: .75rem; } .ways ol { padding-left: 1.2rem; margin: 0; display: grid; gap: .5rem; } .bad { color: var(--t-bad); font-weight: 700; }
 .dept { border-top: 1px solid var(--c-line); padding: 1rem 0; } .dept dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1rem; margin: .5rem 0; } .dept dt { font-weight: 400; color: var(--t-dim); font-size: .95rem; } .dept dd { margin: 0; font-weight: 800; font-size: 1.1rem; } .dept dd small, .items small { margin-left: .4rem; } .dept:first-of-type { border-top: 0; } .dept dd small { font-weight: 400; color: var(--t-dim); }
 .note { background: var(--c-note); border-radius: .5rem; padding: .6rem .8rem; }

@@ -124,4 +124,32 @@ class PaperTest extends TestCase
         $this->assertSame('Administrator', $admin->fresh()->title()[1]);
         $this->assertSame('Treasurer', $treasurer->title(true)[1]);
     }
+
+    public function test_a_kept_signature_is_used_again_by_its_owner_only(): void
+    {
+        $this->seed(CoreSeeder::class);
+        [$admin, $treasurer] = [$this->person('admin'), $this->person('treasurer')];
+        $url = fn ($m) => "/api/papers/accounting?from=2026-0$m-01&to=2026-0$m-28";
+        $rest = ['place' => 'approved', 'agree' => true];
+        $this->actingAs($admin)->getJson('/api/my-signature')->assertOk()->assertJson(['image' => null]);
+        $this->postJson($url(1), ['saved' => true] + $rest)->assertJsonValidationErrors('image');
+        $this->postJson($url(1), $rest)->assertJsonValidationErrors('image');
+        // not kept unless asked
+        $this->postJson($url(1), ['image' => $this->drawing(), 'keep' => false] + $rest)->assertOk();
+        $this->getJson('/api/my-signature')->assertJson(['image' => null]);
+        $this->postJson($url(1), ['image' => $this->drawing(), 'keep' => true] + $rest)->assertOk();
+        $kept = $this->getJson('/api/my-signature')->json('image');
+        $this->assertSame($this->drawing(), $kept);
+        $this->assertStringNotContainsString(substr($kept, 30, 40), \Illuminate\Support\Facades\DB::table('own_signatures')->value('image'));   // encrypted
+        // the next report takes it, but reading and agreeing is asked each time
+        $this->postJson($url(2), ['saved' => true, 'place' => 'approved'])->assertJsonValidationErrors('agree');
+        $this->postJson($url(2), ['saved' => true] + $rest)->assertOk();
+        $this->assertSame($kept, $this->getJson($url(2))->json('signed.0.image'));
+        $this->actingAs($treasurer)->getJson('/api/my-signature')->assertJson(['image' => null]);
+        $this->postJson($url(2), ['saved' => true] + $rest)->assertJsonValidationErrors('image');
+        // deleting it leaves what was signed
+        $this->actingAs($admin)->deleteJson('/api/my-signature')->assertOk();
+        $this->getJson('/api/my-signature')->assertJson(['image' => null]);
+        $this->assertSame($kept, $this->getJson($url(2))->json('signed.0.image'));
+    }
 }

@@ -56,8 +56,10 @@ h1, h2, h3, h4, .h1, .h2, .h3, .h4 { font-weight: 900; line-height: 1.08; text-w
 .badge { font-size: .85rem; font-weight: 700; }
 .badge.b-ok { background: var(--c-ok); color: var(--t-act); } .badge.b-wait { background: var(--c-note); color: var(--t-warn); } .badge.b-no { background: var(--c-no); color: var(--t-bad); } .badge.b-plain { background: var(--c-soft); color: var(--t-dim); }
 .progress { --bs-progress-bg: var(--c-track); --bs-progress-bar-bg: var(--k-act); --bs-progress-height: .8rem; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; overflow: hidden; }
-.kpis > * { padding: 1rem 1.1rem; box-shadow: -1px -1px 0 #3F5A62; } .kpis b { display: block; font-size: 1.55rem; font-weight: 900; line-height: 1.15; } .kpis span { font-size: .95rem; color: var(--k-soft); }
+/* Figures: boxes of one size on every page, four in a row on a computer and two on a phone. A row that is not full stays open; a box never stretches. .money-boxes are white cards on the same columns. */
+.kpis, .money-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(134px, 22%), 1fr)); gap: .6rem; }
+.kpis > * { display: flex; flex-direction: column; justify-content: flex-start; gap: .1rem; min-width: 0; padding: .7rem .9rem; border-radius: .7rem; background: var(--k-teal); color: var(--k-cream); }
+.kpis b { display: block; font-size: var(--figure); font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; } .kpis .num { white-space: normal; } .kpis span { font-size: .92rem; line-height: 1.25; color: var(--k-soft); }
 @media (max-width: 640px) {
     .stack { --bs-table-bg: transparent; } .stack thead { display: none; } .stack tr { display: grid; padding: .6rem 0; border-bottom: 1px solid var(--bs-border-color); }
     .stack td { border: 0; padding: .15rem 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); } .stack td::before { content: attr(data-label); color: var(--bs-secondary-color); }
@@ -93,14 +95,25 @@ section[id], footer[id], [id="special"] { scroll-margin-top: 116px; }
 @media (min-width: 992px) { .modal { --bs-modal-width: 600px; } .modal-dialog.modal-xl-wide { --bs-modal-width: 920px; } }
 /* A figure that opens the records behind it. */
 .opens { cursor: pointer; } .opens:hover { box-shadow: 0 0 0 2px var(--t-act); border-radius: .5rem; } .opens .go { font-style: normal; font-weight: 900; color: var(--t-act); margin-left: .4rem; } @media print { .opens .go { display: none; } }
-.kpi.go { display: block; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: none; } .kpi.go:hover { background: #ffffff1a; } .kpi.go span::after { content: ' ›'; font-weight: 900; color: var(--k-gold); } @media print { .kpi.go span::after { content: ''; } }
+.kpi.go { border: 0; font: inherit; color: var(--k-cream); text-align: left; text-decoration: none; } .kpi.go:hover { background: #2a5260; } .kpi.go span::after { content: ' ›'; font-weight: 900; color: var(--k-gold); } @media print { .kpi.go span::after { content: ''; } }
 /* A figure inside a table or a sentence. */
 .see { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-decoration-color: var(--t-act); text-decoration-thickness: 2px; text-underline-offset: 4px; } .see::after { content: ''; position: absolute; inset: -9px; } .see:hover { color: var(--t-act); } @media print { .see { text-decoration: none; } }
 /* A long list of people: the two round signs stay beside the name. */
 .list-row:has(> .reach.round) { flex-wrap: nowrap; } .list-row:has(> .reach.round) > :first-child { flex-basis: 0; overflow-wrap: anywhere; }
 /* Large buttons with a sign, for what is done most. */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; } .tiles > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; min-height: 96px; padding: .7rem .35rem; border: 1px solid var(--c-line); border-radius: .9rem; background: var(--c-card); color: inherit; font: inherit; font-weight: 700; font-size: .95rem; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; } .tiles .icon { color: var(--t-act); } .tiles > *:hover, .tiles > *:focus-visible { border-color: var(--t-act); background: var(--c-soft); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; } .tiles > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; min-height: 80px; padding: .6rem .35rem; border: 1px solid var(--c-line); border-radius: .9rem; background: var(--c-card); color: inherit; font: inherit; font-weight: 700; font-size: .95rem; line-height: 1.15; text-align: center; text-decoration: none; overflow-wrap: anywhere; } .tiles .icon { color: var(--t-act); } .tiles > *:hover, .tiles > *:focus-visible { border-color: var(--t-act); background: var(--c-soft); }
 @media (min-width: 992px) { .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 /* One short thing at the end of a row: it stays beside the words, also on a phone. */
 .list-row:has(> .tight) { flex-wrap: nowrap; } .list-row:has(> .tight) > :first-child { flex-basis: 0; overflow-wrap: anywhere; } .tight { flex: none; }
 .form-check-input:indeterminate { background-color: var(--k-act); border-color: var(--k-act); }
+
+/* Inside the app: one scale for headings and figures, and smaller controls where there is a mouse. A finger keeps its 44 px. */
+:root { --figure: 1.15rem; } @media (min-width: 992px) { :root { --figure: 1.3rem; } }
+.shell main h1 { font-size: 1.6rem; } .shell main h2 { font-size: 1.3rem; } .shell main h2.h5, .shell main .card-title { font-size: 1.12rem; } .shell main h2.h5 { font-weight: 900; } .shell .lead { font-size: 1.1rem; }
+.shell main .d-flex:has(> h1) { align-items: center; }
+.shell main .card-body { --bs-card-spacer-x: 1rem; --bs-card-spacer-y: .9rem; }
+@media (min-width: 992px) { .shell main h1 { font-size: 1.8rem; } }
+@media (min-width: 992px) and (hover: hover) and (pointer: fine) {
+    .shell main .btn { min-height: 38px; padding: .25rem .8rem; } .shell main .btn-sm { min-height: 32px; padding: .15rem .65rem; font-size: .95rem; } .shell main .btn-link { min-height: 0; padding: 0; }
+    .shell main .form-control, .shell main .form-select { min-height: 40px; padding-block: .3rem; font-size: 1rem; } .shell main .list-row { padding: .55rem 0; } .shell main .list-row:first-child { padding-top: 0; } .shell main .tiles > * { min-height: 72px; }
+}

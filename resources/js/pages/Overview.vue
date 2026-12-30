@@ -25,8 +25,7 @@ const deep = ref(false); const news = ref(null);
     <div class="overview d-grid"><h1 class="mb-0">{{ hello() }}, {{ called(me.name) }}</h1>
         <div class="first"><ToDo lead /><NextEvent lead /></div>
         <LeadTiles @announce="news.start()" />
-        <h2 class="h5 mb-0 mt-2">{{ t('What happened', 'Yaliyofanyika') }}</h2>
-        <DateRange v-model="dates" /><p v-if="sums.problem" class="text-danger mb-0">{{ sums.problem }}</p>
+        <div class="heading"><h2 class="h5 mb-0">{{ t('What happened', 'Yaliyofanyika') }}</h2><DateRange v-model="dates" /></div><p v-if="sums.problem" class="text-danger mb-0">{{ sums.problem }}</p>
         <div class="kpis"><KpiBox :value="n('income', money)" :label="t('Received', 'Mapato')" :src="S('income')" /><KpiBox :value="n('spent', money)" :label="t('Spent', 'Matumizi')" :src="S('spent')" /><KpiBox :value="n('joined')" :label="t('New members', 'Wanachama wapya')" :src="S('joined')" /><KpiBox :value="n('visits')" :label="t('Attendances', 'Mahudhurio')" :src="S('visits')" /></div>
         <h2 class="h5 mb-0 mt-2">{{ t('Today, all together', 'Hadi leo, kwa jumla') }}</h2>
         <div class="kpis"><KpiBox :value="r.members.active" :label="t('Active members', 'Wanachama hai')" :src="src('group', {}, today(), today())" /><KpiBox :value="money(r.received - r.spent)" :label="t('Balance, all funds', 'Salio, mifuko yote')" :src="src('balance', {}, '2000-01-01', today())" /></div>
@@ -37,6 +36,7 @@ const deep = ref(false); const news = ref(null);
 </template>
 
 <style scoped>
+.heading { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); margin-top: .25rem; } @media (min-width: 768px) { .heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .heading .dates { justify-content: end; } .heading .dates:not(:has(> :nth-child(2))) { grid-template-columns: 260px; } }
 .first { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); } @media (min-width: 992px) { .first { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
 .overview { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .deep { padding-top: 1.25rem; margin-top: .25rem; border-top: 2px solid var(--bs-border-color); gap: 1rem !important; }
 .pair { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }

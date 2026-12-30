@@ -28,5 +28,5 @@ const rows = computed(() => [
 </template>
 
 <style scoped>
-.do { display: flex; align-items: center; gap: .85rem; min-height: 56px; padding: .4rem 0; color: inherit; text-decoration: none; line-height: 1.25; } .do + .do { border-top: 1px solid var(--bs-border-color); } .do b { flex: 1; min-width: 0; } .do i { font-style: normal; font-size: 1.5rem; color: var(--t-act); } .sign { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: .7rem; background: var(--c-note); color: var(--t-act); } .do:hover b { text-decoration: underline; }
+.do { display: flex; align-items: center; gap: .85rem; min-height: 48px; padding: .3rem 0; color: inherit; text-decoration: none; line-height: 1.25; } .do + .do { border-top: 1px solid var(--bs-border-color); } .do b { flex: 1; min-width: 0; } .do i { font-style: normal; font-size: 1.25rem; color: var(--t-act); } .sign { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: .7rem; background: var(--c-note); color: var(--t-act); } .do:hover b { text-decoration: underline; }
 </style>

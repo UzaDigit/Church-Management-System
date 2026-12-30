@@ -30,6 +30,6 @@ const opens = (r) => (r.next ? can.value.sources.includes(r.next[0]) : r.member 
 </template>
 
 <style scoped>
-.source { grid-template-columns: minmax(0, 1fr); } .justify-self-start { justify-self: start; } .sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; } .sum b { font-size: 2rem; font-weight: 900; line-height: 1.1; } .sum span { color: var(--t-dim); } ul { list-style: none; margin: 0; padding: 0; }
+.source { grid-template-columns: minmax(0, 1fr); } .justify-self-start { justify-self: start; } .sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; } .sum b { font-size: 1.5rem; font-weight: 900; line-height: 1.1; } .sum span { color: var(--t-dim); } ul { list-style: none; margin: 0; padding: 0; }
 .rec { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 52px; padding: .5rem .2rem; border: 0; border-top: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; } button.rec:hover { background: var(--c-soft); } .what { flex: 1; min-width: 0; display: grid; line-height: 1.3; overflow-wrap: anywhere; } .what small { color: var(--t-dim); } .val { font-weight: 800; white-space: nowrap; } i { font-style: normal; font-size: 1.3rem; color: var(--t-act); }
 </style>
