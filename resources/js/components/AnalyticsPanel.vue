@@ -5,6 +5,7 @@ import { custom } from '../dates';
 import { date, locale, t, today } from '../i18n';
 import { printAs } from '../period';
 import FilePreview from './FilePreview.vue';
+import LogoPages from './LogoPages.vue';
 import SignBox from './SignBox.vue';
 import Signatures from './Signatures.vue';
 import AnalyticsSection from './AnalyticsSection.vue';
@@ -47,7 +48,7 @@ watch([tab, from, to], () => { every.value = null; });
 
         <AnalyticsSection v-if="d" class="d-one" :data="d" />
         <!-- For "all in one PDF": measured at the width of the paper, seen only on it. -->
-        <div v-if="every" class="paper" aria-hidden="true"><h1>{{ t('Analytical report', 'Ripoti ya uchambuzi') }}</h1><p>{{ date(every[0].data.from) }} – {{ date(every[0].data.to) }}</p><section v-for="x in every" :key="x.key"><h2>{{ x.title }}</h2><AnalyticsSection :data="x.data" /></section><Signatures v-if="people.length" :people="people" /></div>
+        <div v-if="every" class="paper" aria-hidden="true"><LogoPages><h1>{{ t('Analytical report', 'Ripoti ya uchambuzi') }}</h1><p>{{ date(every[0].data.from) }} – {{ date(every[0].data.to) }}</p><section v-for="x in every" :key="x.key"><h2>{{ x.title }}</h2><AnalyticsSection :data="x.data" /></section><Signatures v-if="people.length" :people="people" /></LogoPages></div>
 
         <AppModal v-if="saving" :title="t('Download the analytics', 'Pakua uchambuzi')" @close="saving = false"><div class="d-grid gap-4"><fieldset v-if="TABS.length > 1"><legend class="form-label fs-6">{{ t('What to include', 'Nini kiwepo') }}</legend><div class="d-flex flex-wrap gap-2 mb-2"><button type="button" class="btn btn-sm" :class="chosen.length === TABS.length ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = TABS.map((x) => x[0])">{{ t('All sections', 'Sehemu zote') }}</button><button type="button" class="btn btn-sm" :class="chosen.length === 1 && chosen[0] === tab ? 'btn-dark' : 'btn-outline-primary'" @click="chosen = [tab]">{{ t('Only this one', 'Hii tu') }}</button></div><div v-for="[k, name] in TABS" :key="k" class="form-check"><input :id="'an-' + k" v-model="chosen" type="checkbox" class="form-check-input" :value="k"><label class="form-check-label" :for="'an-' + k">{{ name }}</label></div></fieldset>
             <p class="mb-0 text-secondary">{{ date(from) }} – {{ date(to) }}. {{ t('PDF has the charts. Excel is for working with the figures.', 'PDF ina chati. Excel ni ya kufanyia kazi takwimu.') }}</p><p v-if="problem" class="text-danger mb-0">{{ problem }}</p>
@@ -60,5 +61,5 @@ watch([tab, from, to], () => { every.value = null; });
 <style scoped>
 .tabs { display: flex; gap: .2rem; overflow-x: auto; border-bottom: 2px solid var(--bs-border-color); scrollbar-width: none; } .tabs button { flex: none; min-height: 46px; padding: .4rem .9rem; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; background: none; font-weight: 700; color: var(--t-dim); } .tabs .on { color: var(--t-deep); border-color: var(--k-gold); }
 .paper { position: absolute; left: -10000px; top: 0; width: 680px; visibility: hidden; }
-@media print { .all > *:not(.paper) { display: none !important; } .paper { position: static; visibility: visible; } .paper > section + section { break-before: page; } .paper h2 { margin: 0 0 1rem; } }
+@media print { .all > *:not(.paper) { display: none !important; } .paper { position: static; visibility: visible; } .paper section + section { break-before: page; } .paper h1 { text-align: center; margin: 0; } .paper h1 + p { text-align: center; } .paper h2 { margin: 0 0 1rem; } }
 </style>

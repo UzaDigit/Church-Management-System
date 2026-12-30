@@ -38,10 +38,10 @@ class DocxWriter
         return $this;
     }
 
-    /** Logo and title on the first page, for short reports without a cover. */
+    /** The title in the middle of the first page, just under the logo of the header, for short reports without a cover. */
     public function letterhead(string $organisation, string $title, string $period): self
     {
-        $this->body .= $this->picture(720000, 100).$this->para($this->run($organisation, ['bold' => true, 'size' => 22]), ['after' => 40]).'<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>'.$this->run($title).'</w:p>'.$this->para($this->run($period, ['color' => '4B656C']), ['after' => 240]);
+        $this->body .= $this->para($this->run($organisation, ['bold' => true, 'size' => 22]), ['after' => 20, 'centre' => true]).'<w:p><w:pPr><w:pStyle w:val="Title"/><w:jc w:val="center"/></w:pPr>'.$this->run($title).'</w:p>'.$this->para($this->run($period, ['color' => '4B656C']), ['after' => 200, 'centre' => true]);
 
         return $this;
     }
@@ -198,10 +198,10 @@ class DocxWriter
         $rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('[Content_Types].xml', $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+        $zip->addFromString('[Content_Types].xml', $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
         $zip->addFromString('_rels/.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
         $zip->addFromString('docProps/core.xml', $xml.'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'.self::escape($this->title).'</dc:title><dc:creator>KDTC</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'.gmdate('Y-m-d\TH:i:s\Z').'</dcterms:created></cp:coreProperties>');
-        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/><Relationship Id="rId4" Type="'.$rel.'/numbering" Target="numbering.xml"/>'.implode('', array_map(fn ($i) => '<Relationship Id="rId'.(11 + $i).'" Type="'.$rel.'/image" Target="media/signature'.($i + 1).'.png"/>', array_keys($this->pictures))).'</Relationships>');
+        $zip->addFromString('word/_rels/document.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'.$rel.'/styles" Target="styles.xml"/><Relationship Id="rId2" Type="'.$rel.'/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/><Relationship Id="rId4" Type="'.$rel.'/numbering" Target="numbering.xml"/><Relationship Id="rId5" Type="'.$rel.'/header" Target="header1.xml"/>'.implode('', array_map(fn ($i) => '<Relationship Id="rId'.(11 + $i).'" Type="'.$rel.'/image" Target="media/signature'.($i + 1).'.png"/>', array_keys($this->pictures))).'</Relationships>');
         foreach ($this->pictures as $i => $png) {
             $zip->addFromString('word/media/signature'.($i + 1).'.png', $png);
         }
@@ -209,6 +209,9 @@ class DocxWriter
         $zip->addFromString('word/styles.xml', $xml.$this->styles($ns));
         $page = fn (string $code) => '<w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:instrText xml:space="preserve"> '.$code.' </w:instrText></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:color w:val="4B656C"/><w:sz w:val="18"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>';
         $zip->addFromString('word/footer1.xml', $xml."<w:ftr $ns>".'<w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="6" w:color="'.self::GOLD.'"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="'.self::WIDTH.'"/></w:tabs><w:spacing w:before="0" w:after="0"/></w:pPr>'.$this->run($this->footer, ['color' => '4B656C', 'size' => 18]).'<w:r><w:tab/></w:r>'.$page('PAGE').'</w:p></w:ftr>');
+        $line = '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="5" w:color="D9D8C8"/></w:pBdr>';
+        $zip->addFromString('word/header1.xml', $xml."<w:hdr $ns>".str_replace(['<w:pPr>', 'id="1" name="KDTC logo"'], ['<w:pPr>'.$line, 'id="9" name="KDTC logo"'], $this->picture(500000, 0, true)).'</w:hdr>');
+        $zip->addFromString('word/_rels/header1.xml.rels', $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId3" Type="'.$rel.'/image" Target="media/logo.png"/></Relationships>');
         $zip->addFile($this->logo, 'word/media/logo.png');
         $zip->addFromString('word/document.xml', $xml."<w:document $ns><w:body>".$this->body.$this->section(true).'</w:body></w:document>');
         $zip->close();
@@ -231,7 +234,7 @@ class DocxWriter
 
     private function para(string $runs, array $s = []): string
     {
-        $style = (($s['keep'] ?? false) ? '<w:keepNext/>' : '').(isset($s['before']) || isset($s['after']) ? '<w:spacing w:before="'.($s['before'] ?? 0).'" w:after="'.($s['after'] ?? 0).'"/>' : '').(($s['right'] ?? false) ? '<w:jc w:val="right"/>' : '').(isset($s['size']) ? '<w:rPr><w:sz w:val="'.$s['size'].'"/></w:rPr>' : '');
+        $style = (($s['keep'] ?? false) ? '<w:keepNext/>' : '').(isset($s['before']) || isset($s['after']) ? '<w:spacing w:before="'.($s['before'] ?? 0).'" w:after="'.($s['after'] ?? 0).'"/>' : '').(($s['right'] ?? false) ? '<w:jc w:val="right"/>' : (($s['centre'] ?? false) ? '<w:jc w:val="center"/>' : '')).(isset($s['size']) ? '<w:rPr><w:sz w:val="'.$s['size'].'"/></w:rPr>' : '');
 
         return '<w:p>'.($style ? "<w:pPr>$style</w:pPr>" : '').$runs.'</w:p>';
     }
@@ -259,9 +262,10 @@ class DocxWriter
             .($pad ? '<w:tcMar><w:left w:w="'.$pad.'" w:type="dxa"/><w:right w:w="'.$pad.'" w:type="dxa"/></w:tcMar>' : '').(($s['middle'] ?? false) ? '<w:vAlign w:val="center"/>' : '').'</w:tcPr>'.$content.'</w:tc>';
     }
 
-    private function section(bool $footer): string
+    /** $inside: the logo at the head and the page number at the foot of every page. A cover has its own large logo instead. */
+    private function section(bool $inside): string
     {
-        return '<w:sectPr>'.($footer ? '<w:footerReference w:type="default" r:id="rId2"/>' : '').'<w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
+        return '<w:sectPr>'.($inside ? '<w:headerReference w:type="default" r:id="rId5"/><w:footerReference w:type="default" r:id="rId2"/>' : '').'<w:type w:val="nextPage"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="'.($inside ? 1660 : 1134).'" w:right="1134" w:bottom="1134" w:left="1134" w:header="'.($inside ? 480 : 567).'" w:footer="567" w:gutter="0"/></w:sectPr>';
     }
 
     private function styles(string $ns): string

@@ -11,6 +11,7 @@ import StatementBody from './StatementBody.vue';
 import SalvationStatus from './SalvationStatus.vue';
 import FigureBlocks from './FigureBlocks.vue';
 import KpiBox from './KpiBox.vue';
+import LogoPages from './LogoPages.vue';
 import SeeNumber from './SeeNumber.vue';
 import { src } from '../source';
 /** The KDTC report as it is read, printed or made a PDF. Only the parts in the list are drawn; for a member the server has already left out the others. */
@@ -42,7 +43,7 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
 <template>
     <article class="report">
         <header class="cover"><img src="/logo.png" alt="KDTC" width="120" height="120"><div class="org">Kingdom Discipleship Training Centre</div><h2>{{ title }}</h2><div>{{ date(r.from) }} – {{ date(r.to) }}</div><div class="mt-3 small">{{ d.completed_on ? t('Completed on ', 'Imekamilishwa ') + date(d.completed_on) + ', ' + d.completed_by : t('Draft, made on ', 'Rasimu, imetolewa ') + date(r.made_on) }}</div></header>
-        <div class="inside">
+        <LogoPages><div class="inside">
             <p v-if="!r.finished" class="fw-bold">{{ t('This period is not over. Figures are up to ', 'Kipindi hiki hakijaisha. Takwimu ni hadi ') }}{{ date(r.made_on) }}.</p>
             <section v-if="has('message') && x.message"><h3>{{ t('Message from the leader', 'Ujumbe wa kiongozi') }}</h3><p class="words">{{ x.message }}</p><p class="mb-0"><b>Eng. Kabenda Balete</b><br>{{ t('Founder and Visionary Leader', 'Mwanzilishi na Kiongozi wa Maono') }}</p></section>
             <section v-if="has('summary')"><h3>{{ t('Summary', 'Muhtasari') }}</h3><p>{{ summary }}</p><div class="kpis"><KpiBox v-for="k in kpis" :key="k[1]" :value="k[0]" :label="k[1]" :src="k[2]" /></div></section>
@@ -88,7 +89,7 @@ const status = (p) => (p.is_open ? t('In progress', 'Unaendelea') : t('Completed
             <section v-if="has('plans') && (x.plans || r.coming.length)"><h3>{{ t('Plans for the next period', 'Mipango ya kipindi kijacho') }}</h3><p v-if="x.plans" class="words">{{ x.plans }}</p><div v-for="a in r.coming" :key="a.title_sw + a.starts_on" class="item"><b>{{ tr(a, 'title') }}</b> · {{ date(a.starts_on, a.month_only) }}<div class="small text-secondary">{{ tr(a, 'details') }}</div></div></section>
             <section v-if="has('thanks') && x.thanks"><h3>{{ t('Thanks', 'Shukrani') }}</h3><p class="words mb-0">{{ x.thanks }}</p></section>
             <div v-if="d.signatures?.length" class="signed"><div v-for="s in d.signatures" :key="s.id ?? s.name"><div class="ink"><img v-if="s.image" :src="s.image" :alt="t('Signature of ', 'Saini ya ') + s.name"></div><b>{{ s.name }}</b><small>{{ tr(s, 'role') }} · {{ s.signed ? date(s.signed) : t('not signed yet', 'bado hajasaini') }}</small></div></div><div v-else class="row signs"><div class="col-6"><span></span>{{ t('Prepared by', 'Imeandaliwa na') }}</div><div class="col-6"><span></span>{{ t('Approved by', 'Imeidhinishwa na') }}</div></div>
-        </div>
+        </div></LogoPages>
     </article>
 </template>
 
