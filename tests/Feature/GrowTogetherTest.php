@@ -238,7 +238,7 @@ class GrowTogetherTest extends TestCase
     public function test_the_test_before_a_class_is_compared_with_the_one_after(): void
     {
         [$admin, $s, $late] = [$this->person('admin'), $this->person(), $this->person()];
-        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => now()->toDateString(), 'lessons' => 10, 'is_open' => true, 'enrolling' => true])->fresh();
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => now()->addDays(30)->toDateString(), 'lessons' => 10, 'is_open' => true, 'enrolling' => true])->fresh();
         $class->students()->attach([$s->id, $late->id]);
         $url = "/api/classes/{$class->id}/pretest";
         $this->actingAs($s)->getJson($url)->assertForbidden();   // not open yet
@@ -516,5 +516,41 @@ class GrowTogetherTest extends TestCase
         // a department hears how often its people served
         $b->update(['department_id' => Department::first()->id]);
         $this->assertSame(1, app(\App\Services\Together::class)->served(Department::first()->id, $at->startOfMonth(), $at->endOfMonth()));
+    }
+
+    public function test_the_test_before_a_class_opens_by_itself_a_week_before_until_it_is_switched(): void
+    {
+        $this->travelTo('2026-12-30 09:00');
+        [$admin, $s] = [$this->person('admin'), $this->person()];
+        $class = StudyClass::create(['name' => 'Wito', 'kind' => 'training', 'ready' => 'wito', 'starts_on' => '2027-01-10', 'lessons' => 10, 'is_open' => true, 'enrolling' => true])->fresh();
+        $class->students()->attach($s->id);
+        $url = "/api/classes/{$class->id}/pretest";
+        $told = fn () => Notice::where('user_id', $s->id)->where('text_sw', 'like', 'Kabla ya Wito%')->count();
+        $day = function (string $on) { $this->travelTo("$on 09:00"); app(ClassTest::class)->tellOpened(); };
+
+        $day('2027-01-02');
+        $this->actingAs($s)->getJson($url)->assertForbidden();
+        $this->getJson('/api/classes')->assertJsonPath('classes.0.test.pre.day', '2027-01-03');
+        $this->assertSame(0, $told());
+        $day('2027-01-03');
+        $day('2027-01-04');
+        $this->assertSame(1, $told());   // once, although the work is done every day
+        $this->getJson($url)->assertOk();
+        $this->assertSame([true], array_column($this->getJson('/api/state')->json('state.my_tests'), 'pre'));
+        // the switch wins, until it is made automatic again
+        $this->actingAs($admin)->putJson($url, ['open' => false])->assertOk();
+        $this->getJson('/api/class-comparison')->assertJsonPath('0.pre_open', false)->assertJsonPath('0.pre_own', true);
+        $day('2027-01-05');
+        $this->actingAs($s)->getJson($url)->assertForbidden();
+        $this->actingAs($admin)->putJson($url, ['open' => null])->assertOk();
+        $this->getJson('/api/class-comparison')->assertJsonPath('0.pre_open', true)->assertJsonPath('0.pre_own', false);
+        // moved to later: closed again. Without dates, or with a lesson that has no question, it never opens by itself
+        $class->fresh()->update(['starts_on' => '2027-03-01']);
+        $this->assertFalse(app(ClassTest::class)->preOpen($class->fresh()));
+        $this->assertNull($class->fresh()->pre_told_on);
+        $class->fresh()->update(['starts_on' => StudyClass::LATER]);
+        $this->assertFalse(app(ClassTest::class)->preOpen($class->fresh()));
+        $class->fresh()->update(['starts_on' => '2027-01-06', 'test' => [['week' => 1, 'sw' => 'S', 'en' => null, 'answers_sw' => ['a', 'b'], 'answers_en' => [null, null]]]]);
+        $this->assertFalse(app(ClassTest::class)->preOpen($class->fresh()));
     }
 }

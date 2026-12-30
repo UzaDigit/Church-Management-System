@@ -7,6 +7,7 @@ return [
     'graduate_weeks' => ['teaching', 7, 1, 10, 1, 'Masomo ya kuhudhuria ili kuhitimu, kwa kila darasa', 'Lessons to take before graduating, in every class'],
     'test_pass' => ['teaching', 75, 30, 100, 1, 'Jaribio la darasa: alama ya kufaulu, asilimia', 'Test of a class: pass mark, percent'],
     'test_each' => ['teaching', 2, 1, 5, 1, 'Jaribio la darasa: maswali ya kila somo kwa kila jaribio', 'Test of a class: questions of each lesson at every try'],
+    'pretest_days' => ['teaching', 7, 0, 60, 1, 'Jaribio la awali: siku kabla ya darasa kuanza ambapo linajifungua lenyewe', 'Pre-Test: days before the class starts when it opens by itself'],
     'meeting_hours' => ['teaching', 3, 1, 12, 1, 'Saa ambazo kitufe cha mkutano wa mtandaoni kinabaki wazi', 'Hours the button of an online meeting stays open'],
     'bible_late' => ['teaching', 3, 1, 60, 1, 'Biblia: siku za kuchelewa kabla ya kuitwa amechelewa', 'Bible: days behind before someone counts as behind'],
     'bible_stopped' => ['teaching', 14, 3, 120, 1, 'Biblia: siku bila kusoma kabla ya kuitwa amesimama', 'Bible: days without reading before someone counts as stopped'],

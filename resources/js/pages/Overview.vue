@@ -17,7 +17,7 @@ import { MONEY, moneyRows } from '../charts';
 const r = computed(() => store.state.reports);
 const span = (m) => [`${m}-01`, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10)];
 const flows = computed(() => MONEY().map((x, k) => ({ ...x, src: (i) => src(k ? 'spent' : 'income', {}, ...span(r.value.months[i].month)) })));
-const dates = useDates('day'); const sums = usePage(() => `overview?${asQuery(dates.value)}`, {}); watch(dates, sums.reload); const n = (k, f = String) => (sums.data[k] === undefined ? '…' : f(sums.data[k])); const S = (k) => src(k, {}, dates.value.from, dates.value.to);
+const dates = useDates(); const sums = usePage(() => `overview?${asQuery(dates.value)}`, {}); watch(dates, sums.reload); const n = (k, f = String) => (sums.data[k] === undefined ? '…' : f(sums.data[k])); const S = (k) => src(k, {}, dates.value.from || '2000-01-01', dates.value.to || today());
 const deep = ref(false); const news = ref(null);
 </script>
 
@@ -26,7 +26,7 @@ const deep = ref(false); const news = ref(null);
         <div class="first"><ToDo lead /><NextEvent lead /></div>
         <LeadTiles @announce="news.start()" />
         <h2 class="h5 mb-0 mt-2">{{ t('What happened', 'Yaliyofanyika') }}</h2>
-        <DateRange v-model="dates" bare /><p v-if="sums.problem" class="text-danger mb-0">{{ sums.problem }}</p>
+        <DateRange v-model="dates" /><p v-if="sums.problem" class="text-danger mb-0">{{ sums.problem }}</p>
         <div class="kpis"><KpiBox :value="n('income', money)" :label="t('Received', 'Mapato')" :src="S('income')" /><KpiBox :value="n('spent', money)" :label="t('Spent', 'Matumizi')" :src="S('spent')" /><KpiBox :value="n('joined')" :label="t('New members', 'Wanachama wapya')" :src="S('joined')" /><KpiBox :value="n('visits')" :label="t('Attendances', 'Mahudhurio')" :src="S('visits')" /></div>
         <h2 class="h5 mb-0 mt-2">{{ t('Today, all together', 'Hadi leo, kwa jumla') }}</h2>
         <div class="kpis"><KpiBox :value="r.members.active" :label="t('Active members', 'Wanachama hai')" :src="src('group', {}, today(), today())" /><KpiBox :value="money(r.received - r.spent)" :label="t('Balance, all funds', 'Salio, mifuko yote')" :src="src('balance', {}, '2000-01-01', today())" /></div>

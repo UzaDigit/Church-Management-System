@@ -23,7 +23,7 @@ class StudyClass extends Model
 
     protected function casts(): array
     {
-        return ['is_open' => 'boolean', 'enrolling' => 'boolean', 'test' => 'array', 'test_open' => 'boolean'];
+        return ['is_open' => 'boolean', 'enrolling' => 'boolean', 'test' => 'array', 'test_open' => 'boolean', 'pre_open' => 'boolean'];
     }
 
     protected static function booted(): void
@@ -32,12 +32,21 @@ class StudyClass extends Model
             $class->plan();
         });
         // A new start day or rhythm sets the days again. What was already taught keeps its day.
+        // Moved to a later time: the students hear again when the test before it opens.
+        static::updating(function (StudyClass $class) {
+            if ($class->isDirty('starts_on') && $class->preTestDay() > now()->toDateString()) {
+                $class->pre_told_on = null;
+            }
+        });
         static::updated(function (StudyClass $class) {
             if ($class->wasChanged(['starts_on', 'every'])) {
                 $class->weeks()->get()->each(fn (ClassWeek $w) => $w->setRelation('studyClass', $class)->isTaught() || $w->update(['held_on' => $class->dayOf($w->week)]));
             }
         });
     }
+
+    /** The day the test before the class opens by itself, or null while the dates are not chosen. */
+    public function preTestDay(): ?string { return $this->isUndated() ? null : Carbon::parse($this->starts_on)->subDays((int) Operating::get('pretest_days'))->toDateString(); }
 
     /** Safari ya Kugundua Kusudi: ten weeks, and its graduates get the KDTC certificate. Any other class has its own number of lessons and its own graduates. */
     public function isJourney(): bool { return $this->kind === 'journey'; }

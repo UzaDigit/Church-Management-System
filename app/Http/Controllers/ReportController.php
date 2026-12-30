@@ -54,7 +54,7 @@ class ReportController extends Controller
     /** The figures of the administrator's first page for the chosen dates: the same as in the window that opens behind each. */
     public function overview(Request $request, Sources $sources)
     {
-        [$from, $to] = $this->period($request);
+        [$from, $to] = $request->filled('from') ? $this->period($request) : [CarbonImmutable::create(2000), CarbonImmutable::today()];
 
         return collect(['income', 'spent', 'joined', 'visits'])->mapWithKeys(fn ($k) => [$k => $sources->build($k, [], $from, $to, $request->user())['figure']]);
     }
@@ -86,6 +86,9 @@ class ReportController extends Controller
     {
         if ($request->filled('from')) {
             return $statement->between(...$this->period($request));
+        }
+        if (! $request->filled('type')) {
+            return $statement->all();
         }
         $data = $request->validate(['type' => 'required|in:month,quarter,half,year', 'year' => 'required|integer|min:2020|max:2100', 'number' => 'required|integer|min:1|max:12']);
         abort_if($data['number'] > 12 / FinancialStatement::MONTHS[$data['type']], 422);

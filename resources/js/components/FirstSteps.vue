@@ -31,6 +31,6 @@ const all = ref(false); const left = computed(() => steps.value.filter((s) => !s
 </template>
 
 <style scoped>
-.steps { border: 2px solid var(--k-gold); } ol { list-style: none; margin: .4rem 0 0; padding: 0; } li { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; line-height: 1.3; } li + li { border-top: 1px solid var(--bs-border-color); } small { display: block; color: var(--t-dim); }
+.steps { border: 2px solid var(--k-gold); } ol { list-style: none; margin: .4rem 0 0; padding: 0; } li { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; line-height: 1.3; } li + li { border-top: 1px solid var(--bs-border-color); } li :deep(.btn) { flex: none; white-space: nowrap; } small { display: block; color: var(--t-dim); }
 .dot { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--c-line); font-weight: 800; } .now .dot { background: var(--k-gold); border-color: var(--k-gold); color: var(--k-ink); } .done .dot { background: var(--c-ok); border-color: transparent; color: var(--t-act); } .done b { color: var(--t-dim); font-weight: 600; }
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import { leave } from '../leave';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { can, me } from '../store';
@@ -30,7 +31,7 @@ const ready = computed(() => me.value?.status === 'active' && !me.value.must_cha
 // The chat stays connected on every page. It is a screen of its own: it fills the height, and scrolls inside.
 watch(ready, (on) => { on ? start() : stop(); }, { immediate: true }); onBeforeUnmount(stop);
 const full = computed(() => ready.value && route.name === 'chat');
-const router = useRouter(); const go = (e) => { if (/^\/app(\/chat(\/\d+)?|\/notices)?$/.test(e.data?.go ?? '')) router.push(e.data.go); }; navigator.serviceWorker?.addEventListener('message', go); onBeforeUnmount(() => navigator.serviceWorker?.removeEventListener('message', go));
+const router = useRouter(); const bell = () => (route.name === 'notices' ? leave(router) : router.push({ name: 'notices' })); const go = (e) => { if (/^\/app(\/chat(\/\d+)?|\/notices)?$/.test(e.data?.go ?? '')) router.push(e.data.go); }; navigator.serviceWorker?.addEventListener('message', go); onBeforeUnmount(() => navigator.serviceWorker?.removeEventListener('message', go));
 // With the keyboard open, only the part above it is left.
 const view = window.visualViewport; const size = () => { if (!full.value) return; document.documentElement.style.setProperty('--view', `${view.height - (document.querySelector('.demo-bar')?.offsetHeight ?? 0)}px`); if (view.offsetTop) window.scrollTo(0, 0); }; view?.addEventListener('resize', size); onBeforeUnmount(() => view?.removeEventListener('resize', size)); watch(full, () => view && size(), { immediate: true });
 const { pages, unread } = useMenu();
@@ -43,7 +44,7 @@ const quick = computed(() => ({ admin: ['overview', 'chat', 'members', 'finance'
         <div v-if="menu" class="shade d-lg-none" @click="menu = false"></div>
         <aside class="side" :class="{ open: menu }" @keydown.esc="menu = false"><SideMenu :ready="ready" @close="menu = false" /></aside>
         <div class="work">
-            <header class="bar sticky-top"><button type="button" class="top-btn d-lg-none" :aria-label="t('Menu', 'Menyu')" @click="menu = true"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><RouterLink v-if="ready" :to="{ name: 'notices' }" class="top-btn" :aria-label="t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></RouterLink><ThemeSwitch /><LangSwitch /></header>
+            <header class="bar sticky-top"><button type="button" class="top-btn d-lg-none" :aria-label="t('Menu', 'Menyu')" @click="menu = true"><Icon name="menu" :size="26" /></button><b class="where">{{ find(route.name)?.label }}</b><button v-if="ready" type="button" class="top-btn" :class="{ on: route.name === 'notices' }" :aria-expanded="route.name === 'notices'" :aria-label="route.name === 'notices' ? t('Close the notices', 'Funga taarifa') : t(`Notices, ${unread} new`, `Taarifa, ${unread} mpya`)" :title="t('Notices', 'Taarifa')" @click="bell"><Icon name="bell" :size="21" /><i v-if="unread">{{ unread }}</i></button><ThemeSwitch /><LangSwitch /></header>
             <main :class="full ? '' : 'p-3 p-lg-4'">
                 <template v-if="me.status === 'pending'"><div class="card"><div class="card-body"><h1 class="h2">{{ t('Your request was received', 'Ombi lako limepokelewa') }}</h1><p class="mb-0">{{ t('An administrator will approve your membership. After that, activities, contributions and testimonies open here.', 'Msimamizi ataidhinisha uanachama wako. Kisha shughuli, michango na shuhuda zitafunguka hapa.') }}</p><HelpLine topic="join" class="mt-3" :words="t('Shalom, I registered and am waiting for approval.', 'Shalom, nimejisajili KDTC na nasubiri kuidhinishwa.')" /></div></div><PhoneCheck class="mt-3" /><SalvationCard v-if="me.about?.saved === 'no'" class="mt-3" /></template>
                 <AskAgain v-else-if="me.status === 'declined'" />

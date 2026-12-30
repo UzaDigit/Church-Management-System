@@ -74,7 +74,7 @@ class ClassController extends Controller
         $mine = $c->testResults->firstWhere('user_id', $me->id);
 
         $pre = $c->preTests->firstWhere('user_id', $me->id);
-        $pre = ['open' => (bool) $c->pre_open, 'percent' => $pre?->taken_at ? $pre->percent : null, 'now' => $enrolled && $c->is_open && $c->pre_open && ! $pre?->taken_at && $taken <= $t::PRE_UNTIL && ! $mine?->tries && $t->size($c) > 0]
+        $pre = ['open' => $open = $t->preOpen($c), 'day' => ! $open && $c->pre_open === null ? $c->preTestDay() : null, 'percent' => $pre?->taken_at ? $pre->percent : null, 'now' => $enrolled && $c->is_open && $open && ! $pre?->taken_at && $taken <= $t::PRE_UNTIL && ! $mine?->tries && $t->size($c) > 0]
             + ($manage ? ['n' => $c->preTests->whereNotNull('taken_at')->count()] : []);
 
         return ['pre' => $pre, 'first' => $mine?->first, 'open' => (bool) $c->test_open, 'waits' => ! $c->test_open && $manage && $c->isFinishing(), 'n' => $t->size($c), 'pass' => $t::pass(), 'now' => $enrolled && $t->isReady($c, $taken), 'best' => $mine?->best, 'passed' => $mine?->passed_at !== null, 'tries' => $mine->tries ?? 0]

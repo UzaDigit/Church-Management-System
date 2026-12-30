@@ -29,7 +29,7 @@ class Daily
         ignore_user_abort(true);
         set_time_limit(300);
         $s = $this->setting();
-        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => app(Reminders::class)->run(), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
+        foreach ([fn () => LoginRecord::where('created_at', '<', now()->subDays(LoginRecord::DAYS))->delete(), fn () => $s['pledge_days'] && $this->pledges((int) $s['pledge_days']), fn () => app(ClassTest::class)->tellOpened(), fn () => app(Reminders::class)->run(), fn () => $s['monthly'] && $this->monthly(), fn () => $this->emails->flush(), fn () => $s['backup'] && $this->backups->daily(), fn () => $this->emails->flush()] as $step) {
             rescue($step);   // one that fails must not stop the others
         }
     }

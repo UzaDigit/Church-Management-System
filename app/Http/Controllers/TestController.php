@@ -69,13 +69,17 @@ class TestController extends Controller
     public function openPre(Request $request, StudyClass $class)
     {
         abort_unless($request->user()->managesClasses(), 403);
-        $on = $request->validate(['open' => 'required|boolean'])['open'];
+        $on = $request->validate(['open' => 'present|nullable|boolean'])['open'];   // null: by itself again
         abort_if($on && ($missing = $this->test->missing($class)), 422, __('The test must cover every lesson. No question yet for: :n', ['n' => implode(', ', $missing ?? [])]));
-        $was = (bool) $class->pre_open;
+        $was = $this->test->preOpen($class);
         $class->update(['pre_open' => $on]);
-        if ($was !== $on) {
-            AuditEntry::record($on ? 'Opened the test before a class' : 'Closed the test before a class', $class->name);
-            $on && $this->test->tellPre($class);
+        $now = $this->test->preOpen($class);
+        if ($was !== $now) {
+            AuditEntry::record($now ? 'Opened the test before a class' : 'Closed the test before a class', $class->name);
+            if ($now) {
+                $class->update(['pre_told_on' => now()->toDateString()]);
+                $this->test->tellPre($class);
+            }
         }
 
         return $this->done(__('Saved'));
@@ -87,7 +91,7 @@ class TestController extends Controller
         abort_unless($request->user()->managesClasses(), 403);
 
         return StudyClass::where(fn ($q) => $q->where('is_open', true)->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['students', 'preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->orderByDesc('students_count')->orderBy('id')->get()
-            ->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'is_open', 'taken', 'after']) + ['students' => $c->students_count, 'pre_open' => (bool) $c->pre_open, 'test_open' => (bool) $c->test_open, 'missing' => $this->test->missing($c), 'finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
+            ->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'is_open', 'taken', 'after']) + $this->test->preState($c) + ['students' => $c->students_count, 'test_open' => (bool) $c->test_open, 'missing' => $this->test->missing($c), 'finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
     }
 
     /** Opens or closes the test after the class, without touching its questions. */
@@ -124,7 +128,7 @@ class TestController extends Controller
         $rows = TestResult::where('study_class_id', $class->id)->get()->keyBy('user_id');
         $pre = PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('percent', 'user_id');
 
-        return ['questions' => $this->test->questions($class), 'own' => $class->test !== null, 'open' => (bool) $class->test_open, 'pre_open' => (bool) $class->pre_open, 'growth' => $this->improvement->report($class, $this->test->lessons($class)), 'missing' => $this->test->missing($class), 'pass' => ClassTest::pass(), 'each' => (int) \App\Support\Operating::get('test_each'),
+        return $this->test->preState($class) + ['questions' => $this->test->questions($class), 'own' => $class->test !== null, 'open' => (bool) $class->test_open, 'growth' => $this->improvement->report($class, $this->test->lessons($class)), 'missing' => $this->test->missing($class), 'pass' => ClassTest::pass(), 'each' => (int) \App\Support\Operating::get('test_each'),
             'lessons' => $this->test->lessons($class),
             'students' => $class->students()->orderBy('name')->get(['users.id', 'name'])->map(fn ($s) => $s->only(['id', 'name']) + ['before' => $pre[$s->id] ?? null, 'best' => ($rows[$s->id]->tries ?? 0) ? $rows[$s->id]->best : null, 'tries' => $rows[$s->id]->tries ?? 0, 'passed' => (bool) ($rows[$s->id]->passed_at ?? null), 'weak' => isset($rows[$s->id]) ? $this->test->weak($rows[$s->id]) : []])];
     }
@@ -147,7 +151,7 @@ class TestController extends Controller
             $this->refuse('open', __('The test must cover every lesson. No question yet for: :n', ['n' => implode(', ', $missing)]));
         }
         $class->test_open = $data['open'];
-        $missing && $class->pre_open = false;
+        $missing && $class->pre_open && $class->pre_open = null;
         $class->save();
         if ($was !== $data['open']) {
             AuditEntry::record($data['open'] ? 'Opened the test of a class' : 'Closed the test of a class', $class->name);
@@ -161,7 +165,7 @@ class TestController extends Controller
     public function reset(Request $request, StudyClass $class)
     {
         abort_unless($request->user()->managesClasses(), 403);
-        $class->update(['test' => null] + ($this->test->ready($class) ? [] : ['test_open' => false, 'pre_open' => false]));
+        $class->update(['test' => null] + ($this->test->ready($class) ? [] : ['test_open' => false, 'pre_open' => null]));
 
         return $this->done(__('Saved'));
     }

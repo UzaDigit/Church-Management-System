@@ -142,7 +142,7 @@ class ClassTest
     public function waiting(User $user): array
     {
         $out = [];
-        foreach (StudyClass::whereHas('students', fn ($q) => $q->whereKey($user->id))->where(fn ($q) => $q->where('pre_open', true)->orWhere('test_open', true))->get() as $class) {
+        foreach (StudyClass::whereHas('students', fn ($q) => $q->whereKey($user->id))->where(fn ($q) => $q->where('is_open', true)->orWhere('test_open', true))->get() as $class) {
             $taken = count(ClassProgress::taken($class, [$user->id])[$user->id] ?? []);
             $row = ['id' => $class->id, 'name' => $class->name, 'name_en' => $class->name_en];
             if ($this->isForPre($class, $user, $taken) && ! PreTest::where(['study_class_id' => $class->id, 'user_id' => $user->id])->whereNotNull('taken_at')->exists()) {
@@ -160,10 +160,29 @@ class ClassTest
     /** The test before a class may still be taken by someone who has had one lesson, for those who joined on that day. */
     public const PRE_UNTIL = 1;
 
+    /** The switch of the administrator, once it was pressed. Until then it opens by itself a week before the class starts (config/operating.php), when every lesson has a question. */
+    public function preOpen(StudyClass $class): bool
+    {
+        return $class->pre_open ?? ($class->is_open && ($day = $class->preTestDay()) !== null && $day <= now()->toDateString() && ! $this->missing($class));
+    }
+
+    /** For the pages of the administrator: open or not, whether by hand, and the day it opens by itself. */
+    public function preState(StudyClass $class): array { return ['pre_open' => $this->preOpen($class), 'pre_own' => $class->pre_open !== null, 'pre_day' => $class->preTestDay()]; }
+
+    /** Each day: the tests that opened by themselves, told once to the students. */
+    public function tellOpened(): void
+    {
+        foreach (StudyClass::where('is_open', true)->whereNull('pre_open')->whereNull('pre_told_on')->get() as $class) {
+            if ($this->preOpen($class) && StudyClass::whereKey($class->id)->whereNull('pre_told_on')->update(['pre_told_on' => now()->toDateString()])) {
+                $this->tellPre($class);
+            }
+        }
+    }
+
     /** Once, by a student who has hardly begun. */
     public function isForPre(StudyClass $class, User $user, ?int $taken = null): bool
     {
-        return $class->pre_open && $class->is_open && $user->isActive() && $class->students()->whereKey($user->id)->exists() && ($taken ?? count(ClassProgress::taken($class, [$user->id])[$user->id] ?? [])) <= self::PRE_UNTIL
+        return $this->preOpen($class) && $class->is_open && $user->isActive() && $class->students()->whereKey($user->id)->exists() && ($taken ?? count(ClassProgress::taken($class, [$user->id])[$user->id] ?? [])) <= self::PRE_UNTIL
             && $this->questions($class) !== [] && ! TestResult::where(['study_class_id' => $class->id, 'user_id' => $user->id])->where('tries', '>', 0)->exists();
     }
 
@@ -201,7 +220,7 @@ class ClassTest
     {
         $ids = $class->students()->pluck('users.id')->diff(PreTest::where('study_class_id', $class->id)->whereNotNull('taken_at')->pluck('user_id'));
         $began = array_keys(array_filter(ClassProgress::taken($class, $ids), fn ($weeks) => count($weeks) > self::PRE_UNTIL));
-        Notice::send($ids->diff($began), 'Before '.$class->english().' begins, take a short test, once. After the class you will see how much you have learned.', 'Kabla ya '.$class->name.' kuanza, fanya jaribio fupi, mara moja. Baada ya darasa utaona ulivyojifunza.', 'classes', 'class_test');
+        Notice::send($ids->diff($began), 'Before '.$class->english().' begins, take a short test, once. After the class you will see how much you have learned.', 'Kabla ya '.$class->name.' kuanza, fanya jaribio fupi, mara moja. Baada ya darasa utaona ulivyojifunza.', 'classes', 'class_test', self: true);   // also whoever opened the app when the daily work ran
     }
 
     /** Whoever has enough lessons and has now passed graduates at once. */

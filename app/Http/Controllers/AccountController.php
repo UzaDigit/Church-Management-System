@@ -127,9 +127,9 @@ class AccountController extends Controller
 
     private function days(Request $request): array
     {
-        $d = $request->validate(['from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from']);
+        [$from, $to] = $this->dates($request);
 
-        return [$d['from'], $d['to']];
+        return [$from ?? '1970-01-01', $to ?? now()->toDateString()];   // no dates: everything until today
     }
 
     private function label(AccountMove $m): string { return 'TZS '.number_format($m->amount).', '.$m->from->name.' > '.$m->to->name; }

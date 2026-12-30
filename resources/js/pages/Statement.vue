@@ -5,7 +5,7 @@ import { date, locale, t } from '../i18n';
 import { periodName, printAs } from '../period';
 import { asQuery, inWords, useDates } from '../dates';
 import StatementBody from '../components/StatementBody.vue';
-const dates = useDates('day');
+const dates = useDates();
 const query = computed(() => asQuery(dates.value));
 const page = usePage(() => `statement?${query.value}`, null);
 watch(query, () => page.reload());
@@ -16,7 +16,7 @@ const title = computed(() => (s.value.type === 'dates' ? inWords(s.value) : peri
 <template>
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2 d-print-none"><h1>{{ t('Financial reports', 'Ripoti za fedha') }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="!s" @click="printAs(`KDTC ${t('financial report', 'ripoti ya fedha')} ${title}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-primary" :href="`/export/statement.docx?${query}&lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><a class="btn btn-outline-primary" :href="`/export/statement.csv?${query}`">{{ t('Download for Excel', 'Pakua kwa Excel') }}</a></div></div>
-        <DateRange v-model="dates" bare />
+        <DateRange v-model="dates" />
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <article v-if="s" class="card paper"><div class="card-body p-3 p-lg-4">
             <header class="d-flex align-items-center gap-3 pb-3 mb-3"><img src="/logo.png" alt="KDTC" width="72" height="72"><div><b>Kingdom Discipleship Training Centre</b><h2 class="mb-1">{{ t('Financial report', 'Ripoti ya fedha') }}: {{ title }}</h2><span v-if="s.type !== 'dates'" class="text-secondary">{{ date(s.from) }} – {{ date(s.to) }}</span></div></header>

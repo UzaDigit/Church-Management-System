@@ -58,6 +58,13 @@ class DatesTest extends TestCase
         $this->getJson('/api/statement?from=2026-07-01&to=2026-12-31')->assertJson(['type' => 'half', 'number' => 2]);
         $week = $this->getJson('/api/statement?from=2026-11-30&to=2026-12-06')->assertOk()->assertJson(['type' => 'dates', 'income' => 3000, 'spent' => 500, 'before' => ['2026-11-23', '2026-11-29'], 'opening' => 0, 'closing' => 2500])->json();
         $this->assertSame([['month' => '2026-11', 'in' => 1000, 'out' => 0], ['month' => '2026-12', 'in' => 2000, 'out' => 500]], $week['months']);
+        // Without dates: everything until today, and what is dated later waits for its day.
+        $this->getJson('/api/statement')->assertOk()->assertJson(['type' => 'dates', 'from' => '2026-11-30', 'to' => '2026-12-30', 'opening' => 0, 'income' => 3000, 'spent' => 500, 'closing' => 2500]);
+        $this->getJson('/api/overview')->assertOk()->assertJson(['income' => 3000, 'spent' => 500, 'joined' => 1]);
+        $this->get('/export/statement.docx')->assertOk();
+        $a = \App\Models\Account::create(['name' => 'Cash', 'method' => 'Cash', 'opening_balance' => 50, 'opening_on' => '2026-12-01', 'is_open' => true]);
+        $this->getJson("/api/accounts/$a->id/ledger")->assertOk()->assertJson(['opening' => 50, 'closing' => 50]);
+        $this->getJson('/api/absences/all?past=1')->assertOk();
         $this->get('/export/statement.docx?from=2026-11-30&to=2026-12-06')->assertOk();
         $this->get('/export/statement.csv?from=2026-11-30&to=2026-12-06')->assertOk();
     }

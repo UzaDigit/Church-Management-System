@@ -33,6 +33,14 @@ class FinancialStatement
         return $this->make(['type' => 'dates', 'year' => $from->year, 'number' => 0], $from, $to, [$from->subDays((int) $from->diffInDays($to) + 1), $from->subDay()]);
     }
 
+    /** From the first money ever recorded until today. */
+    public function all(): array
+    {
+        $first = collect([Contribution::where('status', 'confirmed')->min('paid_on'), Expense::where('status', 'paid')->min('paid_on')])->filter()->min();
+
+        return $this->between(CarbonImmutable::parse(min($first ?? now()->toDateString(), now()->toDateString())), CarbonImmutable::today());
+    }
+
     public function build(string $type, int $year, int $number): array
     {
         [$from, $to] = $this->period($type, $year, $number);
