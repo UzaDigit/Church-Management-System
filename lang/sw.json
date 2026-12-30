@@ -405,5 +405,6 @@
     "The value is more than what is left of that expense: TZS :n.": "Thamani ni zaidi ya kilichobaki kwenye matumizi hayo: TZS :n.",
     "Signed a report": "Alisaini ripoti",
     "Took a signature off a report": "Aliondoa saini kwenye ripoti",
-    "This person cannot sign this report.": "Mtu huyu hawezi kusaini ripoti hii."
+    "This person cannot sign this report.": "Mtu huyu hawezi kusaini ripoti hii.",
+    "Set the title of a leader": "Aliweka cheo cha kiongozi"
 }

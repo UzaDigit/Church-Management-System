@@ -59,6 +59,22 @@ class User extends Authenticatable
         return $this->leadership_id ? Leadership::list()->firstWhere('id', $this->leadership_id) : Leadership::list()->firstWhere('key', $this->role);
     }
 
+    /**
+     * Who the person is at KDTC: the title the administrator wrote, else the name of their leadership category.
+     * "Administrator" is only a role in this system, so $formal leaves it out: for signatures.
+     *
+     * @return array{0: ?string, 1: ?string} Swahili, English
+     */
+    public function title(bool $formal = false): array
+    {
+        if ($this->office_sw || $this->office_en) {
+            return [$this->office_sw ?: $this->office_en, $this->office_en ?: $this->office_sw];
+        }
+        $role = $formal && $this->isAdmin() ? null : $this->leadership();
+
+        return [$role?->name_sw, $role?->name_en];
+    }
+
     /** Sets the category and the matching role. The caller saves. */
     public function placeIn(?Leadership $category): self
     {

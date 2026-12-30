@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { act, ask, department, me, store, useForm, usePage } from '../store';
 import { POSITIONS, TEAMS, options } from '../labels';
 import { t, tr } from '../i18n';
+import OfficeTitle from '../components/OfficeTitle.vue';
 import { lang } from '../growth';
 const page = usePage('leadership', { groups: {}, admin_only: null, categories: [] });
 const cats = computed(() => page.data.categories);
@@ -19,7 +20,7 @@ const left = computed(() => ideas.filter(([sw]) => !cats.value.some((c) => c.nam
 const idea = ([sw, en, may]) => { Object.assign(form.data, { name_sw: sw, name_en: en, permissions: [...may] }); };
 const both = computed(() => form.data.permissions.includes('finance_handle') && form.data.permissions.includes('expenses_approve'));
 // ---- people
-const naming = ref(false); const who = useForm({ member: null, leadership_id: null, department_id: null, position: 'leader', team: 'leadership' });
+const titling = ref(null); const naming = ref(false); const who = useForm({ member: null, leadership_id: null, department_id: null, position: 'leader', team: 'leadership' });
 const members = computed(() => store.state.members.filter((u) => u.status === 'active'));
 const appoint = (c, u) => { who.reset({ member: u?.id ?? null, leadership_id: c?.id ?? null, department_id: u?.department_id ?? null, position: u?.position ?? (c?.key === 'leader' ? 'leader' : 'member'), team: u?.team ?? 'leadership' }); naming.value = true; };
 const pick = (id) => { const u = members.value.find((x) => x.id === id); if (u) { who.data.department_id = u.department_id; if (u.position !== 'member') who.data.position = u.position; } };
@@ -31,6 +32,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
 <template>
     <div class="d-grid gap-4">
         <div class="d-flex flex-wrap justify-content-between gap-2"><h1>{{ t('Leadership and permissions', 'Uongozi na ruhusa') }}</h1><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="!page.ready" @click="appoint()">{{ t('Appoint a leader', 'Teua kiongozi') }}</button><button class="btn btn-outline-primary" :disabled="!page.ready" @click="edit()">{{ t('Add a category', 'Ongeza nafasi') }}</button></div></div>
+        <p class="mb-0">{{ t('A category here is a role in the system: what a person may do. The title at KDTC, such as Executive Director, is written with the button “KDTC title” and is used on signatures.', 'Nafasi hapa ni ya kwenye mfumo: mtu anaruhusiwa kufanya nini. Cheo cha KDTC, kama Mkurugenzi Mtendaji, kinaandikwa kwa kitufe cha “Cheo KDTC” na ndicho kinachotumika kwenye saini.') }}</p>
         <p class="mb-0">{{ t('Create the leadership categories KDTC has, choose what each may do in this system, then appoint people. A change applies at once to everyone in that category.', 'Tengeneza nafasi za uongozi zilizopo KDTC, chagua kila nafasi iruhusiwe nini kwenye mfumo, kisha teua watu. Mabadiliko yanaanza mara moja kwa wote wenye nafasi hiyo.') }}</p>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
@@ -39,7 +41,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
             <p v-if="c.key === 'admin'" class="mb-2 mt-2">{{ t('May do everything in the system. Choose very few people.', 'Anaweza kufanya kila kitu kwenye mfumo. Chagua watu wachache sana.') }}</p>
             <template v-else><ul v-if="allowed(c).length" class="mb-1 mt-2"><li v-for="x in more === c.id ? allowed(c) : allowed(c).slice(0, 3)" :key="x">{{ x }}</li></ul><p v-else class="text-secondary mb-1 mt-2">{{ t('No permission chosen yet.', 'Bado hakuna ruhusa iliyochaguliwa.') }}</p><button v-if="allowed(c).length > 3" class="btn btn-link p-0" @click="more = more === c.id ? null : c.id">{{ more === c.id ? t('Show less', 'Onyesha chache') : t(`Show all ${allowed(c).length}`, `Onyesha zote ${allowed(c).length}`) }}</button></template>
             <h3 class="h6 mt-3 mb-1">{{ t('People', 'Watu') }} ({{ c.people.length }})</h3>
-            <div v-for="u in c.people" :key="u.id" class="list-row py-2"><div><b>{{ u.name }}</b><div class="small text-secondary">{{ [tr(department(u.department_id)), u.position !== 'member' && u.department_id && POSITIONS[u.position](), u.status === 'suspended' && t('suspended', 'amesimamishwa'), u.status === 'inactive' && t('deactivated', 'akaunti imezimwa')].filter(Boolean).join(' · ') || t('No department', 'Bila idara') }}</div></div><div v-if="u.id !== me.id && u.status === 'active'" class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" @click="appoint(c, u)">{{ t('Change', 'Badili') }}</button><button class="btn btn-sm btn-outline-danger" @click="end(u)">{{ t('End', 'Ondoa') }}</button></div></div>
+            <div v-for="u in c.people" :key="u.id" class="list-row py-2"><div><b>{{ u.name }}</b><div v-if="u.office_sw || u.office_en">{{ t(u.office_en ?? u.office_sw, u.office_sw ?? u.office_en) }}</div><div class="small text-secondary">{{ [tr(department(u.department_id)), u.position !== 'member' && u.department_id && POSITIONS[u.position](), u.status === 'suspended' && t('suspended', 'amesimamishwa'), u.status === 'inactive' && t('deactivated', 'akaunti imezimwa')].filter(Boolean).join(' · ') || t('No department', 'Bila idara') }}</div></div><div v-if="u.status === 'active'" class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-primary" @click="titling = u">{{ t('KDTC title', 'Cheo KDTC') }}</button><template v-if="u.id !== me.id"><button class="btn btn-sm btn-outline-primary" @click="appoint(c, u)">{{ t('Change', 'Badili') }}</button><button class="btn btn-sm btn-outline-danger" @click="end(u)">{{ t('End', 'Ondoa') }}</button></template></div></div>
             <p v-if="!c.people.length" class="text-secondary mb-2">{{ t('Nobody yet.', 'Bado hakuna mtu.') }}</p>
             <div class="d-flex flex-wrap gap-2 mt-2"><button class="btn btn-sm btn-primary" @click="appoint(c)">{{ t('Appoint', 'Teua') }}</button><button v-if="!c.key && !c.people.length" class="btn btn-sm btn-outline-danger" @click="remove(c)">{{ t('Remove category', 'Ondoa nafasi') }}</button></div>
         </div></div></div></div>
@@ -53,6 +55,7 @@ const end = async (u) => { if (await ask(t(`End the leadership of ${u.name}? The
             <p v-if="form.data.permissions.includes('finance_handle')" class="note mb-0">{{ t('While someone holds this, administrators see the money but no longer confirm contributions or pay.', 'Mtu akiwa na nafasi hii, msimamizi mkuu anaona fedha lakini hathibitishi michango wala kulipa tena.') }}</p>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p><button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
 
+        <OfficeTitle v-if="titling" :person="titling" @close="titling = null" @saved="page.reload()" />
         <AppModal v-if="naming" :title="t('Appoint a leader', 'Teua kiongozi')" @close="naming = false"><form class="d-grid gap-3" @submit.prevent="send">
             <FormField name="member" :form="who" :label="t('Member', 'Mwanachama')" :options="members.filter((u) => u.id !== me.id).map((u) => ({ value: u.id, label: u.name }))" required @change="pick(who.data.member)" />
             <FormField name="leadership_id" :form="who" :label="t('Category', 'Nafasi')" :options="cats.map((c) => ({ value: c.id, label: tr(c) }))" required />

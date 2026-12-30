@@ -79,9 +79,9 @@ class ChatController extends Controller
 
     private function person(User $u): array
     {
-        $category = $u->leadership();
+        [$sw, $en] = $u->title();
 
-        return ['id' => $u->id, 'name' => $u->name, 'leader' => $u->role !== 'member', 'role_sw' => $category?->name_sw, 'role_en' => $category?->name_en, 'department_id' => $u->department_id, 'photo' => $this->photo($u),
+        return ['id' => $u->id, 'name' => $u->name, 'leader' => $u->role !== 'member', 'role_sw' => $sw, 'role_en' => $en, 'department_id' => $u->department_id, 'photo' => $this->photo($u),
             'active' => $u->isActive(), 'seen' => $u->last_seen?->timestamp] + ($u->role !== 'member' ? ['hours' => $u->chat_hours, 'open' => $u->chat_open] : []);
     }
 

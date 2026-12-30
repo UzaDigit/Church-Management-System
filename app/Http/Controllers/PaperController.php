@@ -31,7 +31,7 @@ class PaperController extends Controller
         [$paper, $sw] = $this->paper($request, $kind);
         $me = $request->user();
         PaperSignature::updateOrCreate(['kind' => $kind, 'ref' => $paper[0], 'user_id' => $me->id], ['stamp' => $paper[1], 'place' => $data['place'], 'image' => base64_encode($this->drawing($data['image'])), 'name' => $me->name,
-            'title_sw' => $me->leadership()?->name_sw, 'title_en' => $me->leadership()?->name_en, 'signed_at' => now()]);
+            'title_sw' => $me->title(true)[0], 'title_en' => $me->title(true)[1], 'signed_at' => now()]);
         AuditEntry::record('Signed a report', $sw);
 
         return $this->done(__('Your signature is on the report'));

@@ -87,4 +87,31 @@ class PaperTest extends TestCase
         $this->get("/export/class-comparison/$class->id.docx")->assertOk();
         $this->actingAs($treasurer)->getJson("/api/papers/comparison?class=$class->id")->assertForbidden();
     }
+
+    public function test_the_title_at_kdtc_is_not_the_role_in_the_system(): void
+    {
+        $this->seed(CoreSeeder::class);
+        [$admin, $treasurer] = [$this->person('admin'), $this->person('treasurer')];
+        $url = '/api/papers/accounting?from=2026-01-01&to=2026-01-31';
+        $sign = ['image' => $this->drawing(), 'place' => 'approved', 'agree' => true];
+        $role = fn () => $this->getJson($url)->json('signed.0.role_en');
+        // "Administrator" is only a role in the system, so it is not written under a signature
+        $this->actingAs($admin)->postJson($url, $sign)->assertOk();
+        $this->assertSame('Approved by', $role());
+        PaperSignature::query()->update(['title_sw' => 'Msimamizi mkuu', 'title_en' => 'Administrator']);   // as it was written before
+
+        $this->actingAs($treasurer)->putJson("/api/members/$admin->id/office", ['office_en' => 'X'])->assertForbidden();
+        $this->actingAs($admin)->putJson("/api/members/$admin->id/office", ['office_sw' => 'Mkurugenzi Mtendaji', 'office_en' => 'Executive Director'])->assertOk();
+        $this->assertSame('Approved by (Executive Director)', $role());
+        $me = $this->getJson('/api/state')->json('state.me');
+        $this->assertSame(['Executive Director', 'Administrator', true], [$me['title_en'], $me['role_name_en'], $me['can']['admin']]);
+        // a later title does not rewrite what was signed
+        $this->putJson("/api/members/$admin->id/office", ['office_en' => 'Chairperson'])->assertOk();
+        $this->assertSame('Approved by (Executive Director)', $role());
+        $this->assertSame(['Chairperson', 'Chairperson'], $admin->fresh()->title(true));
+        $this->putJson("/api/members/$admin->id/office", [])->assertOk();
+        $this->assertSame([null, null], $admin->fresh()->title(true));
+        $this->assertSame('Administrator', $admin->fresh()->title()[1]);
+        $this->assertSame('Treasurer', $treasurer->title(true)[1]);
+    }
 }

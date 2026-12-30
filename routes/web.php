@@ -443,6 +443,7 @@ Route::prefix('api')->group(function () {
             Route::put('leadership/{leadership}', [LeadershipController::class, 'save']);
             Route::delete('leadership/{leadership}', [LeadershipController::class, 'destroy']);
             Route::put('members/{member}/leadership', [LeadershipController::class, 'appoint']);
+            Route::put('members/{member}/office', [LeadershipController::class, 'office']);
             Route::post('setup/{kind}/{id}/switch', [SetupController::class, 'switch'])->whereIn('kind', ['funds', 'projects', 'centres'])->whereNumber('id');
             Route::delete('setup/{kind}/{id}', [SetupController::class, 'remove'])->whereIn('kind', ['funds', 'projects', 'centres', 'departments'])->whereNumber('id');
             Route::post('departments', [SetupController::class, 'saveDepartment']);

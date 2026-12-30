@@ -47,7 +47,7 @@ class OrganisationReportController extends Controller
             // A completed report keeps its own figures, so later corrections do not change what was presented.
             'figures' => $saved?->completed_on ? $saved->figures : $report->build(...array_values($key)),
             'texts' => $saved?->texts ?: [], 'completed_on' => $saved?->completed_on, 'completed_by' => $saved?->completed_by,
-            'signatures' => $saved?->signatures->map(fn ($s) => $s->only(['id', 'user_id', 'name', 'role_sw', 'role_en']) + ['signed' => $s->signed_at?->toDateString(), 'asked' => $s->asked_at?->toDateString(), 'image' => $s->image ? 'data:image/png;base64,'.$s->image : null]) ?? [],
+            'signatures' => $saved?->signatures->map(fn ($s) => $s->only(['id', 'user_id', 'name']) + $s->roles() + ['signed' => $s->signed_at?->toDateString(), 'asked' => $s->asked_at?->toDateString(), 'image' => $s->image ? 'data:image/png;base64,'.$s->image : null]) ?? [],
         ]), true);
     }
 

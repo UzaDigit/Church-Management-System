@@ -6,6 +6,7 @@ use App\Models\AuditEntry;
 use App\Models\Leader;
 use App\Models\Leadership;
 use App\Models\Notice;
+use App\Models\PaperSignature;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ class LeadershipController extends Controller
         return [
             'groups' => config('permissions.groups'), 'admin_only' => config('permissions.admin_only'),
             'categories' => Leadership::list()->map(fn (Leadership $l) => $l->only(['id', 'key', 'name_sw', 'name_en', 'permissions'])
-                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status']) + ['team' => $teams[$u->id] ?? 'management'])->values()])->values(),
+                + ['people' => $holders->filter(fn ($u) => $u->leadership()?->id === $l->id)->map(fn ($u) => $u->only(['id', 'name', 'department_id', 'position', 'status', 'office_sw', 'office_en']) + ['team' => $teams[$u->id] ?? 'management'])->values()])->values(),
         ];
     }
 
@@ -59,6 +60,22 @@ class LeadershipController extends Controller
             Notice::send($member->id, 'You have been appointed: '.$new->name_en.'. Fill in your public profile.', 'Umeteuliwa kuwa: '.$new->name_sw.'. Jaza wasifu wako wa umma.', 'profile', 'leadership');
         }
         Notice::send(array_diff(User::office(null), [$member->id]), $member->name.($new ? ' was appointed: '.$new->name_en : ' is no longer a leader'), $member->name.($new ? ' ameteuliwa kuwa: '.$new->name_sw : ' si kiongozi tena'), 'leadership', 'leadership');
+    }
+
+    /** The title at KDTC. It gives no rights. */
+    public function office(Request $request, User $member)
+    {
+        $data = $request->validate(['office_sw' => 'nullable|string|max:120', 'office_en' => 'nullable|string|max:120']);
+        abort_if(in_array($member->status, ['pending', 'declined'], true), 409, __('Approve this member first.'));
+        $data = ['office_sw' => $data['office_sw'] ?? null, 'office_en' => $data['office_en'] ?? null];
+        // Signatures given before there was a title carried the role in the system instead; they get the title now.
+        if (! $member->office_sw && ! $member->office_en && ($role = $member->leadership()) && array_filter($data)) {
+            PaperSignature::where('user_id', $member->id)->where('title_en', $role->name_en)->update(['title_sw' => $data['office_sw'] ?? $data['office_en'], 'title_en' => $data['office_en'] ?? $data['office_sw']]);
+        }
+        $member->update($data);
+        AuditEntry::record('Set the title of a leader', $member->name.': '.($data['office_sw'] ?? $data['office_en'] ?? '-'));
+
+        return $this->done(__('Saved'));
     }
 
     /** Gives a member a leadership position, changes it, or takes it away (leadership_id empty). */

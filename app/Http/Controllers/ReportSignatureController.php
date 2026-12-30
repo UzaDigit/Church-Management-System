@@ -88,7 +88,7 @@ class ReportSignatureController extends OrganisationReportController
             abort_unless($row->completed_on, 409, __('Complete the report first. Then it can be signed.'));
             $mine = $this->own($request, $row);
             abort_if($mine->signed_at, 409, __('You have already signed this report.'));
-            $mine->update(['image' => base64_encode($bytes), 'signed_at' => now(), 'name' => $request->user()->name]);
+            $mine->update(['image' => base64_encode($bytes), 'signed_at' => now(), 'name' => $request->user()->name, 'title_sw' => $request->user()->title(true)[0], 'title_en' => $request->user()->title(true)[1]]);
 
             return $row->signatures()->whereNull('signed_at')->count();
         });
