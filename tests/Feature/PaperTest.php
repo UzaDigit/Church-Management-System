@@ -152,4 +152,73 @@ class PaperTest extends TestCase
         $this->getJson('/api/my-signature')->assertJson(['image' => null]);
         $this->assertSame($kept, $this->getJson($url(2))->json('signed.0.image'));
     }
+
+    public function test_calling_giftings_and_receipts_are_signed_too(): void
+    {
+        $this->seed(CoreSeeder::class);
+        $this->withHeader('X-Locale', 'en');
+        [$admin, $treasurer, $asha, $juma, $leader, $other] = array_map(fn ($r) => $this->person($r), ['admin', 'treasurer', 'member', 'member', 'leader', 'leader']);
+        [$d1, $d2] = \App\Models\Department::orderBy('id')->limit(2)->pluck('id')->all();
+        $asha->update(['name' => 'Asha Juma', 'department_id' => $d1]);
+        $leader->update(['department_id' => $d1]);
+        $other->update(['department_id' => $d2]);
+        $fund = \App\Models\Fund::value('id');
+        $sign = ['image' => $this->drawing(), 'agree' => true];
+        \App\Models\Setting::updateOrCreate(['key' => 'calling'], ['value' => ['amount' => 100000, 'fund_id' => $fund, 'how' => 'x']]);
+        $answers = collect(config('calling.questions'))->map(fn () => 3)->all();
+        $this->actingAs($asha)->postJson('/api/calling', compact('answers') + ['heart' => [], 'abilities' => [], 'experiences' => []])->assertOk();
+        $a = \App\Models\CallingAssessment::first();
+        $url = "/api/papers/calling?id=$a->id";
+
+        // the full result is still closed, so there is nothing to sign
+        $this->postJson($url, $sign + ['place' => 'member'])->assertForbidden();
+        $gift = Contribution::create(['user_id' => $asha->id, 'payer_name' => 'Asha', 'fund_id' => $fund, 'amount' => 100000, 'method' => 'Cash', 'paid_on' => '2026-12-01', 'status' => 'pending', 'purpose' => 'calling']);
+        $this->getJson("/api/papers/receipt?id=$gift->id")->assertNotFound();
+        $gift->update(['status' => 'confirmed', 'receipt_no' => 'KDTC-1']);
+        $this->getJson('/api/papers/calling')->assertStatus(422);
+        $this->postJson($url, $sign + ['place' => 'mentor'])->assertJsonValidationErrors('place');
+        $this->postJson($url, $sign + ['place' => 'member'])->assertOk();
+        $this->assertEqualsCanonicalizing([$admin->id, $leader->id], array_column($this->getJson($url)->json('others'), 'id'));
+        $this->postJson("/api/papers/calling/ask?id=$a->id", ['user_id' => $other->id])->assertJsonValidationErrors('user_id');
+        $this->postJson("/api/papers/calling/ask?id=$a->id", ['user_id' => $leader->id])->assertOk();
+        $this->assertSame('giftings', Notice::where('user_id', $leader->id)->latest('id')->value('page'));
+
+        foreach ([$juma, $other, $treasurer] as $stranger) {
+            $this->actingAs($stranger)->getJson($url)->assertForbidden();
+            $this->postJson($url, $sign + ['place' => 'mentor'])->assertForbidden();
+        }
+        $this->actingAs($leader)->postJson($url, $sign + ['place' => 'member'])->assertJsonValidationErrors('place');
+        $this->postJson($url, $sign + ['place' => 'mentor'])->assertOk();
+        $this->assertStringContainsString('signed your calling report', Notice::where('user_id', $asha->id)->latest('id')->value('text_en'));
+        $this->actingAs($asha)->getJson('/api/calling')->assertJsonPath('mine.0.signed.0.name', 'Asha Juma')->assertJsonPath('mine.0.signed.1.place', 'mentor');
+        $word = function (string $path) {
+            $z = new \ZipArchive;
+            $z->open($this->get($path)->assertOk()->baseResponse->getFile()->getPathname());
+
+            return [$z->getFromName('word/document.xml'), $z->locateName('word/media/signature2.png') !== false, $z->locateName('word/media/signature1.png') !== false];
+        };
+        $this->assertSame([true, true], array_slice($word("/export/calling/$a->id.docx?lang=en"), 1));
+
+        // the leaders' report: each scope is its own paper
+        $this->getJson('/api/papers/giftings')->assertForbidden();
+        $this->actingAs($leader)->postJson('/api/papers/giftings', $sign + ['place' => 'prepared'])->assertOk();
+        $this->assertTrue($word('/export/giftings.docx?lang=en')[2]);
+        $this->actingAs($admin)->getJson('/api/papers/giftings')->assertJsonCount(0, 'signed');
+        $this->actingAs($other)->getJson('/api/papers/giftings')->assertJsonCount(0, 'signed')->assertJsonCount(0, 'others');
+
+        // a receipt: whoever keeps the books signs, the giver sees it
+        $r = "/api/papers/receipt?id=$gift->id";
+        $this->actingAs($treasurer)->postJson($r, $sign + ['place' => 'received'])->assertOk();
+        $this->actingAs($asha)->getJson($r)->assertOk()->assertJsonPath('can', false)->assertJsonPath('signed.0.role_en', 'Received by (Treasurer)')->assertJsonCount(0, 'others');
+        $this->postJson($r, $sign + ['place' => 'received'])->assertForbidden();
+        $this->actingAs($juma)->getJson($r)->assertForbidden();
+
+        $gift->update(['user_id' => $treasurer->id]);   // nobody signs the receipt of their own gift
+        $this->actingAs($treasurer)->getJson($r)->assertJsonPath('can', false);
+        $this->postJson($r, $sign + ['place' => 'received'])->assertForbidden();
+
+        // deleting the result takes its signatures with it
+        $this->actingAs($asha)->deleteJson("/api/calling/$a->id")->assertOk();
+        $this->assertSame(0, PaperSignature::where('kind', 'calling')->count());
+    }
 }

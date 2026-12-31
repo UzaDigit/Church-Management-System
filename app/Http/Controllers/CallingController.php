@@ -8,9 +8,11 @@ use App\Models\AuditEntry;
 use App\Models\CallingAssessment;
 use App\Models\Department;
 use App\Models\Notice;
+use App\Models\PaperSignature;
 use App\Models\User;
 use App\Services\CallingGift;
 use App\Services\CallingSample;
+use App\Services\Papers;
 use App\Services\CallingScore;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -21,7 +23,7 @@ class CallingController extends Controller
 {
     private const TAGS = ['heart' => 'heart_tags', 'abilities' => 'ability_tags', 'experiences' => 'experience_tags'];
 
-    public function __construct(private CallingGift $gift, private CallingSample $sample) {}
+    public function __construct(private CallingGift $gift, private CallingSample $sample, private Papers $papers) {}
 
     public function index(Request $request)
     {
@@ -37,7 +39,7 @@ class CallingController extends Controller
             'gift' => ['open' => $opened, 'amount' => $this->gift->amount(), 'pending' => ! $opened && $this->gift->given($me, 'pending')] + collect($this->gift->setting())->only(['fund_id', 'how'])->all(),
             'questions' => collect(config('calling.questions'))->map(fn ($q, $id) => ['id' => $id, 'text' => collect($q)->only(['sw', 'en'])])->values(),
             'limits' => config('calling.limits'),
-            'mine' => $mine->map(fn ($a) => $opened || $a->is_open ? $this->row($a) : collect($this->row($a))->only(['id', 'date', 'primary'])->all() + ['locked' => true]),
+            'mine' => $mine->map(fn ($a) => $opened || $a->is_open ? $this->row($a) + ['signed' => $this->signed($a)] : collect($this->row($a))->only(['id', 'date', 'primary'])->all() + ['locked' => true]),
         ];
     }
 
@@ -64,6 +66,7 @@ class CallingController extends Controller
     public function destroy(Request $request, CallingAssessment $assessment)
     {
         abort_unless($assessment->user_id === $request->user()->id, 404);
+        PaperSignature::where(['kind' => 'calling', 'ref' => "calling-$assessment->id"])->delete();
         $assessment->delete();
 
         return $this->done(__('Removed'));
@@ -118,7 +121,7 @@ class CallingController extends Controller
             unset($row['experiences']);
         }
 
-        return $this->send(fn ($path) => $document->person($owner->name, $row, $path), 'KDTC-wito-'.Str::slug($owner->name));
+        return $this->send(fn ($path) => $document->person($owner->name, $row, $path, false, $this->signed($assessment)), 'KDTC-wito-'.Str::slug($owner->name));
     }
 
     /** The Word report of everyone the leader may see. */
@@ -129,10 +132,13 @@ class CallingController extends Controller
         $rows = array_map(fn ($m) => $m + ['department' => $names[$m['department_id']] ?? null], $data['members']);
         $sample = $data['sample'] ?? false;
         $scope = $request->user()->may('giftings_all') ? 'KDTC' : (string) $names[$request->user()->department_id];
+        $signed = $sample ? [] : $this->papers->signed('giftings', $this->papers->ofGiftings(Papers::scope($request->user())));
         AuditEntry::record('Downloaded giftings report', $scope);
 
-        return $this->send(fn ($path) => $document->overview($rows, count($rows) + count($data['missing']), $scope, $path, $sample), 'KDTC-vipawa'.($sample ? '-mfano' : ''));
+        return $this->send(fn ($path) => $document->overview($rows, count($rows) + count($data['missing']), $scope, $path, $sample, $signed), 'KDTC-vipawa'.($sample ? '-mfano' : ''));
     }
+
+    private function signed(CallingAssessment $a): array { return $this->papers->signed('calling', $this->papers->ofCalling($a)); }
 
     private function send(callable $write, string $name)
     {

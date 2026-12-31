@@ -5,10 +5,11 @@ import { word } from '../labels';
 import { date, t, today, tr } from '../i18n';
 import SignPad from './SignPad.vue';
 /** The place where a person signs: the signature they kept, shown as it will stand on the report, or a new one. value() gives what is sent, or null when there is nothing yet. */
+const props = defineProps({ plain: Boolean });   // plain: a member signs as a member, without a title
 const page = usePage('my-signature', { image: null, kept: null });
 const again = ref(false); const keep = ref(true); const pad = ref(null);
 const kept = computed(() => page.data.image && !again.value);
-const title = computed(() => (me.value.office_key ? word('offices', me.value.office_key) : me.value.can.admin ? '' : tr(me.value, 'title')));
+const title = computed(() => (props.plain ? '' : me.value.office_key ? word('offices', me.value.office_key) : me.value.can.admin ? '' : tr(me.value, 'title')));
 const value = () => { if (kept.value) return { saved: true }; const image = pad.value?.value(); return image ? { image, keep: keep.value } : null; };
 const forget = async () => { if (await ask(t('Delete your saved signature? Reports you have signed keep theirs.', 'Ufute saini yako iliyohifadhiwa? Ripoti ulizosaini zinabaki na saini zake.')) && await act('DELETE', 'my-signature')) { again.value = false; page.reload(); } };
 defineExpose({ value });

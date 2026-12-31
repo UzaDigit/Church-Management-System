@@ -5,6 +5,10 @@ import { date, locale, money, t } from '../i18n';
 import { lang } from '../growth';
 import { printAs } from '../period';
 import CallingResult from '../components/CallingResult.vue';
+import FilePreview from '../components/FilePreview.vue';
+import LogoPages from '../components/LogoPages.vue';
+import SignBox from '../components/SignBox.vue';
+import Signatures from '../components/Signatures.vue';
 import CallingGift from '../components/CallingGift.vue';
 const SIZE = 4;
 const page = usePage('calling', { categories: {}, questions: [], tags: {}, limits: {}, mine: [], gift: {}, sample: null });
@@ -20,6 +24,8 @@ const answered = computed(() => Object.keys(form.data.answers).length);
 const tagging = computed(() => step.value === screens.value.length);
 const percent = computed(() => Math.round((answered.value / (page.data.questions.length || 1)) * 100));
 const result = computed(() => page.data.mine.find((r) => r.id === seen.value) ?? page.data.mine[0]);
+const saving = ref(false); const word = computed(() => `/export/calling/${result.value.id}.docx?lang=${locale.lang}`);
+const pdf = async () => { saving.value = false; await nextTick(); printAs(`KDTC ${t('calling', 'wito')} ${me.value.name}`); };
 const groups = computed(() => [['heart', t('Heart: who or what do you care about most?', 'Moyo: ni nani au nini unakijali zaidi?')], ['abilities', t('Abilities: what do you do well?', 'Ujuzi: unaweza nini vizuri?')], ['experiences', t('Experiences: what has shaped you?', 'Uliyopitia: ni nini kimekujenga?')]]);
 const busy = computed(() => step.value !== null && answered.value > 0);
 const up = () => nextTick(() => { scrollTo(0, 0); top.value?.focus({ preventScroll: true }); });
@@ -37,7 +43,7 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
 
 <template>
     <div class="d-grid gap-4 calling">
-        <h1 ref="top" tabindex="-1" class="mb-0 plain">{{ t('Discover your calling', 'Gundua wito wako') }}</h1>
+        <h1 ref="top" tabindex="-1" class="mb-0 plain" :class="{ has: result && !example }">{{ t('Discover your calling', 'Gundua wito wako') }}</h1>
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
 
         <template v-if="page.ready && example">
@@ -61,10 +67,13 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
                 <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('See an example result', 'Ona mfano wa matokeo') }}</button><button class="btn btn-outline-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
             </template>
             <template v-else>
-                <div class="d-flex flex-wrap align-items-center gap-2 d-print-none"><button class="btn btn-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-primary" @click="printAs(`KDTC ${t('calling', 'wito')} ${me.name}`)">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="`/export/calling/${result.id}.docx?lang=${locale.lang}`">{{ t('Word document', 'Hati ya Word') }}</a><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('Example', 'Mfano') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
+                <div class="d-flex flex-wrap align-items-center gap-2 d-print-none"><button class="btn btn-primary" @click="start">{{ t('Take it again', 'Rudia tena') }}</button><button class="btn btn-outline-primary" @click="saving = true">{{ t('Sign or download', 'Saini au pakua') }}</button><button class="btn btn-outline-primary" @click="example = true; up()">{{ t('Example', 'Mfano') }}</button><button class="btn btn-outline-danger" @click="remove">{{ t('Delete', 'Futa') }}</button></div>
                 <div v-if="page.data.mine.length > 1" class="d-print-none"><label class="form-label" for="which">{{ t('Result of', 'Matokeo ya') }}</label><select id="which" class="form-select" :value="result.id" @change="seen = +$event.target.value"><option v-for="r in page.data.mine" :key="r.id" :value="r.id">{{ date(r.date) }}: {{ lang(page.data.categories[r.primary].title) }}</option></select></div>
-                <p class="text-secondary mb-0">{{ me.name }} · {{ date(result.date) }} · {{ t('saved', 'imehifadhiwa') }}</p>
-                <CallingResult :result="result" :categories="page.data.categories" :tags="page.data.tags" />
+                <p class="text-secondary mb-0 d-print-none">{{ me.name }} · {{ date(result.date) }} · {{ t('saved', 'imehifadhiwa') }}</p>
+                <LogoPages><header class="head"><b>Kingdom Discipleship Training Centre</b><h2>{{ t('Biblical calling report', 'Ripoti ya wito wa kibiblia') }}</h2><span>{{ me.name }} · {{ date(result.date) }}</span></header>
+                    <CallingResult :result="result" :categories="page.data.categories" :tags="page.data.tags" /><div :class="{ 'd-none d-print-block': !result.signed?.length }"><Signatures :people="result.signed" :lines="[['member', t('Member', 'Mwanachama')], ['mentor', t('Leader or mentor', 'Kiongozi au mshauri')]]" /></div></LogoPages>
+                <AppModal v-if="saving" :title="t('Sign or download', 'Saini au pakua')" @close="saving = false"><div class="d-grid gap-4"><p class="mb-0">{{ t('Biblical calling report', 'Ripoti ya wito wa kibiblia') }}: <b>{{ date(result.date) }}</b>. {{ t('Your leader or mentor can sign it too.', 'Kiongozi au mshauri wako anaweza kuisaini pia.') }}</p><SignBox kind="calling" :query="`id=${result.id}`" @changed="page.reload()" />
+                    <div class="d-grid gap-2"><FilePreview :href="word" :title="t('Biblical calling report', 'Ripoti ya wito wa kibiblia')" /><button type="button" class="btn btn-outline-primary" @click="pdf">{{ t('PDF or print', 'PDF au chapisha') }}</button><a class="btn btn-outline-primary" :href="word">{{ t('Word document', 'Hati ya Word') }}</a></div></div></AppModal>
             </template>
         </template>
 
@@ -80,6 +89,7 @@ addEventListener('beforeunload', warn); onBeforeUnmount(() => removeEventListene
 </template>
 
 <style scoped>
+.head { display: none; text-align: center; padding-bottom: .5rem; margin-bottom: 1rem; border-bottom: 3px solid var(--k-gold); line-height: 1.25; } .head h2 { font-size: 1.45rem !important; margin: 0; } @media print { .head { display: block; } h1.has { display: none; } }
 .sample { background: var(--k-gold); color: var(--k-ink); border-radius: .5rem; padding: .85rem 1rem; } .teaser { background: var(--k-teal); color: var(--k-cream); border-radius: .75rem; padding: 1.5rem 1.25rem; }
 .plain:focus { outline: 0; } .chip { min-height: 44px; }
 .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .scale .btn { flex-direction: column; justify-content: flex-start; padding: .4rem .1rem; line-height: 1.1; min-height: 68px; } .scale b { font-size: 1.2rem; } .scale span { font-size: .78rem; font-weight: 500; }

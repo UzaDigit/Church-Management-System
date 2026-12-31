@@ -25,7 +25,10 @@ class CallingDocument
         return $sample ? $d->text($this->t('Example only. No real people.', 'Mfano tu. Si watu halisi.'), ['bold' => true]) : $d;
     }
 
-    public function person(string $name, array $r, string $path, bool $sample = false): void
+    /** @param array $signed from App\Services\Papers */
+    private function drawn(array $signed): array { return array_map(fn ($s) => ['image' => base64_decode(substr($s['image'], 22)), 'name' => $s['name'], 'role' => $this->t($s['role_en'], $s['role_sw']), 'day' => $this->date($s['signed'])], $signed); }
+
+    public function person(string $name, array $r, string $path, bool $sample = false, array $signed = []): void
     {
         $d = $this->open($this->t('Biblical calling report', 'Ripoti ya wito wa kibiblia'), $name.' · '.$this->date($r['date']), $sample);
         $percent = array_column($r['scores'], 'percent', 'key');
@@ -45,13 +48,15 @@ class CallingDocument
         }
         $d->heading($this->t('30 days to confirm', 'Siku 30 za kuthibitisha'))
             ->text($this->t('Until ', 'Hadi ').$this->date(date('Y-m-d', strtotime($r['date'].' +30 days'))).'. '.$this->word("categories.{$r['primary']}.confirm"))
-            ->text($this->t('Calling is confirmed in community, with prayer and Scripture. This is a starting point, not the final word.', 'Wito huthibitishwa kwenye ushirika, kwa maombi na Maandiko. Huu ni mwanzo, si uamuzi wa mwisho.'))
-            ->signatures($this->t('Member', 'Mwanachama'), $this->t('Leader or mentor', 'Kiongozi au mshauri'));
+            ->text($this->t('Calling is confirmed in community, with prayer and Scripture. This is a starting point, not the final word.', 'Wito huthibitishwa kwenye ushirika, kwa maombi na Maandiko. Huu ni mwanzo, si uamuzi wa mwisho.'));
+        // Whoever has not signed on the screen has a line to sign on paper.
+        $lines = array_diff_key(['member' => $this->t('Member', 'Mwanachama'), 'mentor' => $this->t('Leader or mentor', 'Kiongozi au mshauri')], array_flip(array_column($signed, 'place')));
+        $signed ? $d->signed([...$this->drawn($signed), ...array_map(fn ($name) => ['image' => null, 'name' => $name, 'role' => '', 'day' => null], array_values($lines))]) : $d->signatures(...array_values($lines));
         $d->save($path);
     }
 
     /** @param array $rows members with department (name) and result */
-    public function overview(array $rows, int $members, string $scope, string $path, bool $sample = false): void
+    public function overview(array $rows, int $members, string $scope, string $path, bool $sample = false, array $signed = []): void
     {
         $d = $this->open($this->t('Members’ giftings', 'Vipawa vya wanachama'), $scope.' · '.$this->date(now()->toDateString()), $sample);
         $first = array_count_values(array_map(fn ($m) => $m['result']['primary'], $rows));
@@ -74,6 +79,7 @@ class CallingDocument
                     array_map(fn ($m) => [$m['name'], $m['department'] ?? '–', $this->word("categories.{$m['result']['primary']}.title"), $this->word("categories.{$m['result']['secondary']}.title"), $this->names('heart', $m['result']['heart'])], $rows), ['widths' => [21, 17, 19, 19, 24], 'left' => 5]);
         }
         $d->text($this->t('For placing people in teams and mentorship. Talk with each person before deciding, and keep this private.', 'Ni kwa ajili ya kuwapanga watu kwenye timu na ulezi. Zungumza na kila mtu kabla ya kuamua, na itunze kwa siri.'), ['color' => '4B656C', 'size' => 20]);
+        $signed && $d->signed($this->drawn($signed));
         $d->save($path);
     }
 }

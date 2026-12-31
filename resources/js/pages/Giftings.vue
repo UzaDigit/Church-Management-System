@@ -6,11 +6,14 @@ import { date, locale, money, t, tr } from '../i18n';
 import { IN } from '../charts';
 import { lang } from '../growth';
 import CallingResult from '../components/CallingResult.vue';
+import FilePreview from '../components/FilePreview.vue';
+import SignBox from '../components/SignBox.vue';
 const real = usePage('calling/members', { categories: {}, tags: {}, members: [], missing: [], everyone: false });
 const trial = usePage('calling/members?sample=1', { categories: {}, tags: {}, members: [], missing: [], everyone: false });
 const example = ref(false); const page = computed(() => (example.value ? trial : real));
 const gift = ref(''); const second = ref(false); const heart = ref(''); const ability = ref(''); const dept = ref(null); const q = ref('');
 const who = ref(null); const place = ref(null);
+const saving = ref(false); const all = computed(() => `/export/giftings.docx?lang=${locale.lang}${example.value ? '&sample=1' : ''}`); const one = computed(() => `/export/calling/${who.value.result.id}.docx?lang=${locale.lang}`);
 const title = (k) => lang(page.value.data.categories[k].title); const tag = (g, k) => lang(page.value.data.tags[g][k]);
 const counts = computed(() => Object.keys(page.value.data.categories).map((k) => ({ key: k, n: page.value.data.members.filter((m) => m.result.primary === k).length })).sort((a, b) => b.n - a.n));
 const most = computed(() => Math.max(1, ...counts.value.map((c) => c.n)));
@@ -30,7 +33,7 @@ const move = async () => { const u = store.state.members.find((x) => x.id === wh
         <p v-if="page.problem" class="text-danger mb-0">{{ page.problem }}</p>
         <template v-if="page.ready">
             <div v-if="example" class="sample"><b>{{ t('Example.', 'Mfano.') }}</b> {{ t('Twelve invented members, to show how this page works. Nothing here is saved.', 'Wanachama 12 wa kubuni, kuonyesha ukurasa huu unavyofanya kazi. Hakuna kinachohifadhiwa.') }}</div>
-            <div class="d-flex flex-wrap gap-2"><button class="btn" :class="example ? 'btn-primary' : 'btn-outline-primary'" @click="show(!example)">{{ example ? t('Back to real members', 'Rudi kwa wanachama halisi') : t('See an example', 'Ona mfano') }}</button><a v-if="page.data.members.length" class="btn btn-outline-primary" :href="`/export/giftings.docx?lang=${locale.lang}${example ? '&sample=1' : ''}`">{{ t('Report in Word', 'Ripoti ya Word') }}</a></div>
+            <div class="d-flex flex-wrap gap-2"><button class="btn" :class="example ? 'btn-primary' : 'btn-outline-primary'" @click="show(!example)">{{ example ? t('Back to real members', 'Rudi kwa wanachama halisi') : t('See an example', 'Ona mfano') }}</button><button v-if="page.data.members.length" class="btn btn-outline-primary" @click="saving = true">{{ t('Sign or download', 'Saini au pakua') }}</button></div>
             <div class="card"><div class="card-body"><h2 class="card-title mb-1">{{ t('First gift of the members', 'Kipawa cha kwanza cha wanachama') }}</h2><p class="small text-secondary">{{ t(`${page.data.members.length} have finished. Tap one to see the people.`, `${page.data.members.length} wamemaliza. Gusa kimoja kuona watu.`) }}</p>
                 <button v-for="c in counts" :key="c.key" type="button" class="bar" :class="{ on: gift === c.key }" :aria-pressed="gift === c.key" @click="gift = gift === c.key ? '' : c.key"><span class="d-flex justify-content-between"><span>{{ title(c.key) }}</span><b class="num">{{ c.n }}</b></span><span class="track"><i :style="{ width: (c.n / most) * 100 + '%', background: IN }"></i></span></button></div></div>
 
@@ -47,7 +50,8 @@ const move = async () => { const u = store.state.members.find((x) => x.id === wh
             <p v-if="page.data.missing.length" class="mb-0"><b>{{ t('Not yet:', 'Bado:') }}</b> {{ page.data.missing.join(', ') }}</p>
         </template>
 
-        <AppModal v-if="who" :title="who.name" @close="who = null"><div class="d-grid gap-4"><div class="d-flex flex-wrap gap-2"><Reach v-if="who.phone" :phone="who.phone" :name="who.name" /><a v-if="!example" class="btn btn-outline-primary" :href="`/export/calling/${who.result.id}.docx?lang=${locale.lang}`">{{ t('Report in Word', 'Ripoti ya Word') }}</a></div>
+        <AppModal v-if="saving" :title="t('Members’ giftings', 'Vipawa vya wanachama')" @close="saving = false"><div class="d-grid gap-4"><SignBox v-if="!example" kind="giftings" query="" /><div class="d-grid gap-2"><FilePreview :href="all" :title="t('Members’ giftings', 'Vipawa vya wanachama')" /><a class="btn btn-outline-primary" :href="all">{{ t('Word document', 'Hati ya Word') }}</a></div></div></AppModal>
+        <AppModal v-if="who" :title="who.name" @close="who = null"><div class="d-grid gap-4"><div class="d-flex flex-wrap gap-2"><Reach v-if="who.phone" :phone="who.phone" :name="who.name" /><template v-if="!example"><FilePreview :href="one" :title="`${t('Calling', 'Wito')}: ${who.name}`" /><a class="btn btn-outline-primary" :href="one">{{ t('Report in Word', 'Ripoti ya Word') }}</a></template></div><SignBox v-if="!example" kind="calling" :query="`id=${who.result.id}`" />
             <div v-if="who.locked"><p class="mb-2">{{ t(`This member has not given ${money(page.data.gift)} yet, so they see only their first area.`, `Mwanachama huyu bado hajatoa ${money(page.data.gift)}, hivyo anaona eneo la kwanza tu.`) }}</p><button v-if="can.admin" class="btn btn-sm btn-outline-primary" :disabled="store.busy" @click="openFree">{{ t('Open it without a gift', 'Mfungulie bila sadaka') }}</button></div>
             <form v-if="can.admin && !example" class="d-grid gap-2" @submit.prevent="move"><label class="form-label mb-0" for="g-place">{{ t('Place in a department', 'Mpange kwenye idara') }}</label><div class="d-flex gap-2"><select id="g-place" v-model="place" class="form-select"><option :value="null">{{ t('None', 'Hakuna') }}</option><option v-for="d in store.state.departments" :key="d.id" :value="d.id">{{ tr(d) }}</option></select><button class="btn btn-primary" :disabled="store.busy || place === who.department_id">{{ t('Save', 'Hifadhi') }}</button></div><p v-if="who.position !== 'member' && place !== who.department_id" class="small mb-0">{{ t('This person leads or assists in the current department. Moving makes them an ordinary member of the new one.', 'Mtu huyu ni kiongozi au msaidizi kwenye idara ya sasa. Akihamishwa atakuwa mwanachama wa kawaida kwenye idara mpya.') }}</p></form>
             <CallingResult :result="who.result" :categories="page.data.categories" :tags="page.data.tags" leader /></div></AppModal>

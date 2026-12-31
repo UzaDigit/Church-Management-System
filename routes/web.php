@@ -395,7 +395,7 @@ Route::prefix('api')->group(function () {
         });
         Route::get('source/{kind}', [ReportController::class, 'source'])->middleware('throttle:240,1');
         Route::get('analytics/{section}', [ReportController::class, 'analytics'])->whereIn('section', \App\Services\Analytics::SECTIONS);
-        Route::prefix('papers/{kind}')->whereIn('kind', ['statement', 'accounting', 'analytics', 'comparison'])->group(function () {
+        Route::prefix('papers/{kind}')->whereIn('kind', ['statement', 'accounting', 'analytics', 'comparison', 'calling', 'giftings', 'receipt'])->group(function () {
             Route::get('/', [PaperController::class, 'show']);
             Route::post('/', [PaperController::class, 'sign'])->middleware('throttle:30,10');
             Route::delete('/', [PaperController::class, 'unsign']);

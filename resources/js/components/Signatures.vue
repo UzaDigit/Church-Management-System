@@ -1,12 +1,14 @@
 <script setup>
+import { computed } from 'vue';
 import { date, t, tr } from '../i18n';
-/** At the foot of a report: the signatures drawn on the screen, or two lines to sign on paper. */
-defineProps({ people: Array });
+/** At the foot of a report: the signatures drawn on the screen, or two lines to sign on paper. lines: [[place, words]], when other people sign it; each keeps its line until it is signed. */
+const props = defineProps({ people: Array, lines: Array });
+const empty = computed(() => (props.lines ? props.lines.filter(([place]) => !props.people?.some((s) => s.place === place)).map((l) => l[1]) : props.people?.length ? [] : [t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)'), t('Approved by', 'Imeidhinishwa na')]));
 </script>
 
 <template>
     <div v-if="people?.length" class="signed"><div v-for="s in people" :key="s.id"><div class="ink"><img :src="s.image" :alt="t('Signature of ', 'Saini ya ') + s.name"></div><b>{{ s.name }}</b><small>{{ tr(s, 'role') }} · {{ date(s.signed) }}</small></div></div>
-    <div v-else class="lines"><div>{{ t('Prepared by (Treasurer)', 'Imeandaliwa na (Mhazini)') }}</div><div>{{ t('Approved by', 'Imeidhinishwa na') }}</div></div>
+    <div v-if="empty.length" class="lines"><div v-for="x in empty" :key="x">{{ x }}</div></div>
 </template>
 
 <style scoped>
