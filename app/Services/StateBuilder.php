@@ -132,7 +132,7 @@ class StateBuilder
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
-            $state['weekly'] = WeeklySession::kept()->get(['id', 'topic_from', 'is_open', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version', 'picture_en_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ProgrammeController::pictures($w, 'weekly'));
+            $state['weekly'] = WeeklySession::kept()->get(['id', 'is_open', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version', 'picture_en_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ProgrammeController::pictures($w, 'weekly'));
         }
 
         return $state;
@@ -202,7 +202,7 @@ class StateBuilder
         $gone = \App\Models\Absence::whereNotNull('activity_id')->selectRaw('activity_id, count(*) as n')->groupBy('activity_id')->pluck('n', 'activity_id');
         $away = \App\Models\Absence::where('user_id', $user->id)->whereNotNull('activity_id')->pluck('activity_id')->flip();
 
-        return Activity::with(['people:id', 'weeklySession:id,meeting_url,topic_from,title_sw,title_en'])->where('cancelled', false)
+        return Activity::with(['people:id', 'weeklySession:id,meeting_url'])->where('cancelled', false)
             ->where('starts_on', '>=', now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString())->orderBy('starts_on')->orderBy('start_time')->get()
             ->map(function (Activity $a) use ($user, $albums, $away, $gone) {
                 $going = $a->people->where('pivot.going', true)->pluck('id');
@@ -211,10 +211,10 @@ class StateBuilder
                 $upcoming = $a->month_only ? substr($a->starts_on, 0, 7) >= now()->format('Y-m') : ($a->ends_on ?? $a->starts_on) >= now()->toDateString();
 
                 return $this->activityBase($a) + [
-                    'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'session' => $a->weekly_session_id, 'of_sw' => $a->weeklySession && $a->weeklySession->title_sw !== $a->title_sw ? $a->weeklySession->title_sw : null, 'of_en' => $a->weeklySession && $a->weeklySession->title_en !== $a->title_en ? $a->weeklySession->title_en : null, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
+                    'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'session' => $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
                     'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
-                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ProgrammeController::pictures($a, 'activity') + ['meeting_url' => $a->meeting_url, 'topic_of' => $a->topic_of, 'topic' => $a->topic, 'topic_day' => $a->weeklySession?->topic_from === null ? null : Topics::day($a->starts_on, $a->weeklySession->topic_from), 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ProgrammeController::pictures($a, 'activity') + ['meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'topic' => $a->topic, 'series' => $a->series, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
     }
 

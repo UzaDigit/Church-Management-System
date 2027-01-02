@@ -5,7 +5,7 @@ import ActivityRow from './ActivityRow.vue';
 import LessonRow from './LessonRow.vue';
 /** One month at a time. Tapping a day shows its events below. */
 const props = defineProps({ rows: Array, canAdd: Boolean, event: Number });
-const emit = defineEmits(['add', 'edit']);
+const emit = defineEmits(['add', 'edit', 'repeat']);
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 // Opened for one event (/app/activities?event=5): its month and day, and the event itself marked.
 const asked = props.rows.find((a) => a.kind !== 'class' && a.id === props.event);
@@ -43,7 +43,7 @@ const label = (c) => [`${dayName(new Date(...c.day.split('-').map((x, i) => x - 
         </div></div>
         <div v-if="undated.length" class="card"><div class="card-body"><h2 class="card-title">{{ t('This month, date not fixed yet', 'Mwezi huu, tarehe bado haijapangwa') }}</h2><ActivityRow v-for="a in undated" :key="a.id" :activity="a" @edit="emit('edit', a)" /></div></div>
         <div v-if="picked" class="card"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="card-title mb-0">{{ weekday(picked) }}, {{ date(picked) }}</h2><button v-if="canAdd" class="btn btn-sm btn-outline-primary" @click="emit('add', picked)">{{ t('Add on this day', 'Ongeza siku hii') }}</button></div>
-            <template v-for="a in chosen" :key="a.key"><LessonRow v-if="a.kind === 'class'" :lesson="a" /><ActivityRow v-else :activity="a" @edit="emit('edit', a)" /></template><p v-if="!chosen.length" class="text-secondary mb-0">{{ t('No events on this day.', 'Hakuna tukio siku hii.') }}</p></div></div>
+            <template v-for="a in chosen" :key="a.key"><LessonRow v-if="a.kind === 'class'" :lesson="a" :can-repeat="canAdd" @repeat="emit('repeat', a)" /><ActivityRow v-else :activity="a" @edit="emit('edit', a)" @repeat="emit('repeat', { ...a, kind: 'event' })" /></template><p v-if="!chosen.length" class="text-secondary mb-0">{{ t('No events on this day.', 'Hakuna tukio siku hii.') }}</p></div></div>
     </div>
 </template>
 

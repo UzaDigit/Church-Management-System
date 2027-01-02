@@ -21,7 +21,7 @@ const plain = (x) => (x ?? '').replace(/^\s*(## |- )/gm, '');
 const open = ref(null); const gate = ref(null);
 const active = computed(() => me.value?.status === 'active');
 const day = (p) => `${p.month_only ? '' : p.starts_on === today() ? `${t('Today', 'Leo')}, ` : ''}${p.month_only ? '' : weekday(p.starts_on) + ' '}${date(p.starts_on, p.month_only)}${p.ends_on ? ` – ${date(p.ends_on)}` : ''}`;
-const when = (p) => [day(p), p.start_time && clock(p.start_time), p.of_sw && tr(p, 'of'), p.kind === 'special' && p.online && t('Online', 'Mtandaoni')].filter(Boolean).join(' · ');
+const when = (p) => [day(p), p.start_time && clock(p.start_time), p.kind === 'special' && p.online && t('Online', 'Mtandaoni')].filter(Boolean).join(' · ');
 const shot = (p) => (locale.lang === 'en' && p.picture_en) || p.picture;
 // Without a picture, the date itself is the picture.
 const big = (p) => (p.month_only || (p.kind === 'special' && p.starts_on > page.data.week.to) ? date(p.starts_on.slice(0, 7) + '-01', true).split(' ') : [weekday(p.starts_on), p.start_time ? clock(p.start_time) : date(p.starts_on)]);

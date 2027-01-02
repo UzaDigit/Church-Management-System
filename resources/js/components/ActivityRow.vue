@@ -5,7 +5,7 @@ import MeetingLink from './MeetingLink.vue';
 import { act, ask, department, load, store } from '../store';
 import { clock, date, t, today, tr, weekday } from '../i18n';
 const props = defineProps({ activity: Object });
-const emit = defineEmits(['edit']);
+const emit = defineEmits(['edit', 'repeat']);
 const editable = !!getCurrentInstance().vnode.props?.onEdit;   // only where the page can open the form
 const a = computed(() => props.activity);
 const open = ref(false); const away = ref(false);
@@ -15,6 +15,9 @@ const listed = computed(() => store.state.people.filter((p) => everyone.value ||
 const showAttendance = () => { everyone.value = false; ids.value = [...a.value.attended_ids]; open.value = true; };
 const saveAttendance = async () => { if (await act('POST', `activities/${a.value.id}/attendance`, { ids: ids.value })) open.value = false; };
 const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe shughuli hii?'))) act('DELETE', `activities/${a.value.id}`); };
+// Made together as "every week until": this day and the later ones can go at once.
+const later = computed(() => (a.value.series ? store.state.activities.filter((x) => x.series === a.value.series && x.starts_on > a.value.starts_on).length : 0));
+const removeAll = async () => { if (await ask(t(`Remove this day and the ${later.value} after it?`, `Uondoe siku hii na ${later.value} zinazofuata?`))) act('DELETE', `activities/${a.value.id}?following=1`); };
 </script>
 
 <template>
@@ -22,7 +25,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
         <div>
             <b>{{ tr(a, 'title') }}</b>
             <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.ends_on"> – {{ date(a.ends_on) }}</template><template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
-            <div class="small words">{{ [a.of_sw && tr(a, 'of'), tr(a, 'details')].filter(Boolean).join(' · ') }}</div>
+            <div class="small words">{{ tr(a, 'details') }}</div>
             <MeetingLink v-if="a.meeting" :meeting="a.meeting" class="mt-1" @due="load" />
             <div v-if="a.upcoming && a.going_count" class="small text-secondary">{{ a.going_count }} {{ t('attending', 'watahudhuria') }}</div>
         </div>
@@ -34,7 +37,9 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
             <template v-if="a.can_manage">
                 <button v-if="!a.month_only" class="btn btn-sm btn-outline-primary" @click="showAttendance">{{ t('Attendance', 'Mahudhurio') }}</button>
                 <button v-if="editable" class="btn btn-sm btn-outline-primary" @click="emit('edit')">{{ t('Edit', 'Hariri') }}</button>
+                <button v-if="editable && !a.month_only" class="btn btn-sm btn-outline-primary" @click="emit('repeat')">{{ t('Repeat on another day', 'Rudia siku nyingine') }}</button>
                 <button class="btn btn-sm btn-outline-danger" @click="remove">{{ t('Remove', 'Ondoa') }}</button>
+                <button v-if="later" class="btn btn-sm btn-outline-danger" @click="removeAll">{{ t('Remove this and later ones', 'Ondoa hii na zinazofuata') }}</button>
             </template>
         </div>
         <AbsenceBox v-if="away" :activity="a" @close="away = false" />

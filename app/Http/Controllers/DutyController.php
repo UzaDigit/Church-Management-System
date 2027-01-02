@@ -24,8 +24,10 @@ class DutyController extends Controller
         $duties = Duty::with('user:id,name')->whereIn('activity_id', $events->pluck('id'))->orderBy('id')->get()->groupBy('activity_id');
         $manage = $events->contains(fn ($a) => $me->managesActivitiesOf($a->department_id));
 
+        $first = Activity::where('cancelled', false)->whereIn('id', Duty::select('activity_id'))->min('starts_on');   // from then on there is a roster to copy
+
         return [
-            'events' => $events->map(fn (Activity $a) => $a->only(['id', 'title_sw', 'title_en', 'starts_on', 'start_time', 'details_sw', 'details_en']) + ['weekly' => (bool) $a->weekly_session_id, 'can_manage' => $can = $me->managesActivitiesOf($a->department_id),
+            'events' => $events->map(fn (Activity $a) => $a->only(['id', 'title_sw', 'title_en', 'starts_on', 'start_time', 'details_sw', 'details_en']) + ['weekly' => $first !== null && $a->starts_on > $first, 'can_manage' => $can = $me->managesActivitiesOf($a->department_id),
                 'duties' => ($duties[$a->id] ?? collect())->map(fn (Duty $d) => $d->only(['id', 'role', 'user_id', 'answer']) + ['name' => $d->user->name, 'mine' => $d->user_id === $me->id] + ($can || $d->user_id === $me->id ? $d->only(['note', 'reason']) : []))->values()]),
             'people' => $manage ? $this->people($me) : [],
         ];
@@ -59,11 +61,11 @@ class DutyController extends Controller
         Notice::send($d->user_id, "You were asked to serve: $en. Say whether you can.", "Umepangiwa kuhudumu: $sw. Jibu kama utaweza.", 'roster', 'duty', self: true);
     }
 
-    /** The same people as the last time this weekly event was held. Those who are there already stay. */
+    /** The same people as the last time there was a roster: of the same weekly event in older records, otherwise of the event before this one. Those who are there already stay. */
     public function copy(Request $request, Activity $activity)
     {
         $this->may($request, $activity);
-        $last = $activity->weekly_session_id ? Activity::where('weekly_session_id', $activity->weekly_session_id)->where('starts_on', '<', $activity->starts_on)->whereIn('id', Duty::select('activity_id'))->orderByDesc('starts_on')->first() : null;
+        $last = Activity::where('starts_on', '<', $activity->starts_on)->where('cancelled', false)->when($activity->weekly_session_id, fn ($q, $id) => $q->where('weekly_session_id', $id))->whereIn('id', Duty::select('activity_id'))->orderByDesc('starts_on')->first();
         abort_unless($last, 409, __('There is no earlier roster of this event to copy.'));
         $here = Duty::where('activity_id', $activity->id)->get()->map(fn ($d) => "$d->role-$d->user_id");
         $new = Duty::with('user')->where('activity_id', $last->id)->get()->filter(fn ($d) => $d->user->isActive() && in_array($d->role, Choices::open('duties'), true) && ! $here->contains("$d->role-$d->user_id"));

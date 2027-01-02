@@ -2,13 +2,8 @@
 
 namespace App\Providers;
 
-use App\Models\Activity;
-use App\Models\ClassWeek;
-use App\Models\StudyClass;
-use App\Models\WeeklySession;
 use App\Services\Emails;
 use App\Services\SmsNotices;
-use App\Services\Topics;
 use App\Support\Phone;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -31,12 +26,6 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->terminating(fn () => $this->app->make(Emails::class)->flush());
         $this->app->terminating(fn () => $this->app->make(SmsNotices::class)->flush());
-
-        // Thursday online may repeat the topic of Sunday: whatever changes on the calendar, its titles are looked at again (Controller::done).
-        foreach ([Activity::class, WeeklySession::class, StudyClass::class, ClassWeek::class] as $model) {
-            $model::saved(fn () => Topics::$stale = true);
-            $model::deleted(fn () => Topics::$stale = true);
-        }
 
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

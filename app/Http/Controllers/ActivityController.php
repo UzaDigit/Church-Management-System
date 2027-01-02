@@ -7,22 +7,53 @@ use App\Models\User;
 use App\Models\Notice;
 use App\Services\Meetings;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ActivityController extends Controller
 {
+    private const NOT_COLUMNS = ['title', 'title_en', 'details', 'details_en', 'about', 'about_en', 'repeat_until', ...ProgrammeController::FILES];
+
     public function store(Request $request)
     {
         $data = $this->check($request);
         $pictures = ProgrammeController::both($data);
-        $activity = Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title_en'] ?? $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null, 'about_sw' => $data['about'] ?? null, 'about_en' => $data['about'] ?? null]
-            + collect($data)->except(['title', 'title_en', 'details', 'about', 'topic_of', ...ProgrammeController::FILES])->all());
+        $until = $data['repeat_until'] ?? null;
+        $row = $this->words($data) + collect($data)->except(self::NOT_COLUMNS)->all();
+        $activity = DB::transaction(function () use ($row, $until) {
+            $first = Activity::create($row);
+            // Every week until a date: each is an event of its own day, which can be changed or removed alone. They share the words and pictures of the first.
+            if ($until) {
+                $first->update(['series' => $first->id]);
+                $plain = array_diff_key($row, ['about_sw' => 1, 'about_en' => 1]);
+                for ($day = Carbon::parse($first->starts_on)->addWeek(); $day->toDateString() <= $until; $day->addWeek()) {
+                    Activity::create(['starts_on' => $day->toDateString(), 'series' => $first->id, 'topic' => $first->topic ?? "event-$first->id"] + $plain);
+                }
+            }
+
+            return $first;
+        });
         ProgrammeController::keepBoth($activity, 'activity', $pictures, []);
         if ($activity->starts_on >= now()->toDateString()) {
-            Notice::send(User::active()->pluck('id'), 'New event: '.$activity->title_en.', '.$this->day($activity), 'Tukio jipya: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_new');
+            [$en, $sw] = $until ? [', every week until '.date('d/m/Y', strtotime($until)), ', kila wiki hadi '.date('d/m/Y', strtotime($until))] : ['', ''];
+            Notice::send(User::active()->pluck('id'), 'New event: '.$activity->title_en.', '.$this->day($activity).$en, 'Tukio jipya: '.$activity->title_sw.', '.$this->day($activity).$sw, 'activities', 'activity_new');
         }
 
         return $this->done(__('Activity added'));
+    }
+
+    /** Title, short words and description in both languages. English left empty is the same as Swahili. Only what was sent. */
+    private function words(array $data): array
+    {
+        $row = [];
+        foreach (['title', 'details', 'about'] as $f) {
+            if (array_key_exists($f, $data) || array_key_exists($f.'_en', $data)) {
+                $sw = $data[$f] ?? $data[$f.'_en'] ?? null;
+                $row += [$f.'_sw' => $sw, $f.'_en' => $data[$f.'_en'] ?? $sw];
+            }
+        }
+
+        return $row;
     }
 
     public function update(Request $request, Activity $activity)
@@ -31,31 +62,26 @@ class ActivityController extends Controller
         abort_unless($request->user()->managesActivitiesOf($activity->department_id), 403);
         $data = $this->check($request);
         $pictures = ProgrammeController::both($data);
-        // An event that repeats the topic of another day: only a topic of its own is written here (Topics writes the others).
-        $follows = $activity->weeklySession?->topic_from !== null;
-        $own = ! $follows || ($data['topic_of'] ?? null) === 'own' || ! array_key_exists('topic_of', $data);
-        if ($follows && $own && $data['title'] !== $activity->title_sw && $data['title'] !== $activity->title_en) {
-            $data['topic_of'] = 'own';
-        }
         // A weekly session keeps its day; otherwise the schedule would create it there again.
-        $row = collect($data)->except(['title', 'title_en', 'details', 'about', ...($follows ? [] : ['topic_of']), ...ProgrammeController::FILES, ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
-        // Text left as it was keeps its translation.
-        foreach (array_filter(['title', 'details', 'about'], fn ($f) => ($f !== 'about' || array_key_exists('about', $data)) && ($own || $f === 'details')) as $field) {
-            $text = $data[$field] ?? null;
-            if (! in_array($text, [$activity->{$field.'_sw'}, $activity->{$field.'_en'}], true)) {
-                // A description written in both languages: only the one being read is changed.
-                $row += $field === 'about' && $text !== null && $activity->about_sw !== $activity->about_en ? ['about_'.app()->getLocale() => $text] : [$field.'_sw' => $text, $field.'_en' => $text];
+        $row = collect($data)->except([...self::NOT_COLUMNS, ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
+        if (array_key_exists('title_en', $data)) {
+            $row += $this->words($data);
+        } else {
+            // One language only was sent. Text left as it was keeps its translation.
+            foreach (array_filter(['title', 'details', 'about'], fn ($f) => $f !== 'about' || array_key_exists('about', $data)) as $field) {
+                $text = $data[$field] ?? null;
+                if (! in_array($text, [$activity->{$field.'_sw'}, $activity->{$field.'_en'}], true)) {
+                    // A description written in both languages: only the one being read is changed.
+                    $row += $field === 'about' && $text !== null && $activity->about_sw !== $activity->about_en ? ['about_'.app()->getLocale() => $text] : [$field.'_sw' => $text, $field.'_en' => $text];
+                }
             }
         }
-        // Back from a topic of its own: the name of the event first, and then Topics puts the other topic in.
-        if (! $own && $activity->topic === null) {
-            $row = $activity->weeklySession->only(['title_sw', 'title_en']) + $row;
-        }
-        // Both names were on the form.
-        if ($own && array_key_exists('title_en', $data)) {
-            $row = ['title_sw' => $data['title'], 'title_en' => $data['title_en'] ?? $data['title']] + $row;
-        }
+        $was = $activity->only(['title_sw', 'title_en']);
         $activity->update($row);
+        // The same topic on a later day keeps the same name.
+        if ($was !== $activity->only(['title_sw', 'title_en'])) {
+            Activity::where('topic', "event-$activity->id")->where($was)->where('starts_on', '>=', now()->toDateString())->update($activity->only(['title_sw', 'title_en']));
+        }
         $moved = $activity->wasChanged(['starts_on', 'start_time', 'month_only']);
         ProgrammeController::keepBoth($activity, 'activity', $pictures, $data);
         if ($moved && $activity->starts_on >= now()->toDateString()) {
@@ -75,10 +101,15 @@ class ActivityController extends Controller
 
     private function check(Request $request): array
     {
-        $data = $request->validate(['title' => 'required|string|max:190', 'title_en' => 'nullable|string|max:190', 'topic_of' => ['nullable', 'regex:/^(own|(event|class)-\d{1,9})$/'], 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
+        $data = $request->validate(['title' => 'required|string|max:190', 'title_en' => 'nullable|string|max:190', 'details_en' => 'nullable|string|max:2000', 'about_en' => ProgrammeController::ABOUT,
+            'topic' => ['nullable', 'regex:/^(event|class)-\d{1,9}$/'], 'repeat_until' => ['nullable', 'prohibited_if:month_only,true,1', 'date_format:Y-m-d', 'after:starts_on', 'before_or_equal:'.Carbon::parse($request->date('starts_on') ?? now())->addYear()->toDateString()], 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
             'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean', 'about' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
         $data = ProgrammeController::phone($data);
         abort_unless($request->user()->managesActivitiesOf((int) $data['department_id']), 403);
+        // The same topic again: if that day itself took its topic from another, both point to the first.
+        if (preg_match('/^event-(\d+)$/', $data['topic'] ?? '', $m)) {
+            $data['topic'] = Activity::find($m[1])?->topic ?? (Activity::whereKey($m[1])->exists() ? $data['topic'] : null);
+        }
         if ($data['month_only'] ?? false) {
             $data = ['starts_on' => substr($data['starts_on'], 0, 7).'-01', 'ends_on' => null, 'start_time' => null, 'meeting_url' => null] + $data;
         } elseif (($data['ends_on'] ?? null) === $data['starts_on']) {
@@ -91,10 +122,13 @@ class ActivityController extends Controller
     public function destroy(Request $request, Activity $activity)
     {
         abort_unless($request->user()->managesActivitiesOf($activity->department_id), 403);
-        // Cancelled, not deleted, so the weekly schedule does not create it again.
+        // Cancelled, not deleted, so attendance and history stay. With following: the later days of those made together go too.
+        $rest = $request->boolean('following') && $activity->series ? Activity::where('series', $activity->series)->where('starts_on', '>', $activity->starts_on)->where('cancelled', false)->get() : collect();
         $activity->update(['cancelled' => true]);
+        Activity::whereIn('id', $rest->pluck('id'))->update(['cancelled' => true]);
         if (($activity->ends_on ?? $activity->starts_on) >= now()->toDateString()) {
-            Notice::send($this->coming($activity), 'Event cancelled: '.$activity->title_en.', '.$this->day($activity), 'Tukio limefutwa: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_cancelled');
+            [$en, $sw] = $rest->isEmpty() ? ['', ''] : [' and the days after it', ' na siku zinazofuata'];
+            Notice::send($rest->reduce(fn ($all, $a) => $all->merge($this->coming($a)), $this->coming($activity))->unique(), 'Event cancelled: '.$activity->title_en.', '.$this->day($activity).$en, 'Tukio limefutwa: '.$activity->title_sw.', '.$this->day($activity).$sw, 'activities', 'activity_cancelled');
         }
 
         return $this->done(__('Removed'));

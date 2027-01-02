@@ -36,7 +36,7 @@ class ProgrammeController extends Controller
         return [
             'week' => $calendar->week($user),
             'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + self::online($w, $next[$w->id] ?? null, $user, $going) + ['sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
-            'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
+            'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(200)->get()->unique(fn (Activity $a) => $a->series ?? "one-$a->id")->take(12)->values()
                 ->map(fn (Activity $a) => self::card($a, $user)),
         ];
     }
@@ -51,25 +51,26 @@ class ProgrammeController extends Controller
     {
         $going = self::going($user);
         $s = $a->weeklySession;
-        $own = ($a->topic ? self::repeated($a->topic) : null) ?? self::words($a, 'activity');
-        $of = $s ? self::words($s, 'weekly') : [];
-        foreach ($s ? ['about_sw', 'about_en', 'coordinator', 'coordinator_phone'] : [] as $k) {
-            $own[$k] ??= $of[$k];
-        }
-        if ($s && ! $own['picture']) {
-            $own = self::pictures($s, 'weekly') + $own;
+        $own = self::words($a, 'activity');
+        // What it does not say itself is taken from the day whose topic it shares, or from its weekly session.
+        if ($of = ($a->topic ? self::repeated($a->topic) : null) ?? ($s ? self::words($s, 'weekly') : null)) {
+            foreach (['about_sw', 'about_en', 'coordinator', 'coordinator_phone'] as $k) {
+                $own[$k] ??= $of[$k] ?? null;
+            }
+            if (! $own['picture']) {
+                $own = ['picture' => $of['picture'], 'picture_en' => $of['picture_en']] + $own;
+            }
         }
         $online = self::online($a, $a, $user, $going);
 
-        return $a->only(['id', 'title_sw', 'title_en']) + ['kind' => $s ? 'weekly' : 'special', 'key' => "event-$a->id", 'session' => $s?->id, 'of_sw' => $s && $s->title_sw !== $a->title_sw ? $s->title_sw : null, 'of_en' => $s && $s->title_en !== $a->title_en ? $s->title_en : null] + $own + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $online['online'] || ($s && $s->meeting_url !== null)] + $online
+        return ['kind' => $s ? 'weekly' : 'special', 'key' => "event-$a->id", 'session' => $s?->id] + $own + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $online['online'] || ($s && $s->meeting_url !== null)] + $online
             + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'name_en', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)];
     }
 
-    /** The words and pictures of the day whose topic is repeated (Topics): an event or a lesson of a class. The coordinator stays that of the event itself. */
+    /** The words and pictures of the day whose topic is repeated (activities.topic): an event or a lesson of a class. */
     private static function repeated(string $topic): ?array
     {
         [$kind, $id] = explode('-', $topic);
-        $nobody = ['coordinator' => null, 'coordinator_phone' => null];
         if ($kind === 'event') {
             if (! $x = Activity::with('weeklySession')->find($id)) {
                 return null;
@@ -77,14 +78,14 @@ class ProgrammeController extends Controller
             $own = self::words($x, 'activity');
             $s = $x->weeklySession;
 
-            return $nobody + ['about_sw' => $own['about_sw'] ?? $s?->about_sw, 'about_en' => $own['about_en'] ?? $s?->about_en] + ($own['picture'] || ! $s ? [] : self::pictures($s, 'weekly')) + $own;
+            return ['about_sw' => $own['about_sw'] ?? $s?->about_sw, 'about_en' => $own['about_en'] ?? $s?->about_en] + ($own['picture'] || ! $s ? [] : self::pictures($s, 'weekly')) + $own;
         }
         if (! $w = ClassWeek::with('studyClass')->find($id)) {
             return null;
         }
         $words = $w->words(Lesson::get()->keyBy('week'));
 
-        return $nobody + ['about_sw' => $words['about'] ?? $w->studyClass->about, 'about_en' => $words['about_en'] ?? $w->studyClass->about_en] + $w->pictures();
+        return ['about_sw' => $words['about'] ?? $w->studyClass->about, 'about_en' => $words['about_en'] ?? $w->studyClass->about_en] + $w->pictures();
     }
 
     /** The meeting of the next day. Members get the link when its time comes; visitors only learn that it is on; the administrator also sees the link itself. */

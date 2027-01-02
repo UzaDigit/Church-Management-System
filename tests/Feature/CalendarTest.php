@@ -137,48 +137,44 @@ class CalendarTest extends TestCase
         $this->putJson("/api/weekly/{$s->id}", $form + ['image_en' => 'data:image/png;base64,AAAA'])->assertJsonValidationErrors('image_en');
     }
 
-    public function test_thursday_repeats_the_topic_of_sunday_unless_it_has_its_own(): void
+    public function test_an_event_is_repeated_by_hand_on_another_day_or_every_week_until_a_date(): void
     {
-        $admin = User::create(['name' => 'Admin', 'phone' => '+255711000444', 'password' => 'secret-123', 'role' => 'admin', 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+        $admin = User::create(['name' => 'Admin', 'phone' => '+255711000555', 'password' => 'secret-123', 'role' => 'admin', 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
         WeeklySession::query()->delete();
-        $form = fn ($day, $sw, $en, $more = []) => $more + ['weekday' => $day, 'start_time' => '16:00', 'title_sw' => $sw, 'title_en' => $en, 'place_sw' => 'Kituoni', 'about_sw' => "Kuhusu $sw"];
-        $this->actingAs($admin)->postJson('/api/weekly', $form(4, 'Mtandaoni', 'Online', ['topic_from' => 4]))->assertJsonValidationErrors('topic_from');
-        $this->postJson('/api/weekly', $form(4, 'Mtandaoni', 'Online', ['topic_from' => 0, 'meeting_url' => 'https://meet.example.org/abc']))->assertOk();
-        $thursday = WeeklySession::first();
-        $on = fn ($day) => $thursday->activities()->where('starts_on', $day)->first();
-        $this->assertSame('Mtandaoni', $on('2027-03-18')->title_sw);
+        $i = imagecreatetruecolor(16, 9); ob_start(); imagejpeg($i); $jpeg = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
+        $dept = \App\Models\Department::value('id');
+        $form = fn ($sw, $en, $day, $more = []) => $more + ['title' => $sw, 'title_en' => $en, 'starts_on' => $day, 'start_time' => '16:00', 'department_id' => $dept, 'is_public' => true];
+        $this->actingAs($admin)->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Words', 'details' => 'Kituoni', 'image' => $jpeg]))->assertOk();
+        $sunday = Activity::where('title_sw', 'Shukrani')->first();
+        $this->assertSame(['Thanksgiving', 'Kituoni', 'Words'], [$sunday->title_en, $sunday->details_en, $sunday->about_en]);
 
-        // Sunday 14 March: a topic is put on the calendar, and the Thursday after it follows. The Thursday before does not.
-        $this->postJson('/api/weekly', $form(0, 'Nguvu ya Shukrani', 'The Power of Thanksgiving'))->assertOk();
-        $sunday = WeeklySession::where('weekday', 0)->first();
-        $this->assertSame(['Mtandaoni', 'Nguvu ya Shukrani', 'The Power of Thanksgiving'], [$on('2027-03-11')->title_sw, $on('2027-03-18')->title_sw, $on('2027-03-18')->title_en]);
-        $a = $on('2027-03-18');
-        $send = ['title' => $a->title_sw, 'starts_on' => $a->starts_on, 'start_time' => '20:30', 'department_id' => $a->department_id];
-
-        // A lesson on the same Sunday may be chosen instead.
-        $class = StudyClass::create(['name' => 'Kerygma', 'kind' => 'training', 'starts_on' => '2027-03-14', 'lessons' => 2, 'start_time' => '09:00']);
-        $lesson = $class->weeks()->orderBy('week')->first();
-        $this->putJson("/api/activities/$a->id", ['topic_of' => "class-$lesson->id"] + $send)->assertOk();
-        $this->assertSame('Kerygma, Somo la 1', $on('2027-03-18')->title_sw);
-
-        // A topic of its own, in two languages; then back.
-        $this->putJson("/api/activities/$a->id", ['topic_of' => 'own', 'title' => 'Imani', 'title_en' => 'Faith'] + $send)->assertOk();
-        $this->putJson("/api/weekly/$sunday->id", $form(0, 'Upendo', 'Love'))->assertOk();
-        $this->assertSame(['Imani', 'Faith', 'Upendo'], [$on('2027-03-18')->title_sw, $on('2027-03-18')->title_en, $on('2027-03-25')->title_sw]);
-        $this->putJson("/api/activities/$a->id", ['topic_of' => null] + $send)->assertOk();
-        $this->assertSame('Upendo', $on('2027-03-18')->title_sw);
-
-        // Visitors see the topic with its words, and which event it is.
+        // Thursday online, the same topic: its words and picture come from Sunday, and a new name of Sunday reaches it.
+        $this->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-18', ['topic' => "event-$sunday->id", 'details' => 'Mtandaoni', 'meeting_url' => 'https://meet.example.org/abc']))->assertOk();
+        $thursday = Activity::where('starts_on', '2027-03-18')->first();
+        $this->putJson("/api/activities/$sunday->id", $form('Nguvu ya Shukrani', 'The Power of Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Words']))->assertOk();
         Carbon::setTestNow('2027-03-16 09:00:00');
-        $card = collect($this->week()['rows'])->firstWhere('starts_on', '2027-03-18');
-        $this->assertSame(['Upendo', 'Mtandaoni', 'Kuhusu Upendo', true], [$card['title_sw'], $card['of_sw'], $card['about_sw'], $card['online']]);
+        $card = $this->week()['rows'][0];
+        $this->assertSame(['Nguvu ya Shukrani', 'The Power of Thanksgiving', 'Words', true], [$card['title_sw'], $card['title_en'], $card['about_en'], $card['online']]);
+        $this->assertStringContainsString("/activity/$sunday->id?", $card['picture']);
+        // A different topic for that day.
+        $this->putJson("/api/activities/$thursday->id", $form('Imani', 'Faith', '2027-03-18', ['topic' => null]))->assertOk();
+        $this->assertSame([['Imani', null, null]], array_map(fn ($r) => [$r['title_sw'], $r['about_sw'], $r['picture']], $this->week()['rows']));
 
-        // Sunday goes: Thursday is called by its own name again. So it is when the rule is taken off.
-        $this->postJson("/api/weekly/$sunday->id/switch", ['on' => false])->assertOk();
-        $this->assertSame('Mtandaoni', $on('2027-04-08')->title_sw);
-        $this->postJson("/api/weekly/$sunday->id/switch", ['on' => true])->assertOk();
-        $this->assertSame('Upendo', $on('2027-04-08')->title_sw);
-        $this->putJson("/api/weekly/$thursday->id", $form(4, 'Mtandaoni', 'Online', ['topic_from' => null]))->assertOk();
-        $this->assertSame('Mtandaoni', $on('2027-04-08')->title_sw);
+        // A lesson of a class, again on Thursday.
+        $lesson = StudyClass::create(['name' => 'Kerygma', 'kind' => 'training', 'starts_on' => '2027-03-21', 'lessons' => 1, 'about' => 'Kuhusu darasa'])->weeks()->first();
+        $this->postJson('/api/activities', $form('Kerygma, Somo la 1', null, '2027-03-19', ['topic' => "class-$lesson->id"]))->assertOk();
+        $this->assertSame('Kuhusu darasa', collect($this->week()['rows'])->firstWhere('title_sw', 'Kerygma, Somo la 1')['about_sw']);
+
+        // Every week until a date, each on its own; on the public page the series is there once.
+        $this->postJson('/api/activities', $form('Maombi', 'Prayer', '2027-04-02', ['repeat_until' => '2029-04-23']))->assertJsonValidationErrors('repeat_until');
+        $this->postJson('/api/activities', $form('Maombi', 'Prayer', '2027-04-02', ['repeat_until' => '2027-04-24']))->assertOk();
+        $all = fn () => Activity::where('title_sw', 'Maombi')->where('cancelled', false)->orderBy('starts_on')->pluck('starts_on')->all();
+        $this->assertSame(['2027-04-02', '2027-04-09', '2027-04-16', '2027-04-23'], $all());
+        $this->assertCount(1, collect($this->getJson('/api/public/programmes')->json('special'))->where('title_sw', 'Maombi'));
+        [, $second, $third] = Activity::where('title_sw', 'Maombi')->orderBy('starts_on')->get()->all();
+        $this->deleteJson("/api/activities/$second->id")->assertOk();
+        $this->assertCount(3, $all());
+        $this->deleteJson("/api/activities/$third->id?following=1")->assertOk();
+        $this->assertSame(['2027-04-02'], $all());
     }
 }

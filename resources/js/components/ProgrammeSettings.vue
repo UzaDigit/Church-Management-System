@@ -6,7 +6,7 @@ import ProgrammeEditor from './ProgrammeEditor.vue';
 /** Every programme on the public page, with its words one press away. */
 const page = usePage('public/programmes', { weekly: [], special: [] });
 const editing = ref(null);
-const groups = computed(() => [[t('Every week', 'Kila wiki'), page.data.weekly], [t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[1].length));
+const groups = computed(() => [[t('Special programmes', 'Programu maalum'), page.data.special]].filter((g) => g[1].length));
 const when = (p) => (p.weekday === undefined ? date(p.starts_on, p.month_only) : `${t('Every', 'Kila')} ${dayName(p.weekday)}`);
 const letters = (p) => (tr(p, 'about') ?? '').split(/\s+/).filter(Boolean).length;
 const saved = async () => { editing.value = null; await page.reload(); };
