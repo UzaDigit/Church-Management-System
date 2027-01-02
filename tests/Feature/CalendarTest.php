@@ -136,4 +136,49 @@ class CalendarTest extends TestCase
         $this->assertSame([16, null], [$wide($seen()['picture']), $seen()['picture_en']]);
         $this->putJson("/api/weekly/{$s->id}", $form + ['image_en' => 'data:image/png;base64,AAAA'])->assertJsonValidationErrors('image_en');
     }
+
+    public function test_thursday_repeats_the_topic_of_sunday_unless_it_has_its_own(): void
+    {
+        $admin = User::create(['name' => 'Admin', 'phone' => '+255711000444', 'password' => 'secret-123', 'role' => 'admin', 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+        WeeklySession::query()->delete();
+        $form = fn ($day, $sw, $en, $more = []) => $more + ['weekday' => $day, 'start_time' => '16:00', 'title_sw' => $sw, 'title_en' => $en, 'place_sw' => 'Kituoni', 'about_sw' => "Kuhusu $sw"];
+        $this->actingAs($admin)->postJson('/api/weekly', $form(4, 'Mtandaoni', 'Online', ['topic_from' => 4]))->assertJsonValidationErrors('topic_from');
+        $this->postJson('/api/weekly', $form(4, 'Mtandaoni', 'Online', ['topic_from' => 0, 'meeting_url' => 'https://meet.example.org/abc']))->assertOk();
+        $thursday = WeeklySession::first();
+        $on = fn ($day) => $thursday->activities()->where('starts_on', $day)->first();
+        $this->assertSame('Mtandaoni', $on('2027-03-18')->title_sw);
+
+        // Sunday 14 March: a topic is put on the calendar, and the Thursday after it follows. The Thursday before does not.
+        $this->postJson('/api/weekly', $form(0, 'Nguvu ya Shukrani', 'The Power of Thanksgiving'))->assertOk();
+        $sunday = WeeklySession::where('weekday', 0)->first();
+        $this->assertSame(['Mtandaoni', 'Nguvu ya Shukrani', 'The Power of Thanksgiving'], [$on('2027-03-11')->title_sw, $on('2027-03-18')->title_sw, $on('2027-03-18')->title_en]);
+        $a = $on('2027-03-18');
+        $send = ['title' => $a->title_sw, 'starts_on' => $a->starts_on, 'start_time' => '20:30', 'department_id' => $a->department_id];
+
+        // A lesson on the same Sunday may be chosen instead.
+        $class = StudyClass::create(['name' => 'Kerygma', 'kind' => 'training', 'starts_on' => '2027-03-14', 'lessons' => 2, 'start_time' => '09:00']);
+        $lesson = $class->weeks()->orderBy('week')->first();
+        $this->putJson("/api/activities/$a->id", ['topic_of' => "class-$lesson->id"] + $send)->assertOk();
+        $this->assertSame('Kerygma, Somo la 1', $on('2027-03-18')->title_sw);
+
+        // A topic of its own, in two languages; then back.
+        $this->putJson("/api/activities/$a->id", ['topic_of' => 'own', 'title' => 'Imani', 'title_en' => 'Faith'] + $send)->assertOk();
+        $this->putJson("/api/weekly/$sunday->id", $form(0, 'Upendo', 'Love'))->assertOk();
+        $this->assertSame(['Imani', 'Faith', 'Upendo'], [$on('2027-03-18')->title_sw, $on('2027-03-18')->title_en, $on('2027-03-25')->title_sw]);
+        $this->putJson("/api/activities/$a->id", ['topic_of' => null] + $send)->assertOk();
+        $this->assertSame('Upendo', $on('2027-03-18')->title_sw);
+
+        // Visitors see the topic with its words, and which event it is.
+        Carbon::setTestNow('2027-03-16 09:00:00');
+        $card = collect($this->week()['rows'])->firstWhere('starts_on', '2027-03-18');
+        $this->assertSame(['Upendo', 'Mtandaoni', 'Kuhusu Upendo', true], [$card['title_sw'], $card['of_sw'], $card['about_sw'], $card['online']]);
+
+        // Sunday goes: Thursday is called by its own name again. So it is when the rule is taken off.
+        $this->postJson("/api/weekly/$sunday->id/switch", ['on' => false])->assertOk();
+        $this->assertSame('Mtandaoni', $on('2027-04-08')->title_sw);
+        $this->postJson("/api/weekly/$sunday->id/switch", ['on' => true])->assertOk();
+        $this->assertSame('Upendo', $on('2027-04-08')->title_sw);
+        $this->putJson("/api/weekly/$thursday->id", $form(4, 'Mtandaoni', 'Online', ['topic_from' => null]))->assertOk();
+        $this->assertSame('Mtandaoni', $on('2027-04-08')->title_sw);
+    }
 }

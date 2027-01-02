@@ -19,6 +19,7 @@ class WeeklySchedule
         }
 
         $this->fill(0, 371);
+        Topics::refresh();
     }
 
     public function fill(int $fromDay, int $toDay): void
@@ -42,6 +43,7 @@ class WeeklySchedule
 
         if ($rows) {
             Activity::insertOrIgnore($rows);
+            Topics::$stale = true;
         }
     }
 
@@ -80,6 +82,7 @@ class WeeklySchedule
     {
         DB::transaction(function () use ($session) {
             $session->activities()->where('starts_on', '>=', now()->toDateString())->where('cancelled', false)->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->update(['cancelled' => true, 'paused' => true]);
+            Topics::$stale = true;
             $session->update(['is_open' => false]);
         });
     }
@@ -100,6 +103,7 @@ class WeeklySchedule
     {
         DB::transaction(function () use ($session) {
             $session->activities()->where('starts_on', '>=', now()->toDateString())->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->delete();
+            Topics::$stale = true;
             $session->activities()->exists() ? $session->update(['is_open' => false, 'removed' => true]) : $session->delete();
         });
     }

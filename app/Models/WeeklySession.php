@@ -13,7 +13,7 @@ class WeeklySession extends Model
 
     protected function casts(): array
     {
-        return ['weekday' => 'integer', 'is_open' => 'boolean', 'removed' => 'boolean'];
+        return ['weekday' => 'integer', 'topic_from' => 'integer', 'is_open' => 'boolean', 'removed' => 'boolean'];
     }
 
     public function scopeRunning($query) { return $query->where('is_open', true)->orderBy('weekday')->orderBy('start_time'); }

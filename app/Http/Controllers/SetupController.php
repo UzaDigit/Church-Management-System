@@ -92,10 +92,13 @@ class SetupController extends Controller
 
     public function saveWeekly(Request $request, WeeklySchedule $schedule, ?WeeklySession $session = null)
     {
-        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE, 'about_sw' => ProgrammeController::ABOUT, 'about_en' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
+        $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'topic_from' => 'nullable|integer|between:0,6|different:weekday', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE, 'about_sw' => ProgrammeController::ABOUT, 'about_en' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
         $pictures = ProgrammeController::both($data);
         $files = $data;
         $data = array_diff_key(ProgrammeController::phone($data), array_flip(ProgrammeController::FILES));
+        if (isset($data['topic_from'])) {
+            $data['topic_from'] = (int) $data['topic_from'] === (int) $data['weekday'] ? null : (int) $data['topic_from'];
+        }
         $data = ['weekday' => (int) $data['weekday'], 'title_en' => $data['title_en'] ?? $data['title_sw'], 'place_en' => $data['place_en'] ?? $data['place_sw']] + $data;
         $new = ! $session?->exists;
         if ($new) {

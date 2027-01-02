@@ -22,7 +22,7 @@ const remove = async () => { if (await ask(t('Remove this activity?', 'Uondoe sh
         <div>
             <b>{{ tr(a, 'title') }}</b>
             <div class="small text-secondary">{{ a.month_only ? '' : weekday(a.starts_on) }} {{ date(a.starts_on, a.month_only) }}<template v-if="a.ends_on"> – {{ date(a.ends_on) }}</template><template v-if="a.start_time">, {{ clock(a.start_time) }}</template><template v-if="a.department_id"> · {{ tr(department(a.department_id)) }}</template></div>
-            <div class="small words">{{ tr(a, 'details') }}</div>
+            <div class="small words">{{ [a.of_sw && tr(a, 'of'), tr(a, 'details')].filter(Boolean).join(' · ') }}</div>
             <MeetingLink v-if="a.meeting" :meeting="a.meeting" class="mt-1" @due="load" />
             <div v-if="a.upcoming && a.going_count" class="small text-secondary">{{ a.going_count }} {{ t('attending', 'watahudhuria') }}</div>
         </div>
