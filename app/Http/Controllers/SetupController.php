@@ -93,9 +93,9 @@ class SetupController extends Controller
     public function saveWeekly(Request $request, WeeklySchedule $schedule, ?WeeklySession $session = null)
     {
         $data = $request->validate(['weekday' => 'required|integer|between:0,6', 'start_time' => 'required|date_format:H:i', 'title_sw' => 'required|string|max:120', 'title_en' => 'nullable|string|max:120', 'place_sw' => 'required|string|max:160', 'place_en' => 'nullable|string|max:160', 'meeting_url' => Meetings::RULE, 'about_sw' => ProgrammeController::ABOUT, 'about_en' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
-        $picture = ProgrammeController::checked($data);
-        $remove = $data['no_image'] ?? false;
-        $data = array_diff_key(ProgrammeController::phone($data), ['image' => 1, 'no_image' => 1]);
+        $pictures = ProgrammeController::both($data);
+        $files = $data;
+        $data = array_diff_key(ProgrammeController::phone($data), array_flip(ProgrammeController::FILES));
         $data = ['weekday' => (int) $data['weekday'], 'title_en' => $data['title_en'] ?? $data['title_sw'], 'place_en' => $data['place_en'] ?? $data['place_sw']] + $data;
         $new = ! $session?->exists;
         if ($new) {
@@ -106,7 +106,7 @@ class SetupController extends Controller
         }
         AuditEntry::record($new ? 'Added a weekly session' : 'Changed a weekly session', $session->title_sw);
         $moved = $session->wasChanged(['weekday', 'start_time']);
-        ProgrammeController::keep($session, 'weekly', $picture, $remove);
+        ProgrammeController::keepBoth($session, 'weekly', $pictures, $files);
         if ($new || ($moved && $session->is_open)) {
             [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
             Notice::send(User::active()->pluck('id'), ($new ? 'New weekly session: ' : 'Weekly session moved: ').$en, ($new ? 'Kipindi kipya cha kila wiki: ' : 'Kipindi cha kila wiki kimebadilika: ').$sw, 'activities', $new ? 'activity_new' : 'activity_cancelled');

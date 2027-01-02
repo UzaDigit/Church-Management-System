@@ -20,7 +20,10 @@ class ProgrammeController extends Controller
 {
     public const ABOUT = 'nullable|string|max:12000';
 
-    public const RULES = ['coordinator' => 'nullable|string|max:120', 'coordinator_phone' => 'nullable|string|max:30', 'image' => 'nullable|string|max:300000', 'no_image' => 'boolean'];
+    public const RULES = ['coordinator' => 'nullable|string|max:120', 'coordinator_phone' => 'nullable|string|max:30', 'image' => 'nullable|string|max:900000', 'no_image' => 'boolean', 'image_en' => 'nullable|string|max:900000', 'no_image_en' => 'boolean'];
+
+    /** What the form sends about pictures, and is not a column. */
+    public const FILES = ['image', 'no_image', 'image_en', 'no_image_en'];
 
     public function index(Request $request, Calendar $calendar)
     {
@@ -48,8 +51,11 @@ class ProgrammeController extends Controller
         $s = $a->weeklySession;
         $own = self::words($a, 'activity');
         $of = $s ? self::words($s, 'weekly') : [];
-        foreach ($s ? ['about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture'] : [] as $k) {
+        foreach ($s ? ['about_sw', 'about_en', 'coordinator', 'coordinator_phone'] : [] as $k) {
             $own[$k] ??= $of[$k];
+        }
+        if ($s && ! $own['picture']) {
+            $own = self::pictures($s, 'weekly') + $own;
         }
         $online = self::online($a, $a, $user, $going);
 
@@ -73,15 +79,15 @@ class ProgrammeController extends Controller
         if (filled($data['meeting_url'] ?? null) && ($kind === 'activity') && ($x->month_only || ! $x->start_time)) {
             $this->refuse('meeting_url', __('Set the day and the time of this programme in the calendar first, then add the link.'));
         }
-        $picture = self::checked($data);
+        $pictures = self::both($data);
         // One language left empty: the other is shown in both.
         foreach (['about', 'details'] as $f) {
             if (array_key_exists($f.'_sw', $data) && array_key_exists($f.'_en', $data)) {
                 [$data[$f.'_sw'], $data[$f.'_en']] = [$data[$f.'_sw'] ?? $data[$f.'_en'], $data[$f.'_en'] ?? $data[$f.'_sw']];
             }
         }
-        $x->update(array_diff_key($data, ['image' => 1, 'no_image' => 1]));
-        self::keep($x, $kind, $picture, $data['no_image'] ?? false);
+        $x->update(array_diff_key($data, array_flip(self::FILES)));
+        self::keepBoth($x, $kind, $pictures, $data);
         AuditEntry::record('Changed the words of a programme', $x->title_sw);
 
         return $this->done(__('Saved'));
@@ -89,10 +95,19 @@ class ProgrammeController extends Controller
 
     private static function words(Activity|WeeklySession $x, string $kind): array
     {
-        return $x->only(['id', 'title_sw', 'title_en', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => self::picture($x, $kind)];
+        return $x->only(['id', 'title_sw', 'title_en', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + self::pictures($x, $kind);
     }
 
-    public static function picture(Activity|WeeklySession $x, string $kind): ?string { return $x->picture_version ? "/picha/programu/$kind/{$x->id}?v={$x->picture_version}" : null; }
+    /** 'picture' is shown to Swahili readers and 'picture_en' to English ones; with only one of them, everyone sees that one. 'picture_sw' is for the form. */
+    public static function pictures(Activity|WeeklySession $x, string $kind): array
+    {
+        $sw = self::picture($x, $kind);
+        $en = $x->picture_en_version ? "/picha/programu/$kind/{$x->id}/en?v={$x->picture_en_version}" : null;
+
+        return ['picture' => $sw ?? $en, 'picture_en' => $en, 'picture_sw' => $sw];
+    }
+
+    private static function picture(Activity|WeeklySession $x, string $kind): ?string { return $x->picture_version ? "/picha/programu/$kind/{$x->id}?v={$x->picture_version}" : null; }
 
     /** Takes the picture out of the form's data and keeps it; also puts the phone number in its usual form. */
     public static function phone(array $data): array
@@ -106,23 +121,34 @@ class ProgrammeController extends Controller
     }
 
     /** The checked picture, before anything is saved. */
-    public static function checked(array $data): ?string
+    public static function checked(array $data, string $field = 'image'): ?string
     {
-        return filled($data['image'] ?? null) ? (Picture::jpeg($data['image']) ?? (new self)->refuse('image', __('This picture cannot be used. Choose another one.'))) : null;
+        return filled($data[$field] ?? null) ? (Picture::jpeg($data[$field]) ?? (new self)->refuse($field, __('This picture cannot be used. Choose another one.'))) : null;
     }
 
-    public static function keep(Activity|WeeklySession|StudyClass $x, string $kind, ?string $picture, bool $remove): void
+    /** @return array{0: ?string, 1: ?string} Swahili, English */
+    public static function both(array $data): array { return [self::checked($data), self::checked($data, 'image_en')]; }
+
+    public static function keepBoth(Activity|WeeklySession $x, string $kind, array $pictures, array $data): void
     {
+        self::keep($x, $kind, $pictures[0], $data['no_image'] ?? false);
+        self::keep($x, $kind, $pictures[1], $data['no_image_en'] ?? false, true);
+    }
+
+    public static function keep(Activity|WeeklySession|StudyClass $x, string $kind, ?string $picture, bool $remove, bool $english = false): void
+    {
+        $of = "$kind-{$x->id}".($english ? '-en' : '');
+        $column = $english ? 'picture_en_version' : 'picture_version';
         if ($picture) {
-            DB::table('programme_pictures')->updateOrInsert(['of' => "$kind-{$x->id}"], ['data' => $picture]);
-            $x->update(['picture_version' => now()->getTimestampMs()]);
+            DB::table('programme_pictures')->updateOrInsert(['of' => $of], ['data' => $picture]);
+            $x->update([$column => now()->getTimestampMs()]);
         } elseif ($remove) {
-            DB::table('programme_pictures')->where('of', "$kind-{$x->id}")->delete();
-            $x->update(['picture_version' => null]);
+            DB::table('programme_pictures')->where('of', $of)->delete();
+            $x->update([$column => null]);
         }
     }
 
-    public function show(string $kind, int $id)
+    public function show(string $kind, int $id, ?string $lang = null)
     {
         $x = match ($kind) {
             'weekly' => WeeklySession::where('is_open', true)->findOrFail($id),
@@ -130,7 +156,7 @@ class ProgrammeController extends Controller
             default => Activity::where('cancelled', false)->findOrFail($id),
         };
         abort_unless($kind !== 'activity' || $x->is_public || auth()->user()?->isActive(), 404);
-        $data = DB::table('programme_pictures')->where('of', "$kind-$id")->value('data');
+        $data = DB::table('programme_pictures')->where('of', "$kind-$id".($lang ? "-$lang" : ''))->value('data');
         abort_unless($data, 404);
 
         return response(base64_decode($data), 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'public, max-age=604800']);

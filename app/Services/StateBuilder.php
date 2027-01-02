@@ -132,7 +132,7 @@ class StateBuilder
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
-            $state['weekly'] = WeeklySession::kept()->get(['id', 'is_open', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ['picture' => ProgrammeController::picture($w, 'weekly')]);
+            $state['weekly'] = WeeklySession::kept()->get(['id', 'is_open', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version', 'picture_en_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ProgrammeController::pictures($w, 'weekly'));
         }
 
         return $state;
@@ -214,7 +214,7 @@ class StateBuilder
                     'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'session' => $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
                     'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
-                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ProgrammeController::pictures($a, 'activity') + ['meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
     }
 

@@ -116,4 +116,24 @@ class CalendarTest extends TestCase
         $this->deleteJson("/api/weekly/{$s->id}")->assertOk()->assertJsonPath('state.weekly', []);
         $this->assertSame([0, null], [Activity::where('starts_on', '>=', '2027-03-10')->count(), $s->fresh()]);
     }
+
+    public function test_an_event_has_a_picture_for_each_language(): void
+    {
+        $admin = User::create(['name' => 'Admin', 'phone' => '+255711000333', 'password' => 'secret-123', 'role' => 'admin', 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+        $s = WeeklySession::running()->first();
+        $this->event('Shukrani', '2027-03-14', ['weekly_session_id' => $s->id]);
+        $jpeg = function (int $w) { $i = imagecreatetruecolor($w, 9); ob_start(); imagejpeg($i); return 'data:image/jpeg;base64,'.base64_encode(ob_get_clean()); };
+        $form = $s->only(['weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en']);
+        $seen = fn () => collect($this->getJson('/api/public/programmes')->json('week.rows'))->firstWhere('title_sw', 'Shukrani');
+        $wide = fn ($url) => getimagesizefromstring($this->get($url)->assertOk()->getContent())[0];
+
+        // Only the English one: everyone sees it.
+        $this->actingAs($admin)->putJson("/api/weekly/{$s->id}", $form + ['image_en' => $jpeg(32)])->assertOk();
+        $this->assertSame([$seen()['picture_en'], null], [$seen()['picture'], $seen()['picture_sw']]);
+        $this->putJson("/api/weekly/{$s->id}", $form + ['image' => $jpeg(16)])->assertOk();
+        $this->assertSame([16, 32], [$wide($seen()['picture']), $wide($seen()['picture_en'])]);
+        $this->putJson("/api/programmes/weekly/{$s->id}", ['no_image_en' => true])->assertOk();
+        $this->assertSame([16, null], [$wide($seen()['picture']), $seen()['picture_en']]);
+        $this->putJson("/api/weekly/{$s->id}", $form + ['image_en' => 'data:image/png;base64,AAAA'])->assertJsonValidationErrors('image_en');
+    }
 }

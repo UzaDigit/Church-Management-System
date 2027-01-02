@@ -96,9 +96,9 @@ class StudyClass extends Model
         if ($this->picture_version) {
             return ['picture' => "/picha/programu/class/{$this->id}?v={$this->picture_version}", 'picture_en' => null];
         }
-        $programme = $this->isJourney() ? null : Activity::where('study_class_id', $this->id)->where('is_public', true)->where('cancelled', false)->whereNotNull('picture_version')->first();
+        $programme = $this->isJourney() ? null : Activity::where('study_class_id', $this->id)->where('is_public', true)->where('cancelled', false)->where(fn ($q) => $q->whereNotNull('picture_version')->orWhereNotNull('picture_en_version'))->first();
         if ($programme) {
-            return ['picture' => ProgrammeController::picture($programme, 'activity'), 'picture_en' => null];
+            return array_diff_key(ProgrammeController::pictures($programme, 'activity'), ['picture_sw' => 1]);
         }
         if ($this->series()) {
             return ['picture' => "/weeks/{$this->ready}/sw-0.jpg", 'picture_en' => "/weeks/{$this->ready}/en-0.jpg"];

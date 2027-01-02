@@ -545,7 +545,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 Route::get('photos/members/{member}', [PhotoController::class, 'member'])->middleware(['auth', 'active']);
 
 // Pictures on the public page.
-Route::get('picha/programu/{kind}/{id}', [ProgrammeController::class, 'show'])->whereIn('kind', ['weekly', 'activity', 'class'])->whereNumber('id');
+Route::get('picha/programu/{kind}/{id}/{lang?}', [ProgrammeController::class, 'show'])->where('lang', 'en')->whereIn('kind', ['weekly', 'activity', 'class'])->whereNumber('id');
 Route::get('picha/somo/{week}', [PublicClassController::class, 'weekPicture']);
 Route::get('picha/mfululizo/{series}', [SeriesController::class, 'picture']);
 Route::get('picha/kifaa/{resource}', [PublicClassController::class, 'itemPicture'])->middleware('throttle:120,1');

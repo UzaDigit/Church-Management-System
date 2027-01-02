@@ -9,7 +9,7 @@ const props = defineProps({ programme: Object });
 const emit = defineEmits(['close', 'saved']);
 const p = props.programme; const weekly = p.weekday !== undefined;
 const KEYS = [...(weekly ? [] : ['details_sw', 'details_en']), 'about_sw', 'about_en', 'meeting_url', 'coordinator', 'coordinator_phone'];
-const form = useForm({}); form.reset({ ...Object.fromEntries(KEYS.map((k) => [k, p[k] ?? ''])), ...(weekly ? {} : { study_class_id: p.class?.id ?? null }), image: null, no_image: false });
+const form = useForm({}); form.reset({ ...Object.fromEntries(KEYS.map((k) => [k, p[k] ?? ''])), ...(weekly ? {} : { study_class_id: p.class?.id ?? null }), image: null, no_image: false, image_en: null, no_image_en: false });
 const classes = usePage('public/classes', { classes: [] });
 const lang = ref('sw'); const seeing = ref(false);
 const LANGS = [['sw', 'Kiswahili'], ['en', 'English']];
@@ -36,7 +36,7 @@ const save = async () => {
         <template v-else><FormField v-if="!weekly" :key="'d' + lang" :name="`details_${lang}`" type="textarea" rows="2" :form="form" :label="t('Short words on the card', 'Maneno mafupi ya kwenye kadi')" maxlength="2000" />
             <div><FormField :key="lang" :name="`about_${lang}`" type="textarea" rows="13" :form="form" :label="t('Full description', 'Maelezo kamili')" maxlength="12000" /><div class="d-flex flex-wrap align-items-center gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-primary" @click="put('## ')">{{ t('Add a heading', 'Weka kichwa') }}</button><button type="button" class="btn btn-sm btn-outline-primary" @click="put('- ')">{{ t('Add a list item', 'Weka orodha') }}</button><span class="small text-secondary ms-auto">{{ (form.data[`about_${lang}`] ?? '').length.toLocaleString('en-US') }} / 12,000</span></div><div class="form-text">{{ t('A new line starts a new paragraph. If one language is empty, the other is shown.', 'Mstari mpya unaanza aya mpya. Lugha moja ikiwa wazi, itaonekana nyingine.') }}</div></div></template>
         <FormField v-if="!weekly" name="study_class_id" :form="form" :label="t('Class of this programme', 'Darasa la programu hii')" :empty="t('No class', 'Haina darasa')" :options="classes.data.classes.map((c) => ({ value: c.id, label: `${named(c)} (${date(c.starts_on)})` }))" :hint="t('Read more will show a button that takes visitors to this class to enrol.', 'Soma zaidi itaonyesha kitufe kinachompeleka mgeni kwenye darasa hili ajiunge.')" />
-        <ProgrammeFields :form="form" :now="p.picture" />
+        <ProgrammeFields :form="form" :now="p" />
         <p v-if="form.problem || Object.keys(form.errors).length" class="text-danger mb-0">{{ form.problem || Object.values(form.errors)[0] }}</p>
         <button class="btn btn-primary" :disabled="form.sending">{{ t('Save', 'Hifadhi') }}</button></form></AppModal>
 </template>

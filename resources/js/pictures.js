@@ -6,8 +6,8 @@ import { t } from './i18n';
 export const thumbSize = () => t('Best thumbnail size: 1280 × 720 pixels (wide, 16:9), JPG or PNG. You can move and enlarge it after choosing.', 'Ukubwa sahihi wa picha: 1280 × 720 pixels (ya mlalo, 16:9), JPG au PNG. Ukishaichagua unaweza kuisogeza na kuikuza.');
 
 /** The person places the thumbnail in a 16:9 frame. Null when they cancel or the picture does not open. */
-export async function shrink(f) {
-    try { return await crop(f, 640, 360); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); return null; }
+export async function shrink(f, width = 640, height = 360) {
+    try { return await crop(f, width, height); } catch { say(t('This picture cannot be opened. Choose a JPG or PNG.', 'Picha hii haifunguki. Chagua JPG au PNG.')); return null; }
 }
 
 /** One small picture from an uploaded video. Some phones cannot do it; then the card simply has no picture. */

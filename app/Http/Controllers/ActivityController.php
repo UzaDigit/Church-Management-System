@@ -14,10 +14,10 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $data = $this->check($request);
-        $picture = ProgrammeController::checked($data);
+        $pictures = ProgrammeController::both($data);
         $activity = Activity::create(['title_sw' => $data['title'], 'title_en' => $data['title'], 'details_sw' => $data['details'] ?? null, 'details_en' => $data['details'] ?? null, 'about_sw' => $data['about'] ?? null, 'about_en' => $data['about'] ?? null]
-            + collect($data)->except(['title', 'details', 'about', 'image', 'no_image'])->all());
-        ProgrammeController::keep($activity, 'activity', $picture, false);
+            + collect($data)->except(['title', 'details', 'about', ...ProgrammeController::FILES])->all());
+        ProgrammeController::keepBoth($activity, 'activity', $pictures, []);
         if ($activity->starts_on >= now()->toDateString()) {
             Notice::send(User::active()->pluck('id'), 'New event: '.$activity->title_en.', '.$this->day($activity), 'Tukio jipya: '.$activity->title_sw.', '.$this->day($activity), 'activities', 'activity_new');
         }
@@ -30,9 +30,9 @@ class ActivityController extends Controller
         abort_if($activity->cancelled, 404);
         abort_unless($request->user()->managesActivitiesOf($activity->department_id), 403);
         $data = $this->check($request);
-        $picture = ProgrammeController::checked($data);
+        $pictures = ProgrammeController::both($data);
         // A weekly session keeps its day; otherwise the schedule would create it there again.
-        $row = collect($data)->except(['title', 'details', 'about', 'image', 'no_image', ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
+        $row = collect($data)->except(['title', 'details', 'about', ...ProgrammeController::FILES, ...($activity->weekly_session_id ? ['starts_on', 'ends_on', 'month_only'] : [])])->all();
         // Text left as it was keeps its translation.
         foreach (array_filter(['title', 'details', 'about'], fn ($f) => $f !== 'about' || array_key_exists('about', $data)) as $field) {
             $text = $data[$field] ?? null;
@@ -43,7 +43,7 @@ class ActivityController extends Controller
         }
         $activity->update($row);
         $moved = $activity->wasChanged(['starts_on', 'start_time', 'month_only']);
-        ProgrammeController::keep($activity, 'activity', $picture, $data['no_image'] ?? false);
+        ProgrammeController::keepBoth($activity, 'activity', $pictures, $data);
         if ($moved && $activity->starts_on >= now()->toDateString()) {
             Notice::send($this->coming($activity), 'Date or time changed: '.$activity->title_en.', now '.$this->day($activity), 'Tarehe au saa imebadilika: '.$activity->title_sw.', sasa '.$this->day($activity), 'activities', 'activity_cancelled');
         }
