@@ -82,6 +82,8 @@ class StateBuilder
             // Shown on the home page, so that a mentor finds where the meetings are written.
             'walk' => ['mentor' => \App\Models\Mentorship::running()->where('disciple_id', $user->id)->first()?->mentor?->name, 'disciples' => \App\Models\Mentorship::with('disciple:id,name')->running()->where('mentor_id', $user->id)->orderBy('id')->get()->map(fn ($m) => ['id' => $m->id, 'name' => $m->disciple->name])],
             'journey_passed' => $user->completed_on === null && ClassTest::passed($user),
+            // The journey is on the home page only of those who joined it, have begun it or have finished it.
+            'in_journey' => $user->weeks_completed > 0 || $user->completed_on !== null || StudyClass::where('kind', 'journey')->where('is_open', true)->whereHas('students', fn ($q) => $q->whereKey($user->id))->exists(),
             'my_classes' => $this->classes($user), 'my_teaching' => $this->teaching($user), 'my_tests' => app(ClassTest::class)->waiting($user),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),

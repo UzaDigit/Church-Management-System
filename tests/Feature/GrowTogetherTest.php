@@ -570,4 +570,13 @@ class GrowTogetherTest extends TestCase
         $this->assertNull($mine[3]['starts_on']);
         $this->assertSame(['Ya mwingine'], collect($this->actingAs($other)->getJson('/api/state')->json('state.my_teaching'))->pluck('name')->all());
     }
+
+    public function test_the_journey_is_on_the_home_page_only_of_those_who_are_in_it(): void
+    {
+        $class = StudyClass::create(['name' => 'Safari', 'kind' => 'journey', 'starts_on' => now()->addDays(5)->toDateString(), 'lessons' => 10, 'is_open' => true, 'enrolling' => true]);
+        $shown = fn (User $u) => $this->actingAs($u->fresh())->getJson('/api/state')->assertOk()->json('state.in_journey');
+        [$out, $in, $done] = [$this->person(), $this->person(), $this->person('member', ['weeks_completed' => 10])];
+        $class->students()->attach($in->id);
+        $this->assertSame([false, true, true], [$shown($out), $shown($in), $shown($done)]);
+    }
 }
