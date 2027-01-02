@@ -132,7 +132,7 @@ class StateBuilder
         }
         if ($user->isAdmin()) {
             $state['calling_gift'] = app(CallingGift::class)->setting();
-            $state['weekly'] = WeeklySession::running()->get(['id', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ['picture' => ProgrammeController::picture($w, 'weekly')]);
+            $state['weekly'] = WeeklySession::kept()->get(['id', 'is_open', 'weekday', 'start_time', 'title_sw', 'title_en', 'place_sw', 'place_en', 'meeting_url', 'about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_version'])->makeVisible('meeting_url')->toBase()->map(fn ($w) => $w->toArray() + ['picture' => ProgrammeController::picture($w, 'weekly')]);
         }
 
         return $state;

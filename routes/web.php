@@ -504,6 +504,7 @@ Route::prefix('api')->group(function () {
             Route::put('centres/{centre}', [SetupController::class, 'saveCentre']);
             Route::post('weekly', [SetupController::class, 'saveWeekly']);
             Route::put('weekly/{session}', [SetupController::class, 'saveWeekly']);
+            Route::post('weekly/{session}/switch', [SetupController::class, 'switchWeekly']);
             Route::delete('weekly/{session}', [SetupController::class, 'endWeekly']);
         });
     });

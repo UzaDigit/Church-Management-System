@@ -13,7 +13,7 @@ class Activity extends Model
 
     protected function casts(): array
     {
-        return ['month_only' => 'boolean', 'is_public' => 'boolean', 'cancelled' => 'boolean'];
+        return ['month_only' => 'boolean', 'is_public' => 'boolean', 'cancelled' => 'boolean', 'paused' => 'boolean'];
     }
 
     public function weeklySession() { return $this->belongsTo(WeeklySession::class); }

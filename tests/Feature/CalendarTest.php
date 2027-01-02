@@ -85,4 +85,35 @@ class CalendarTest extends TestCase
         $class->update(['is_open' => false]);
         $this->assertSame(['2027-03-13'], array_column($lessons(), 'starts_on'));
     }
+
+    public function test_a_weekly_event_is_switched_off_and_on_and_deleted(): void
+    {
+        $make = fn ($role, $phone) => User::create(['name' => $role, 'phone' => $phone, 'password' => 'secret-123', 'role' => $role, 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+        [$admin, $asha] = [$make('admin', '+255711000222'), $make('member', '+255711000223')];
+        $s = WeeklySession::running()->first();
+        WeeklySession::where('id', '!=', $s->id)->delete();
+        app(\App\Services\WeeklySchedule::class)->fill(0, 371);
+        [$first, $second] = $s->activities()->orderBy('starts_on')->limit(2)->get();
+        $first->update(['cancelled' => true]);   // taken off by hand
+        $second->people()->attach($asha->id, ['going' => true]);
+        $url = "/api/weekly/{$s->id}/switch";
+        $on = fn () => $s->activities()->where('cancelled', false)->count();
+        $days = $on();
+
+        $this->actingAs($asha)->postJson($url, ['on' => false])->assertForbidden();
+        $this->actingAs($admin)->postJson($url, ['on' => false])->assertOk()->assertJsonPath('state.weekly.0.is_open', false);
+        $this->postJson($url, ['on' => false])->assertStatus(409);
+        $this->assertSame(0, $on());
+        $this->assertSame([], $this->week()['rows']);
+        app(\App\Services\WeeklySchedule::class)->fill(0, 371);
+        $this->assertSame(0, $on());
+
+        $this->postJson($url, ['on' => true])->assertOk()->assertJsonPath('state.weekly.0.is_open', true);
+        $this->assertSame([$days, true, false, 1], [$on(), $first->fresh()->cancelled, $second->fresh()->cancelled, $second->people()->count()]);
+
+        // Deleted while it is off.
+        $this->postJson($url, ['on' => false])->assertOk();
+        $this->deleteJson("/api/weekly/{$s->id}")->assertOk()->assertJsonPath('state.weekly', []);
+        $this->assertSame([0, null], [Activity::where('starts_on', '>=', '2027-03-10')->count(), $s->fresh()]);
+    }
 }

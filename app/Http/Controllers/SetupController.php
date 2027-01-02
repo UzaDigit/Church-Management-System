@@ -101,13 +101,13 @@ class SetupController extends Controller
         if ($new) {
             $session = $schedule->add($data);
         } else {
-            abort_unless($session->is_open, 404);
+            abort_if($session->removed, 404);
             $schedule->change($session, $data);
         }
         AuditEntry::record($new ? 'Added a weekly session' : 'Changed a weekly session', $session->title_sw);
         $moved = $session->wasChanged(['weekday', 'start_time']);
         ProgrammeController::keep($session, 'weekly', $picture, $remove);
-        if ($new || $moved) {
+        if ($new || ($moved && $session->is_open)) {
             [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
             Notice::send(User::active()->pluck('id'), ($new ? 'New weekly session: ' : 'Weekly session moved: ').$en, ($new ? 'Kipindi kipya cha kila wiki: ' : 'Kipindi cha kila wiki kimebadilika: ').$sw, 'activities', $new ? 'activity_new' : 'activity_cancelled');
         }
@@ -115,13 +115,28 @@ class SetupController extends Controller
         return $this->done(__('Saved'));
     }
 
+    /** On or off. Members are told, since the days come or go on their calendar. */
+    public function switchWeekly(Request $request, WeeklySession $session, WeeklySchedule $schedule)
+    {
+        $on = $request->validate(['on' => 'required|boolean'])['on'];
+        abort_if($session->removed, 404);
+        abort_if($session->is_open === (bool) $on, 409, __('Already handled.'));
+        $on ? $schedule->resume($session) : $schedule->pause($session);
+        AuditEntry::record($on ? 'Activated a weekly session' : 'Deactivated a weekly session', $session->title_sw);
+        [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
+        Notice::send(User::active()->pluck('id'), ($on ? 'Back on the calendar every week: ' : 'Not held for now: ').$en, ($on ? 'Kimerudi kwenye kalenda kila wiki: ' : 'Hakitafanyika kwa sasa: ').$sw, 'activities', $on ? 'activity_new' : 'activity_cancelled');
+
+        return $this->done($on ? __('The event is on again') : __('The event is off'));
+    }
+
     public function endWeekly(WeeklySession $session, WeeklySchedule $schedule)
     {
-        abort_unless($session->is_open, 404);
+        abort_if($session->removed, 404);
+        $was = $session->is_open;
         [$en, $sw] = [$this->when($session, 'en'), $this->when($session, 'sw')];
         $schedule->end($session);
         AuditEntry::record('Removed a weekly session', $session->title_sw);
-        Notice::send(User::active()->pluck('id'), 'Weekly session ended: '.$en, 'Kipindi cha kila wiki kimesitishwa: '.$sw, 'activities', 'activity_cancelled');
+        $was && Notice::send(User::active()->pluck('id'), 'Weekly session ended: '.$en, 'Kipindi cha kila wiki kimesitishwa: '.$sw, 'activities', 'activity_cancelled');
 
         return $this->done(__('Removed'));
     }

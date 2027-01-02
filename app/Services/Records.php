@@ -76,7 +76,7 @@ class Records
             $row->forceFill([$column => $on ? $yes : ($no === 'now' ? now() : $no)] + ($type === 'users' ? ['status_reason' => $on ? null : $reason, 'status_on' => now()->toDateString()] : []))->save();
             if ($type === 'weekly_sessions') {
                 // Its coming days leave the calendar, or come back.
-                $on ? $this->schedule->fill(0, 371) : Activity::where('weekly_session_id', $row->id)->where('starts_on', '>=', now()->toDateString())->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->delete();
+                $on ? $this->schedule->resume($row) : $this->schedule->pause($row);
             }
             $this->balanced($type);
             AuditEntry::record(($on ? 'Activated: ' : 'Suspended: ').config("records.$type.en"), $this->title($type, $row), $reason ? ['reason' => $reason] : null);

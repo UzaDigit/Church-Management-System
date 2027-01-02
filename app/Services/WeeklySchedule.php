@@ -75,12 +75,32 @@ class WeeklySchedule
         });
     }
 
+    /** Off for now: its days to come leave the calendar, with the names and duties on them, and wait. */
+    public function pause(WeeklySession $session): void
+    {
+        DB::transaction(function () use ($session) {
+            $session->activities()->where('starts_on', '>=', now()->toDateString())->where('cancelled', false)->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->update(['cancelled' => true, 'paused' => true]);
+            $session->update(['is_open' => false]);
+        });
+    }
+
+    /** On again: the same days come back. A day that was taken off by hand stays off. */
+    public function resume(WeeklySession $session): void
+    {
+        DB::transaction(function () use ($session) {
+            $session->activities()->where('paused', true)->where('starts_on', '>=', now()->toDateString())->update(['cancelled' => false]);
+            $session->activities()->where('paused', true)->update(['paused' => false]);
+            $session->update(['is_open' => true, 'removed' => false]);
+            $this->fill(0, 371);
+        });
+    }
+
     /** Takes the days to come off the calendar. Past days and their attendance stay for the reports. */
     public function end(WeeklySession $session): void
     {
         DB::transaction(function () use ($session) {
             $session->activities()->where('starts_on', '>=', now()->toDateString())->whereDoesntHave('people', fn ($q) => $q->where('activity_user.attended', true))->delete();
-            $session->activities()->exists() ? $session->update(['is_open' => false]) : $session->delete();
+            $session->activities()->exists() ? $session->update(['is_open' => false, 'removed' => true]) : $session->delete();
         });
     }
 }
