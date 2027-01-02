@@ -44,7 +44,7 @@ class StateBuilder
         $this->schedule->ensure();
         $this->clock->tick();
         // The browser compares 'build' to know that a newer version of the app is out.
-        $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'can_reset' => app(Codes::class)->available(), 'public' => $this->publicPage(), 'me' => null];
+        $state = ['build' => is_file($m = public_path('build/manifest.json')) ? md5_file($m) : null, 'demo' => config('kdtc.demo'), 'test_site' => config('kdtc.test_site'), 'can_reset' => app(Codes::class)->available(), 'public' => $this->publicPage(), 'me' => null];
 
         if (! $user) {
             return $state;

@@ -4,6 +4,8 @@ return [
     // true = fill the system with sample people and show one-tap demo accounts on the login page.
     // Never switch this on where real member details are kept.
     'demo' => (bool) env('DEMO_MODE', false),
+    // true = the copy where changes are looked at before the real site gets them: a bar says so, and search engines leave it out.
+    'test_site' => (bool) env('TEST_SITE', false),
 
     // First administrator, created by: php artisan kdtc:admin
     'admin' => [

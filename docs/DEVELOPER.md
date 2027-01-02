@@ -240,3 +240,9 @@ Library and class files are listened to and read in the app, with no download fo
 Cards, bars, chart points and table numbers open the records they were counted from. `App\Services\Sources` gives them (`GET source/{kind}?from&to&by[..]`): `KINDS` says which section of the analytics a kind belongs to, who sees the names and which page keeps the records. The answer has `figure`, which must be the same number as on the page, so a change in `Analytics`, `SalvationReport`, `ReportBuilder` or `FinancialStatement` needs the same change here.
 
 In the pages, `src(kind, by, from, to)` from `resources/js/source.js` describes a source, or gives null when the person may not open it (`me.can.sources`), and then the figure is plain. `TrendCard`, `KpiBox`, `BarList` rows, `SortTable` columns, `HeatTable`, `SeeNumber` and the `series` of `LineChart` and `ColumnChart` take it; `SourceView.vue` is the window. Averages pass `mean`, because an average is not the sum of its records.
+
+## The test site
+
+Changes go to the branch `test` first. Render builds it as the service `kdtc-test` (https://kdtc-test.onrender.com), with `TEST_SITE=true`: a gold bar says it is the test site and search engines are told to leave it out. It has its own copy of the database and of the file storage (Neon branch `test-site`), so nothing done there reaches the real site. When the change is approved, merge `test` into `main`; Render then builds the real site.
+
+Never give the test site the `DATABASE_URL` or storage keys of the real one.
