@@ -83,7 +83,7 @@ Three categories are built in and follow `users.role`: administrator (everything
 - Bible reading (`BibleReading`, `config/bible.php`): chapters are numbered 1 to 1189. A calendar shares out what was unread on the day it began, Old and New Testament together. `bible_reads` holds what the member says they read. Setting the calendar again moves `started_on`; `first_on` keeps the first day. Reports need the permission `bible`.
 - Words the administrator may change: `config/front.php` (public page), `config/about.php` (registration questions, read through `App\Support\About`), `resources/legal` (policies, salvation, prayer). Their own words are in `settings`; the files are the starting point. Always read questions with `About::questions()`, never the config.
 - Required fields: `app.css` draws the red star from the field's own `required`; put the label directly before the field.
-- Public page shortcuts: `SiteNav.vue` lists section ids; one that is not on the page is hidden.
+- Public page menu: `SiteNav.vue` has five tabs (GROUPS); each opens its section ids, and one that is not on the page is hidden.
 - About page `/about`: `config/info.php` or the `info` setting (`InfoController`, `InfoSettings.vue`); founder photo in the `founder_photo` setting.
 - Leaders on the public page: `leaders` table, `LeaderController`, `LeaderSettings.vue`, `PublicLeaders.vue`. Appointing someone makes their row (`Leader::of`), and they fill it in on the profile page (`MyPublicProfile.vue`). Public = `agreed` (the leader) and `shown` (the administrator) and still a leader.
 - Partner churches on the public page: columns of `centres`, `PartnerPageController`, `PublicPartners.vue`, `PartnerProfiles.vue`. Shown only when `on_public_page` is true.
