@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AuditEntry;
 use App\Models\MediaSeries;
 use App\Models\User;
+use App\Services\FileStorage;
 use App\Support\Picture;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Series in the library. A new one is made while adding its first part (LibraryController); here it is changed or removed. */
@@ -31,13 +33,22 @@ class SeriesController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** The parts stay in the library, each standing alone. */
-    public function destroy(Request $request, MediaSeries $series)
+    /** The parts stay in the library, each standing alone; or, with ?items=1, they and their files go too. */
+    public function destroy(Request $request, MediaSeries $series, FileStorage $storage)
     {
         abort_unless(self::mayEdit($request->user(), $series), 403);
-        $series->items()->update(['series_id' => null, 'part' => null]);
-        $series->delete();
-        AuditEntry::record('Removed a series', $series->title);
+        $me = $request->user();
+        // Someone who is not an administrator removes only what is their own.
+        $gone = $request->boolean('items') ? $series->items()->get()->filter(fn ($r) => $me->isAdmin() || $r->user_id === $me->id) : collect();
+        DB::transaction(function () use ($series, $gone) {
+            $gone->each->delete();
+            $series->items()->update(['series_id' => null, 'part' => null]);
+            $series->delete();
+        });
+        AuditEntry::record('Removed a series', $series->title.($gone->isNotEmpty() ? ", {$gone->count()}" : ''));
+        if ($storage->ready()) {
+            $gone->pluck('file_key')->filter()->each(fn ($key) => rescue(fn () => $storage->delete($key)));
+        }
 
         return $this->done(__('Removed'));
     }

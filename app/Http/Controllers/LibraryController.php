@@ -208,6 +208,7 @@ class LibraryController extends Controller
         abort_unless($request->user()->isAdmin() || ($request->user()->managesLibrary() && $resource->user_id === $request->user()->id), 403);
         $key = $resource->file_key;
         $resource->delete();
+        AuditEntry::record('Removed from the library', $resource->title);
         if ($key && $this->storage->ready()) {
             $this->storage->delete($key);
         }
