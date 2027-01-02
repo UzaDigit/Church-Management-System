@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Fund;
 use App\Models\Lesson;
 use App\Models\Project;
+use App\Models\User;
 use App\Models\WeeklySession;
 use Illuminate\Database\Seeder;
 
@@ -15,6 +16,11 @@ class CoreSeeder extends Seeder
 {
     public function run(): void
     {
+        // Only for a system nobody uses yet. Later, what was deleted on purpose (funds, projects, events) must not come back with the next release.
+        if (Department::exists() && User::where('role', 'admin')->exists()) {
+            return;
+        }
+
         if (! Department::exists()) {
             foreach ([
                 ['Uratibu wa Programu', 'Program Coordination', 'programmes'], ['Utawala', 'Administration', null], ['Usimamizi wa Jengo', 'Building Management', 'building'],
