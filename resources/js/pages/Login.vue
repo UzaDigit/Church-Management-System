@@ -13,6 +13,7 @@ const form = useForm({ phone: '', password: '' });
         <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="form.send('POST', 'login')">
             <FormField name="phone" :form="form" type="tel" autocomplete="username" placeholder="07XX XXX XXX" :label="t('Phone number', 'Namba ya simu')" required />
             <FormField name="password" :form="form" type="password" autocomplete="current-password" :label="t('Password', 'Nenosiri')" required />
+            <p v-if="form.errors.password" class="mb-0">{{ t('Did you finish registering? If you did not press “Send my application” at step 3, you have no account yet.', 'Je, ulimaliza kujisajili? Kama hukubonyeza “Tuma maombi” kwenye hatua ya 3, bado huna akaunti.') }} <RouterLink to="/register">{{ t('Register', 'Jisajili') }}</RouterLink></p>
             <p v-if="form.problem" class="text-danger mb-0">{{ form.problem }}</p>
             <button class="btn btn-primary" :disabled="form.sending">{{ t('Log in', 'Ingia') }}</button>
             <p class="mb-0">{{ t('New here?', 'Mgeni hapa?') }} <RouterLink to="/register">{{ t('Become a member', 'Jiunge uwe mwanachama') }}</RouterLink>. <RouterLink v-if="store.state.can_reset" to="/forgot">{{ t('Forgot your password?', 'Umesahau nenosiri?') }}</RouterLink><template v-else>{{ t('Forgot your password? Ask the administrator for a temporary one.', 'Umesahau nenosiri? Omba la muda kwa msimamizi.') }}</template></p>

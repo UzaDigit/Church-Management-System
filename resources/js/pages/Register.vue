@@ -4,7 +4,7 @@ import { store, useForm } from '../store';
 import { t, tr } from '../i18n';
 import { HQ } from '../labels';
 import { useRoute } from 'vue-router';
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { blank, place, tidy } from '../about';
 import PlaceFields from '../components/PlaceFields.vue';
 import AboutFields from '../components/AboutFields.vue';
@@ -13,6 +13,8 @@ const query = useRoute().query; const wanted = Number(query.class) || null; cons
 const form = useForm({ wants_class_id: wanted, wants_activity_id: programme, name: '', phone: '', email: '', region: null, ...place(), church: '', department_id: null, centre_id: null, password: '', agree: false, ...blank(), saved: null, saved_when: null, saved_ready: null });
 // Sent already at the end of the short journey of salvation.
 try { Object.assign(form.data, JSON.parse(sessionStorage.getItem('kdtc-join') ?? '{}')); } catch { /* nothing kept */ }
+// What is filled in stays in this tab until it is sent, so a reload or the back button loses nothing. Never the password.
+watch(form.data, (d) => { try { sessionStorage.setItem('kdtc-join', JSON.stringify({ ...d, password: undefined, agree: undefined, wants_class_id: undefined, wants_activity_id: undefined })); } catch { /* fine */ } }, { deep: true });
 const step = ref(1); const one = ref(null);
 const two = ref(null);
 const ok = (box) => [...box.querySelectorAll('input, select')].every((x) => x.reportValidity());
@@ -32,7 +34,7 @@ const STEPS = [() => t('your account', 'akaunti yako'), () => t('about you', 'ku
 <template>
     <AuthLayout>
         <h1 class="mb-3">{{ t('Become a member', 'Jiunge na KDTC') }}</h1><p v-if="wanted">{{ t('Register first. Once you are approved, you will be in the class you chose.', 'Jisajili kwanza. Ukishaidhinishwa, utakuwa kwenye darasa ulilochagua.') }}</p><p v-if="programme">{{ t('Register as a member first. Once you are approved, your name is put on the programme you chose.', 'Jisajili kwanza kuwa mwanachama. Ukishaidhinishwa, jina lako litaingia kwenye programu uliyochagua.') }}</p>
-        <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="send"><div><p class="mb-2 fs-5 fw-bold">{{ t(`Step ${step} of 3: `, `Hatua ya ${step} kati ya 3: `) + STEPS[step - 1]() }}</p><div class="steps" aria-hidden="true"><i v-for="n in 3" :key="n" :class="{ on: n <= step }"></i></div><p class="small mb-0 mt-2">{{ t('Fields with a', 'Sehemu zenye') }} <span class="star">*</span> {{ t('must be filled.', 'ni lazima kujaza.') }}</p></div><div v-show="step === 1" ref="one"><div class="d-grid gap-3">
+        <div class="card"><div class="card-body"><form class="d-grid gap-3" @submit.prevent="send"><div><p class="mb-2 fs-5 fw-bold">{{ t(`Step ${step} of 3: `, `Hatua ya ${step} kati ya 3: `) + STEPS[step - 1]() }}</p><div class="steps" aria-hidden="true"><i v-for="n in 3" :key="n" :class="{ on: n <= step }"></i></div><p class="mb-0 mt-2">{{ t('You are not registered until you reach step 3 and press “Send my application”.', 'Hujajisajili mpaka ufike hatua ya 3 na kubonyeza “Tuma maombi”.') }}</p><p class="small mb-0 mt-2">{{ t('Fields with a', 'Sehemu zenye') }} <span class="star">*</span> {{ t('must be filled.', 'ni lazima kujaza.') }}</p></div><div v-show="step === 1" ref="one"><div class="d-grid gap-3">
             <FormField name="name" :form="form" autocomplete="name" :label="t('Full name', 'Jina kamili')" required />
             <div class="row g-3">
                 <div class="col-sm-6"><FormField name="phone" :form="form" type="tel" autocomplete="tel" placeholder="07XX XXX XXX" :label="t('Phone number', 'Namba ya simu')" required /></div>
