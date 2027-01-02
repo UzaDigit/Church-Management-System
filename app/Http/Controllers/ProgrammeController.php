@@ -68,7 +68,7 @@ class ProgrammeController extends Controller
     }
 
     /** The words and pictures of the day whose topic is repeated (activities.topic): an event or a lesson of a class. */
-    private static function repeated(string $topic): ?array
+    public static function repeated(string $topic): ?array
     {
         [$kind, $id] = explode('-', $topic);
         if ($kind === 'event') {
@@ -85,7 +85,9 @@ class ProgrammeController extends Controller
         }
         $words = $w->words(Lesson::get()->keyBy('week'));
 
-        return ['about_sw' => $words['about'] ?? $w->studyClass->about, 'about_en' => $words['about_en'] ?? $w->studyClass->about_en] + $w->pictures();
+        $pictures = $w->pictures();
+
+        return ['coordinator' => ($w->teacher ?? $w->studyClass->teacher)?->name, 'coordinator_phone' => null, 'picture_sw' => $pictures['picture'], 'about_sw' => $words['about'] ?? $w->studyClass->about, 'about_en' => $words['about_en'] ?? $w->studyClass->about_en] + $pictures;
     }
 
     /** The meeting of the next day. Members get the link when its time comes; visitors only learn that it is on; the administrator also sees the link itself. */

@@ -113,6 +113,7 @@ Route::prefix('api')->group(function () {
         Route::post('contributions/{contribution}/withdraw', [ContributionController::class, 'withdraw']);
         Route::post('activities/{activity}/going', [ActivityController::class, 'going']);
         Route::post('activities/{activity}/attendance', [ActivityController::class, 'attendance']);
+        Route::get('activities/topic/{topic}', [ActivityController::class, 'topic'])->where('topic', '(event|class)-[0-9]{1,9}');
         Route::post('activities', [ActivityController::class, 'store']);
         Route::put('activities/{activity}', [ActivityController::class, 'update']);
         Route::delete('activities/{activity}', [ActivityController::class, 'destroy']);

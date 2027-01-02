@@ -144,17 +144,20 @@ class CalendarTest extends TestCase
         $i = imagecreatetruecolor(16, 9); ob_start(); imagejpeg($i); $jpeg = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
         $dept = \App\Models\Department::value('id');
         $form = fn ($sw, $en, $day, $more = []) => $more + ['title' => $sw, 'title_en' => $en, 'starts_on' => $day, 'start_time' => '16:00', 'department_id' => $dept, 'is_public' => true];
-        $this->actingAs($admin)->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Words', 'details' => 'Kituoni', 'image' => $jpeg]))->assertOk();
+        $this->actingAs($admin)->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Words', 'details' => 'Kituoni', 'coordinator' => 'Neema', 'coordinator_phone' => '0711000999', 'image' => $jpeg]))->assertOk();
         $sunday = Activity::where('title_sw', 'Shukrani')->first();
         $this->assertSame(['Thanksgiving', 'Kituoni', 'Words'], [$sunday->title_en, $sunday->details_en, $sunday->about_en]);
 
         // Thursday online, the same topic: its words and picture come from Sunday, and a new name of Sunday reaches it.
-        $this->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-18', ['topic' => "event-$sunday->id", 'details' => 'Mtandaoni', 'meeting_url' => 'https://meet.example.org/abc']))->assertOk();
+        $this->postJson('/api/activities', $form('Shukrani', 'Thanksgiving', '2027-03-18', ['topic' => "event-$sunday->id", 'about' => 'Maneno', 'about_en' => 'Words', 'coordinator' => 'Neema', 'details' => 'Mtandaoni', 'meeting_url' => 'https://meet.example.org/abc']))->assertOk();
         $thursday = Activity::where('starts_on', '2027-03-18')->first();
-        $this->putJson("/api/activities/$sunday->id", $form('Nguvu ya Shukrani', 'The Power of Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Words']))->assertOk();
+        // The form is filled with all of Sunday. What is the same is not written twice, so a correction of Sunday reaches Thursday.
+        $this->getJson("/api/activities/topic/event-$sunday->id")->assertOk()->assertJson(['about_sw' => 'Maneno', 'about_en' => 'Words', 'coordinator' => 'Neema', 'coordinator_phone' => '+255711000999'])->assertJsonPath('picture_sw', fn ($x) => str_contains($x, "/activity/$sunday->id?"));
+        $this->assertSame([null, null], [$thursday->about_sw, $thursday->coordinator]);
+        $this->putJson("/api/activities/$sunday->id", $form('Nguvu ya Shukrani', 'The Power of Thanksgiving', '2027-03-14', ['about' => 'Maneno', 'about_en' => 'Better words', 'coordinator' => 'Neema']))->assertOk();
         Carbon::setTestNow('2027-03-16 09:00:00');
         $card = $this->week()['rows'][0];
-        $this->assertSame(['Nguvu ya Shukrani', 'The Power of Thanksgiving', 'Words', true], [$card['title_sw'], $card['title_en'], $card['about_en'], $card['online']]);
+        $this->assertSame(['Nguvu ya Shukrani', 'The Power of Thanksgiving', 'Better words', 'Neema', true], [$card['title_sw'], $card['title_en'], $card['about_en'], $card['coordinator'], $card['online']]);
         $this->assertStringContainsString("/activity/$sunday->id?", $card['picture']);
         // A different topic for that day.
         $this->putJson("/api/activities/$thursday->id", $form('Imani', 'Faith', '2027-03-18', ['topic' => null]))->assertOk();

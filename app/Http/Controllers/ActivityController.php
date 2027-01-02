@@ -19,13 +19,13 @@ class ActivityController extends Controller
         $data = $this->check($request);
         $pictures = ProgrammeController::both($data);
         $until = $data['repeat_until'] ?? null;
-        $row = $this->words($data) + collect($data)->except(self::NOT_COLUMNS)->all();
+        $row = $this->shared($this->words($data) + collect($data)->except(self::NOT_COLUMNS)->all());
         $activity = DB::transaction(function () use ($row, $until) {
             $first = Activity::create($row);
             // Every week until a date: each is an event of its own day, which can be changed or removed alone. They share the words and pictures of the first.
             if ($until) {
                 $first->update(['series' => $first->id]);
-                $plain = array_diff_key($row, ['about_sw' => 1, 'about_en' => 1]);
+                $plain = array_diff_key($row, ['about_sw' => 1, 'about_en' => 1, 'coordinator' => 1, 'coordinator_phone' => 1]);
                 for ($day = Carbon::parse($first->starts_on)->addWeek(); $day->toDateString() <= $until; $day->addWeek()) {
                     Activity::create(['starts_on' => $day->toDateString(), 'series' => $first->id, 'topic' => $first->topic ?? "event-$first->id"] + $plain);
                 }
@@ -40,6 +40,27 @@ class ActivityController extends Controller
         }
 
         return $this->done(__('Activity added'));
+    }
+
+    /** Everything of the day whose topic is shared, to fill the form with: words, coordinator and pictures. */
+    public function topic(Request $request, string $topic)
+    {
+        abort_unless($request->user()->may('activities') || $request->user()->may('activities_all'), 403);
+
+        return collect(ProgrammeController::repeated($topic) ?? abort(404))->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture_sw', 'picture_en']);
+    }
+
+    /** What is the same as on the first day is not written again, so a correction there reaches this day too. */
+    private function shared(array $row): array
+    {
+        $of = ($row['topic'] ?? null) ? ProgrammeController::repeated($row['topic']) : null;
+        foreach ($of ? ['about_sw', 'about_en', 'coordinator', 'coordinator_phone'] : [] as $k) {
+            if (array_key_exists($k, $row) && $row[$k] === ($of[$k] ?? null)) {
+                $row[$k] = null;
+            }
+        }
+
+        return $row;
     }
 
     /** Title, short words and description in both languages. English left empty is the same as Swahili. Only what was sent. */
@@ -76,6 +97,7 @@ class ActivityController extends Controller
                 }
             }
         }
+        $row = $this->shared($row);
         $was = $activity->only(['title_sw', 'title_en']);
         $activity->update($row);
         // The same topic on a later day keeps the same name.
