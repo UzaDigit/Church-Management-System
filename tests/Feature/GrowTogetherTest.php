@@ -553,4 +553,21 @@ class GrowTogetherTest extends TestCase
         $class->fresh()->update(['starts_on' => '2027-01-06', 'test' => [['week' => 1, 'sw' => 'S', 'en' => null, 'answers_sw' => ['a', 'b'], 'answers_en' => [null, null]]]]);
         $this->assertFalse(app(ClassTest::class)->preOpen($class->fresh()));
     }
+
+    public function test_a_teacher_finds_every_class_they_teach_on_the_home_page(): void
+    {
+        $teacher = $this->person(); $other = $this->person();
+        $make = fn ($name, $days, $more = []) => StudyClass::create($more + ['name' => $name, 'kind' => 'training', 'starts_on' => now()->addDays($days)->toDateString(), 'lessons' => 10, 'is_open' => true, 'enrolling' => true, 'teacher_id' => $teacher->id]);
+        $late = $make('Kerygma', 60); $make('Wito', 10)->students()->attach($other->id); $make('Safari', 30, ['kind' => 'journey']);
+        $make('Iliyoisha', 5, ['is_open' => false]); $make('Ya mwingine', 6, ['teacher_id' => $other->id]);
+        $make('Bila tarehe', 0, ['starts_on' => StudyClass::LATER, 'teacher_id' => null])->weeks()->where('week', 1)->firstOrFail()->update(['teacher_id' => $teacher->id]);
+
+        $mine = collect($this->actingAs($teacher)->getJson('/api/state')->assertOk()->json('state.my_teaching'));
+        $this->assertSame(['Wito', 'Safari', 'Kerygma', 'Bila tarehe'], $mine->pluck('name')->all());
+        $this->assertSame([1, 0, 0, 0], $mine->pluck('students')->all());
+        $this->assertSame([true, true, true, false], $mine->pluck('main')->all());
+        $this->assertSame($late->fresh()->starts_on, $mine[2]['starts_on']);
+        $this->assertNull($mine[3]['starts_on']);
+        $this->assertSame(['Ya mwingine'], collect($this->actingAs($other)->getJson('/api/state')->json('state.my_teaching'))->pluck('name')->all());
+    }
 }

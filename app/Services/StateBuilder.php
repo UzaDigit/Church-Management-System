@@ -82,7 +82,7 @@ class StateBuilder
             // Shown on the home page, so that a mentor finds where the meetings are written.
             'walk' => ['mentor' => \App\Models\Mentorship::running()->where('disciple_id', $user->id)->first()?->mentor?->name, 'disciples' => \App\Models\Mentorship::with('disciple:id,name')->running()->where('mentor_id', $user->id)->orderBy('id')->get()->map(fn ($m) => ['id' => $m->id, 'name' => $m->disciple->name])],
             'journey_passed' => $user->completed_on === null && ClassTest::passed($user),
-            'my_classes' => $this->classes($user), 'my_tests' => app(ClassTest::class)->waiting($user),
+            'my_classes' => $this->classes($user), 'my_teaching' => $this->teaching($user), 'my_tests' => app(ClassTest::class)->waiting($user),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),
             'lessons' => app(Calendar::class)->lessons(now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString(), now()->addYears(2)->toDateString(), $user),
@@ -307,6 +307,13 @@ class StateBuilder
                 ->where('attended', '>', 0)->take(8)->reverse()->values()->map(fn ($a) => $a->only(['title_sw', 'title_en', 'starts_on', 'attended'])),
             'members' => ['active' => User::active()->count(), 'pending' => User::where('status', 'pending')->count(), 'completed' => User::active()->whereNotNull('completed_on')->count()],
         ];
+    }
+
+    /** The open classes this person teaches, whole or in part, the first to start on top. */
+    private function teaching(User $user): \Illuminate\Support\Collection
+    {
+        return StudyClass::where('is_open', true)->where(fn ($q) => $q->where('teacher_id', $user->id)->orWhereHas('weeks', fn ($q) => $q->where('teacher_id', $user->id)))->withCount('students')->byDate()->get()
+            ->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'kind', 'lessons']) + ['starts_on' => $c->isUndated() ? null : $c->starts_on, 'students' => $c->students_count, 'main' => $c->teacher_id === $user->id]);
     }
 
     /** How far this member is in each class they joined, besides the journey (users.weeks_completed). */
