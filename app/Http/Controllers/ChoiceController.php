@@ -83,18 +83,21 @@ class ChoiceController extends Controller
         return $this->done(__('Saved'));
     }
 
-    /** The usual lessons of every class KDTC has ready, the journey first. Classes KDTC made itself have their words inside the class, so they are only named. */
+    /** The usual lessons of every class KDTC has ready. Classes KDTC made itself have their words inside the class, so they are only named. */
     private function plans(): array
     {
         $ready = collect(config('series.classes'))->map(fn ($c, $key) => ['key' => $key, 'name_sw' => $c['name'], 'name_en' => $c['name_en'], 'picture' => "/weeks/$key/sw-0.jpg", 'picture_en' => "/weeks/$key/en-0.jpg",
             'lessons' => collect($c['lessons'])->keys()->map(fn ($i) => ['week' => $i + 1] + Series::lesson($key, $i + 1))]);
 
-        return [
+        // In the order the classes come in the year; one that no class uses yet stands last.
+        $on = StudyClass::where('is_open', true)->byDate()->get(['id', 'kind', 'ready', 'starts_on'])->mapToGroups(fn (StudyClass $c) => [$c->isJourney() ? 'journey' : ($c->ready ?? "own-$c->id") => $c->starts_on])->map->first();
+
+        return collect([
             ['key' => 'journey', 'name_sw' => 'Safari ya Kugundua Kusudi', 'name_en' => 'Purpose Discovery Journey', 'picture' => '/weeks/sw-1.jpg', 'picture_en' => '/weeks/en-1.jpg',
                 'lessons' => Lesson::inOrder()->get()->map(fn (Lesson $l) => $l->only(['week', 'title_sw', 'title_en', 'verse', 'verse_en']) + Series::journeyAbout($l->week, $l->own_topic))],
             ...$ready->values(),
             ...StudyClass::whereNull('ready')->where('kind', '!=', 'journey')->where('is_open', true)->orderBy('id')->get()->map(fn (StudyClass $c) => ['key' => null, 'id' => $c->id, 'name_sw' => $c->name, 'name_en' => $c->english(), 'count' => $c->lessons] + $c->cover()),
-        ];
+        ])->sortBy(fn ($p) => $on[$p['key'] ?? "own-{$p['id']}"] ?? '9999')->values()->all();
     }
 
     /** The usual topics, scriptures and descriptions of one class. A lesson that a class renamed for itself keeps its own words. */

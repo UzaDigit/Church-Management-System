@@ -38,7 +38,7 @@ class ClassController extends Controller
         $me = $request->user();
         $manage = $me->managesClasses();
         $lessons = Lesson::inOrder()->get()->keyBy('week');
-        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'students.classCertificates', 'graduates:id', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id', 'testResults', 'preTests:id,study_class_id,user_id,percent,taken_at'])->orderByDesc('is_open')->orderByRaw('case when starts_on >= ? then 1 else 0 end', [StudyClass::LATER])->orderByDesc('starts_on')->orderBy('id')
+        $classes = StudyClass::with(['teacher:id,name', 'students:id,name,weeks_completed,completed_on', 'students.certificate', 'students.classCertificates', 'graduates:id', 'weeks.teacher:id,name', 'weeks.resources', 'weeks.claims:id', 'testResults', 'preTests:id,study_class_id,user_id,percent,taken_at'])->orderByDesc('is_open')->byDate()
             ->when(! $manage, fn ($q) => $q->where(fn ($q) => $q->where('is_open', true)->orWhere('teacher_id', $me->id)->orWhereHas('weeks', fn ($w) => $w->where('teacher_id', $me->id))->orWhereHas('students', fn ($s) => $s->whereKey($me->id))))->get();
         $journey = ClassProgress::taken(new StudyClass, $classes->filter->isJourney()->flatMap->students->pluck('id')->push($me->id)->unique());
 

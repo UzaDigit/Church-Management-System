@@ -180,4 +180,15 @@ class CalendarTest extends TestCase
         $this->deleteJson("/api/activities/$third->id?following=1")->assertOk();
         $this->assertSame(['2027-04-02'], $all());
     }
+
+    public function test_classes_stand_in_the_order_they_come_in_the_year(): void
+    {
+        $admin = User::create(['name' => 'Admin', 'phone' => '+255711000666', 'password' => 'secret-123', 'role' => 'admin', 'status' => 'active', 'position' => 'member', 'joined_on' => '2026-01-01'])->fresh();
+        foreach (['Juni' => '2027-06-06', 'Bila tarehe' => StudyClass::LATER, 'Machi' => '2027-03-28', 'Oktoba' => '2027-10-24'] as $name => $day) {
+            StudyClass::create(['name' => $name, 'kind' => 'training', 'starts_on' => $day, 'lessons' => 2]);
+        }
+        $order = ['Machi', 'Juni', 'Oktoba', 'Bila tarehe'];
+        $this->assertSame($order, array_column($this->getJson('/api/public/classes')->json('classes'), 'name'));
+        $this->assertSame($order, array_slice(array_column($this->actingAs($admin)->getJson('/api/classes')->json('classes'), 'name'), 0, 4));
+    }
 }

@@ -23,7 +23,7 @@ class CentreController extends Controller
         $people = User::active()->where('centre_id', $centre->id)->orderBy('name')->get(['id', 'name', 'phone', 'joined_on', 'weeks_completed', 'completed_on']);
         $came = DB::table('activity_user')->join('activities', 'activities.id', '=', 'activity_user.activity_id')->where('attended', true)->whereIn('user_id', $people->pluck('id'))->groupBy('user_id')
             ->selectRaw('user_id, max(starts_on) as last, sum(case when starts_on >= ? then 1 else 0 end) as lately', [now()->subDays(30)->toDateString()])->get()->keyBy('user_id');
-        $classes = StudyClass::where('centre_id', $centre->id)->withCount('students')->orderByDesc('starts_on')->get(['id', 'name', 'name_en', 'starts_on', 'is_open']);
+        $classes = StudyClass::where('centre_id', $centre->id)->withCount('students')->orderByDesc('is_open')->byDate()->get(['id', 'name', 'name_en', 'starts_on', 'is_open']);
         $months = collect(range(11, 0))->map(fn ($i) => now()->startOfMonth()->subMonthsNoOverflow($i)->format('Y-m'));
 
         return [

@@ -90,7 +90,7 @@ class TestController extends Controller
     {
         abort_unless($request->user()->managesClasses(), 403);
 
-        return StudyClass::where(fn ($q) => $q->where('is_open', true)->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['students', 'preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->orderByDesc('students_count')->orderBy('id')->get()
+        return StudyClass::where(fn ($q) => $q->where('is_open', true)->orWhereHas('preTests')->orWhereHas('testResults'))->withCount(['students', 'preTests as taken' => fn ($q) => $q->whereNotNull('taken_at'), 'testResults as after' => fn ($q) => $q->whereNotNull('first')])->orderByDesc('is_open')->byDate()->get()
             ->map(fn ($c) => $c->only(['id', 'name', 'name_en', 'is_open', 'taken', 'after']) + $this->test->preState($c) + ['students' => $c->students_count, 'test_open' => (bool) $c->test_open, 'missing' => $this->test->missing($c), 'finishing' => $c->isFinishing(), 'blocks' => $c->taken + $c->after ? $this->improvement->report($c, $this->test->lessons($c)) : []]);
     }
 

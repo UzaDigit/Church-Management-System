@@ -42,6 +42,7 @@ const router = createRouter({
             children: [
                 page('', 'home', () => import('./pages/Dashboard.vue')),
                 page('activities', 'activities', () => import('./pages/Activities.vue')),
+                { ...page('plan-events', 'plan-events', () => import('./pages/Activities.vue'), 'activities'), props: { manage: true } },
                 page('gallery/:id(\\d+)?', 'gallery', () => import('./components/gallery/EventsGallery.vue')),
                 page('my-contributions', 'my-contributions', () => import('./pages/MyContributions.vue')),
                 page('testimonies', 'testimonies', () => import('./pages/Testimonies.vue')),

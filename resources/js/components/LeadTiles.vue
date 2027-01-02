@@ -14,7 +14,7 @@ const tiles = computed(() => { const c = can.value; const own = c.department && 
     [c.finance, 'expenses', t('Pay expenses', 'Lipa matumizi')],
     [c.members, 'members', t('Add a member', 'Ongeza mwanachama'), { new: 1 }],
     [c.attendance, 'attendance', t('Attendance', 'Mahudhurio')],
-    [c.activities, 'activities', t('Add an event', 'Ongeza tukio'), { new: 1 }],
+    [c.activities, 'plan-events', t('Add an event', 'Ongeza tukio'), { new: 1 }],
     [c.classes, 'class-comparison', t('Tests', 'Majaribio')],
     [c.announce || own, 'announce', t('Announce', 'Weka tangazo')],
     [c.guides, 'home-groups', t('Group meeting', 'Mkutano wa kikundi')],

@@ -214,7 +214,7 @@ class StateBuilder
                     'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'session' => $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
                     'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
-                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ProgrammeController::pictures($a, 'activity') + ['meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'topic' => $a->topic, 'series' => $a->series, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
+                ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ProgrammeController::pictures($a, 'activity') + ['meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'study_class_id' => $a->study_class_id, 'topic' => $a->topic, 'series' => $a->series, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);
             });
     }
 
@@ -312,7 +312,7 @@ class StateBuilder
     /** How far this member is in each class they joined, besides the journey (users.weeks_completed). */
     private function classes(User $user): \Illuminate\Support\Collection
     {
-        $all = StudyClass::where('kind', '!=', 'journey')->whereHas('students', fn ($q) => $q->whereKey($user->id))->with(['graduates' => fn ($q) => $q->whereKey($user->id)])->latest('id')->limit(12)->get();
+        $all = StudyClass::where('kind', '!=', 'journey')->whereHas('students', fn ($q) => $q->whereKey($user->id))->with(['graduates' => fn ($q) => $q->whereKey($user->id)])->latest('id')->limit(12)->get()->sortBy('starts_on')->values();
         $took = $all->isEmpty() ? collect() : DB::table('class_attendance')->join('class_weeks', 'class_weeks.id', '=', 'class_week_id')->where('user_id', $user->id)->whereIn('study_class_id', $all->pluck('id'))->orderBy('week')->get(['study_class_id', 'week'])->groupBy('study_class_id');
 
         return $all->map(fn (StudyClass $c) => $c->only(['id', 'name', 'name_en', 'lessons']) + ['needed' => $c->needed(), 'passed' => ClassTest::passed($user, $c), 'weeks' => ($took[$c->id] ?? collect())->pluck('week'), 'graduated_on' => $c->graduates->first()?->pivot->graduated_on, 'certificate' => $user->classCertificates->firstWhere('study_class_id', $c->id)?->present()]);

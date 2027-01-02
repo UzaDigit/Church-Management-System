@@ -45,6 +45,9 @@ class StudyClass extends Model
         });
     }
 
+    /** As they come in the year: the first to begin at the top, those without a date at the end (their day is LATER). The same everywhere. */
+    public function scopeByDate($query) { return $query->orderBy('starts_on')->orderBy('id'); }
+
     /** The day the test before the class opens by itself, or null while the dates are not chosen. */
     public function preTestDay(): ?string { return $this->isUndated() ? null : Carbon::parse($this->starts_on)->subDays((int) Operating::get('pretest_days'))->toDateString(); }
 

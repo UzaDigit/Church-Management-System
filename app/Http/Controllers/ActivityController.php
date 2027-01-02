@@ -124,7 +124,7 @@ class ActivityController extends Controller
     private function check(Request $request): array
     {
         $data = $request->validate(['title' => 'required|string|max:190', 'title_en' => 'nullable|string|max:190', 'details_en' => 'nullable|string|max:2000', 'about_en' => ProgrammeController::ABOUT,
-            'topic' => ['nullable', 'regex:/^(event|class)-\d{1,9}$/'], 'repeat_until' => ['nullable', 'prohibited_if:month_only,true,1', 'date_format:Y-m-d', 'after:starts_on', 'before_or_equal:'.Carbon::parse($request->date('starts_on') ?? now())->addYear()->toDateString()], 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
+            'study_class_id' => 'nullable|integer|exists:study_classes,id', 'topic' => ['nullable', 'regex:/^(event|class)-\d{1,9}$/'], 'repeat_until' => ['nullable', 'prohibited_if:month_only,true,1', 'date_format:Y-m-d', 'after:starts_on', 'before_or_equal:'.Carbon::parse($request->date('starts_on') ?? now())->addYear()->toDateString()], 'details' => 'nullable|string|max:2000', 'starts_on' => 'required|date_format:Y-m-d', 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on',
             'month_only' => 'boolean', 'start_time' => 'nullable|required_with:meeting_url|date_format:H:i', 'meeting_url' => Meetings::RULE, 'department_id' => 'required|integer|exists:departments,id', 'is_public' => 'boolean', 'about' => ProgrammeController::ABOUT] + ProgrammeController::RULES);
         $data = ProgrammeController::phone($data);
         abort_unless($request->user()->managesActivitiesOf((int) $data['department_id']), 403);
