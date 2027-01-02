@@ -26,7 +26,7 @@ class CalendarTest extends TestCase
         ClassWeek::query()->delete();
     }
 
-    private function event(string $name, string $day, array $more = []): Activity { return Activity::create($more + ['title_sw' => $name, 'title_en' => $name, 'starts_on' => $day, 'start_time' => '10:00', 'is_public' => true, 'department_id' => 1]); }
+    private function event(string $name, string $day, array $more = []): Activity { return Activity::create($more + ['title_sw' => $name, 'title_en' => $name, 'starts_on' => $day, 'start_time' => '10:00', 'is_public' => true, 'department_id' => \App\Models\Department::value('id')]); }
 
     private function week(): array { return $this->getJson('/api/public/programmes')->assertOk()->json('week'); }
 
