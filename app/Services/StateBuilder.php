@@ -85,6 +85,7 @@ class StateBuilder
             'my_classes' => $this->classes($user), 'my_tests' => app(ClassTest::class)->waiting($user),
             'my_attendance' => DB::table('activity_user')->where('user_id', $user->id)->where('attended', true)->count(),
             'activities' => $this->activities($user),
+            'lessons' => app(Calendar::class)->lessons(now()->subMonthsNoOverflow(2)->startOfMonth()->toDateString(), now()->addYears(2)->toDateString(), $user),
             'testimonies' => $this->testimonies($user),
             'prayers' => $this->prayers($user),
             'announcements' => $this->announcements($user),
@@ -210,7 +211,7 @@ class StateBuilder
                 $upcoming = $a->month_only ? substr($a->starts_on, 0, 7) >= now()->format('Y-m') : ($a->ends_on ?? $a->starts_on) >= now()->toDateString();
 
                 return $this->activityBase($a) + [
-                    'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
+                    'upcoming' => $upcoming, 'weekly' => (bool) $a->weekly_session_id, 'session' => $a->weekly_session_id, 'is_public' => $a->is_public, 'going' => $going->contains($user->id), 'attended' => $attended->contains($user->id), 'away' => $away->has($a->id),
                     'going_count' => $going->count(), 'can_manage' => $manage, 'album' => $albums[$a->id] ?? null,
                     'meeting' => $upcoming ? Meetings::ofActivity($a, $manage, $going->contains($user->id)) : null,
                 ] + ($user->takesAttendance() ? ['away_count' => (int) ($gone[$a->id] ?? 0)] : []) + ($manage ? $a->only(['about_sw', 'about_en', 'coordinator', 'coordinator_phone']) + ['picture' => ProgrammeController::picture($a, 'activity'), 'meeting_url' => $a->meeting_url, 'weekly_link' => (bool) $a->weeklySession?->meeting_url, 'going_ids' => $going->values(), 'attended_ids' => $attended->values()] : []);

@@ -2,12 +2,13 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { date, dayName, t, today, tr, weekday } from '../i18n';
 import ActivityRow from './ActivityRow.vue';
+import LessonRow from './LessonRow.vue';
 /** One month at a time. Tapping a day shows its events below. */
 const props = defineProps({ rows: Array, canAdd: Boolean, event: Number });
 const emit = defineEmits(['add', 'edit']);
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 // Opened for one event (/app/activities?event=5): its month and day, and the event itself marked.
-const asked = props.rows.find((a) => a.id === props.event);
+const asked = props.rows.find((a) => a.kind !== 'class' && a.id === props.event);
 const month = ref((asked?.starts_on ?? today()).slice(0, 7)); const picked = ref(!asked ? today() : asked.month_only ? null : asked.starts_on);
 onMounted(async () => { if (!asked) return; await nextTick(); const el = document.getElementById(`event-${asked.id}`); if (!el) return; setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('asked'); }, 150); });
 const parts = computed(() => month.value.split('-').map(Number));
@@ -35,14 +36,14 @@ const label = (c) => [`${dayName(new Date(...c.day.split('-').map((x, i) => x - 
                 <div v-for="d in 7" :key="'h' + d" class="head" aria-hidden="true"><span class="d-md-none">{{ t(dayName(d - 1).slice(0, 2), ['Jpl', 'Jtt', 'Jnn', 'Jtn', 'Alh', 'Iju', 'Jms'][d - 1]) }}</span><span class="d-none d-md-inline">{{ dayName(d - 1) }}</span></div>
                 <template v-for="(c, i) in cells" :key="month + i"><span v-if="!c"></span>
                     <button v-else type="button" class="day" :class="{ on: c.day === picked, now: c.day === today(), has: c.events.length }" :aria-label="label(c)" :aria-pressed="c.day === picked" @click="picked = c.day"><b>{{ c.n }}</b>
-                        <span class="dots d-md-none"><i v-for="a in c.events.slice(0, 4)" :key="a.id" :class="{ special: !a.weekly }"></i></span>
-                        <span class="d-none d-md-grid names"><span v-for="a in c.events.slice(0, 3)" :key="a.id" :class="{ special: !a.weekly }">{{ tr(a, 'title') }}</span><small v-if="c.events.length > 3">+{{ c.events.length - 3 }}</small></span></button></template>
+                        <span class="dots d-md-none"><i v-for="a in c.events.slice(0, 4)" :key="a.key" :class="a.kind"></i></span>
+                        <span class="d-none d-md-grid names"><span v-for="a in c.events.slice(0, 3)" :key="a.key" :class="a.kind">{{ tr(a, 'title') }}</span><small v-if="c.events.length > 3">+{{ c.events.length - 3 }}</small></span></button></template>
             </div>
-            <div class="d-flex flex-wrap align-items-center gap-3 small mt-2 px-1"><span class="key"><i></i>{{ t('Every week', 'Kila wiki') }}</span><span class="key"><i class="special"></i>{{ t('Special event', 'Tukio maalum') }}</span><button v-if="month !== today().slice(0, 7)" class="btn btn-sm btn-link p-0 ms-auto" @click="month = today().slice(0, 7); picked = today()">{{ t('Back to today', 'Rudi leo') }}</button></div>
+            <div class="d-flex flex-wrap align-items-center gap-3 small mt-2 px-1"><button v-if="month !== today().slice(0, 7)" class="btn btn-sm btn-link p-0 ms-auto" @click="month = today().slice(0, 7); picked = today()">{{ t('Back to today', 'Rudi leo') }}</button></div>
         </div></div>
         <div v-if="undated.length" class="card"><div class="card-body"><h2 class="card-title">{{ t('This month, date not fixed yet', 'Mwezi huu, tarehe bado haijapangwa') }}</h2><ActivityRow v-for="a in undated" :key="a.id" :activity="a" @edit="emit('edit', a)" /></div></div>
         <div v-if="picked" class="card"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="card-title mb-0">{{ weekday(picked) }}, {{ date(picked) }}</h2><button v-if="canAdd" class="btn btn-sm btn-outline-primary" @click="emit('add', picked)">{{ t('Add on this day', 'Ongeza siku hii') }}</button></div>
-            <ActivityRow v-for="a in chosen" :key="a.id" :activity="a" @edit="emit('edit', a)" /><p v-if="!chosen.length" class="text-secondary mb-0">{{ t('No events on this day.', 'Hakuna tukio siku hii.') }}</p></div></div>
+            <template v-for="a in chosen" :key="a.key"><LessonRow v-if="a.kind === 'class'" :lesson="a" /><ActivityRow v-else :activity="a" @edit="emit('edit', a)" /></template><p v-if="!chosen.length" class="text-secondary mb-0">{{ t('No events on this day.', 'Hakuna tukio siku hii.') }}</p></div></div>
     </div>
 </template>
 
@@ -52,7 +53,7 @@ const label = (c) => [`${dayName(new Date(...c.day.split('-').map((x, i) => x - 
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; } .head { text-align: center; font-size: .9rem; font-weight: 700; color: var(--bs-secondary-color); padding: .25rem 0; overflow: hidden; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 6px 2px; border: 1px solid transparent; border-radius: .5rem; background: transparent; color: inherit; } .day b { font-weight: 500; line-height: 1.5; min-width: 1.6em; border-radius: 1em; }
 .day.has { background: var(--c-soft); } .day.has b { font-weight: 800; } .day.now b { background: var(--k-gold); color: var(--k-ink); font-weight: 800; } .day.on { border: 2px solid var(--t-act); }
-.dots { display: flex; gap: 3px; } i { width: 7px; height: 7px; border-radius: 50%; background: var(--k-act); } i.special { background: #c98000; border-radius: 1px; transform: rotate(45deg); }
-.key { display: inline-flex; align-items: center; gap: .45rem; } .names { width: 100%; gap: 3px; } .names > span { font-size: .82rem; font-weight: 700; line-height: 1.2; text-align: left; padding: 2px 5px; border-radius: 4px; background: var(--k-act); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .names > span.special { background: var(--k-gold); color: var(--k-ink); }
+.dots { display: flex; gap: 3px; } i { width: 7px; height: 7px; border-radius: 50%; background: var(--k-act); } i.class { background: #6a4fa3; border-radius: 2px; } i.special { background: #c98000; border-radius: 1px; transform: rotate(45deg); }
+.names { width: 100%; gap: 3px; } .names > span { font-size: .82rem; font-weight: 700; line-height: 1.2; text-align: left; padding: 2px 5px; border-radius: 4px; background: var(--k-act); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .names > span.class { background: #6a4fa3; } .names > span.special { background: var(--k-gold); color: var(--k-ink); }
 @media (min-width: 768px) { .day { min-height: 104px; align-items: stretch; text-align: left; padding: 6px; border-color: var(--bs-border-color); } .day b { align-self: flex-start; text-align: center; } }
 </style>

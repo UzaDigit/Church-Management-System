@@ -7,6 +7,7 @@ use App\Models\AuditEntry;
 use App\Models\StudyClass;
 use App\Models\User;
 use App\Models\WeeklySession;
+use App\Services\Calendar;
 use App\Services\Meetings;
 use App\Support\Phone;
 use App\Support\Picture;
@@ -21,18 +22,39 @@ class ProgrammeController extends Controller
 
     public const RULES = ['coordinator' => 'nullable|string|max:120', 'coordinator_phone' => 'nullable|string|max:30', 'image' => 'nullable|string|max:300000', 'no_image' => 'boolean'];
 
-    public function index(Request $request)
+    public function index(Request $request, Calendar $calendar)
     {
         $user = $request->user()?->isActive() ? $request->user() : null;
-        $me = $user?->id;
-        $going = $me ? DB::table('activity_user')->where('user_id', $me)->where('going', true)->pluck('activity_id')->all() : [];
+        $going = self::going($user);
         $next = Activity::with('weeklySession:id,meeting_url')->whereNotNull('weekly_session_id')->where('cancelled', false)->where('starts_on', '>=', now()->toDateString())->orderBy('starts_on')->get()->unique('weekly_session_id')->keyBy('weekly_session_id');
 
         return [
+            'week' => $calendar->week($user),
             'weekly' => WeeklySession::running()->get()->map(fn (WeeklySession $w) => self::words($w, 'weekly') + $w->only(['weekday', 'start_time', 'place_sw', 'place_en']) + self::online($w, $next[$w->id] ?? null, $user, $going) + ['sign' => $next[$w->id]->id ?? null, 'next_on' => $next[$w->id]->starts_on ?? null, 'going' => in_array($next[$w->id]->id ?? 0, $going)]),
             'special' => Activity::upcoming()->with('studyClass')->where('is_public', true)->whereNull('weekly_session_id')->orderBy('starts_on')->limit(12)->get()
-                ->map(fn (Activity $a) => self::words($a, 'activity') + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + self::online($a, $a, $user, $going) + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'name_en', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)]),
+                ->map(fn (Activity $a) => self::card($a, $user)),
         ];
+    }
+
+    private static function going(?User $user): array
+    {
+        return $user ? DB::table('activity_user')->where('user_id', $user->id)->where('going', true)->pluck('activity_id')->all() : [];
+    }
+
+    /** One dated event as visitors see it. A weekly one borrows the picture, the description and the link of its session. */
+    public static function card(Activity $a, ?User $user): array
+    {
+        $going = self::going($user);
+        $s = $a->weeklySession;
+        $own = self::words($a, 'activity');
+        $of = $s ? self::words($s, 'weekly') : [];
+        foreach ($s ? ['about_sw', 'about_en', 'coordinator', 'coordinator_phone', 'picture'] : [] as $k) {
+            $own[$k] ??= $of[$k];
+        }
+        $online = self::online($a, $a, $user, $going);
+
+        return ['kind' => $s ? 'weekly' : 'special', 'key' => "event-$a->id", 'session' => $s?->id] + $own + $a->only(['details_sw', 'details_en', 'starts_on', 'ends_on', 'month_only', 'start_time']) + ['online' => $online['online'] || ($s && $s->meeting_url !== null)] + $online
+            + ['class' => $a->studyClass?->is_open ? $a->studyClass->only(['id', 'name', 'name_en', 'starts_on', 'enrolling']) : null, 'sign' => $a->id, 'going' => in_array($a->id, $going)];
     }
 
     /** The meeting of the next day. Members get the link when its time comes; visitors only learn that it is on; the administrator also sees the link itself. */
